@@ -457,12 +457,9 @@ async def test_alert_dispatch_after_commit(session, monkeypatch):
         change_log = await session.get(models.ChangeLog, change_log_id)
         assert change_log is not None
         
-        # Now test rollback scenario: start a new transaction
-        # (session is already committed, start new transaction via begin)
-        # We'll need to start a new transaction; session is in committed state, 
-        # but SQLAlchemy async session requires explicit begin.
-        await session.begin()
-        # Reset mock
+        # Now test the rollback scenario. After the commit above the session
+        # autobegins a fresh transaction on the next statement, so calling
+        # `session.begin()` here would raise InvalidRequestError.
         mock_dispatch.reset_mock()
         # Create another change_log
         await crud._log(
@@ -485,14 +482,15 @@ async def test_alert_dispatch_after_commit(session, monkeypatch):
         # Since rollback removed the change_log row, there should be no row with that ID?
         # Actually the row was never persisted because rollback.
         # We'll just ensure no new change_log rows appeared (optional).
-async def test_migration_0039_applies():
-    """Migration 0039_alert_rules can be applied on an existing 0038 database."""
-    # This test requires a separate database; we can run alembic upgrade head
-    # on a test DB and verify tables exist.
-    # For simplicity, we assume the migration is already applied in the test DB
-    # (since the test suite drops and recreates tables).
-    # We'll just verify that AlertRule and AlertDelivery tables exist via ORM.
-    from app.database import AsyncSessionLocal
-    async with AsyncSessionLocal() as session:
-        # If tables don't exist, ORM will fail; but we can just query empty.
-        pass
+async def test_migration_0039_applies(session):
+    """The 0039_alert_rules migration created both tables (the suite builds
+    the schema from ORM metadata, so assert the real tables are queryable)."""
+    from sqlalchemy import text
+
+    for table in ("alert_rules", "alert_deliveries"):
+        regclass = (
+            await session.execute(text(f"select to_regclass('public.{table}')"))
+        ).scalar_one()
+        assert regclass == table
+    count = (await session.execute(text("select count(*) from alert_rules"))).scalar_one()
+    assert count == 0

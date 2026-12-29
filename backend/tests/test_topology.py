@@ -253,3 +253,85 @@ async def test_cable_edge_no_double_count(session):
     nodes = await get_nodes(session)
     edges = await get_edges(session, nodes, [EDGE_KIND_CABLE])
     assert len(edges) == 1
+
+@pytest.mark.asyncio
+async def test_rack_filter(session):
+    """Rack filter restricts nodes and edges."""
+    site = await crud.create_item(session, models.Site, {"simple_name": "S1"})
+    rack1 = await crud.create_item(session, models.Rack, {"site_id": site.id, "total_units": 42})
+    rack2 = await crud.create_item(session, models.Rack, {"site_id": site.id, "total_units": 42})
+    nd1 = await crud.create_item(session, models.NetworkDevice, {
+        "vf_long_name": "SW1",
+        "site_id": site.id,
+        "rack_id": rack1.id,
+    })
+    nd2 = await crud.create_item(session, models.NetworkDevice, {
+        "vf_long_name": "SW2",
+        "site_id": site.id,
+        "rack_id": rack2.id,
+    })
+    # Create a cable between them (cross‑rack) – should be excluded when filtering by rack1
+    port1 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd1.id,
+        "port_name": "eth0",
+        "port_kind": "rj45",
+    })
+    port2 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd2.id,
+        "port_name": "eth0",
+        "port_kind": "rj45",
+    })
+    cable = await crud.create_item(session, models.Cable, {
+        "a_port_id": port1.id,
+        "b_port_id": port2.id,
+    })
+    # Filter by rack1
+    nodes = await get_nodes(session, rack_id=rack1.id)
+    node_ids = {n["id"] for n in nodes}
+    assert f"network-devices-{nd1.id}" in node_ids
+    assert f"network-devices-{nd2.id}" not in node_ids
+    edges = await get_edges(session, nodes, [EDGE_KIND_CABLE])
+    # Edge should be excluded because one endpoint missing from node set
+    assert len(edges) == 0
+
+@pytest.mark.asyncio
+async def test_device_type_filter(session):
+    """Device type filter restricts nodes to a single slug."""
+    nd = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW"})
+    ps = await crud.create_item(session, models.PhysicalServer, {"vf_long_name": "SRV"})
+    nodes = await get_nodes(session, device_type="network-devices")
+    node_ids = {n["id"] for n in nodes}
+    assert f"network-devices-{nd.id}" in node_ids
+    assert f"physical-servers-{ps.id}" not in node_ids
+    # Ensure edges are limited to those nodes
+    edges = await get_edges(session, nodes, [EDGE_KIND_INTERFACE])
+    # No edges expected because no connections
+    assert len(edges) == 0
+
+@pytest.mark.asyncio
+async def test_self_loop_cable_edge(session):
+    """Cable with same device at both ends is filtered out."""
+    nd = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW"})
+    port1 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd.id,
+        "port_name": "eth0",
+        "port_kind": "rj45",
+    })
+    port2 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd.id,
+        "port_name": "eth1",
+        "port_kind": "rj45",
+    })
+    cable = await crud.create_item(session, models.Cable, {
+        "a_port_id": port1.id,
+        "b_port_id": port2.id,
+        "label": "self-loop",
+    })
+    nodes = await get_nodes(session)
+    edges = await get_edges(session, nodes, [EDGE_KIND_CABLE])
+    # Self‑loop cable should be filtered out
+    assert len(edges) == 0

@@ -300,6 +300,7 @@ The CMDB includes a visual network topology map accessible via the **Topology Di
 **Limitations**:
 - The layout is a simple grid; no automatic force‑directed placement.
 - Large graphs may become cluttered; use filters to focus.
+- The diagram is intended for moderate‑size inventories; for large inventories, use the `site_id`, `rack_id`, and `device_type` filters to limit the graph. The `limit` parameter caps the total number of nodes returned, but edges are still derived from the full filtered set.
 
 ## 10. What to check monthly
 

@@ -1,9 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useQueries } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import { api, Row } from "../api";
 import {
-  useLookups,
   textCol,
   roCol,
   numCol,
@@ -31,6 +30,102 @@ import {
  * SAME row) — suggesting one address never touches or assumes anything
  * about the other.
  */
+
+// ---------------------------------------------------------------------------
+// Async-state primitives (loading / error) — Issue #28 part B.
+// ---------------------------------------------------------------------------
+
+/** Shimmering placeholder rows announced politely to screen readers. */
+function TableSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-md border p-4 space-y-2.5"
+      style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}
+    >
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div
+          key={i}
+          className="h-4 rounded animate-pulse"
+          aria-hidden="true"
+          style={{
+            width: `${94 - (i % 4) * 14}%`,
+            background: "var(--color-neutral-200)",
+            opacity: 1 - i * 0.12,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Error state with a working retry; text carries the meaning, colour accents. */
+function LoadError({
+  what,
+  message,
+  onRetry,
+}: {
+  what: string;
+  message?: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="rounded-md border p-4"
+      style={{
+        borderColor: "var(--color-error)",
+        background: "var(--color-error-subtle)",
+        color: "var(--color-text)",
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="inline-block h-2.5 w-2.5 rounded-full"
+          style={{ background: "var(--color-error)" }}
+        />
+        <p className="text-sm font-semibold">Couldn&apos;t load {what}</p>
+      </div>
+      <p className="mt-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+        {message ?? "The backend didn't respond. Check your connection and try again."}
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
+        style={{ background: "var(--color-error)", color: "#ffffff" }}
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Same lookup batch as `useLookups`, but this page also needs the error +
+ * retry half of the async contract (that hook only exposes isLoading).
+ */
+function useIpAssignLookups(slugs: string[]) {
+  const qc = useQueryClient();
+  const results = useQueries({
+    queries: slugs.map((s) => ({ queryKey: [s], queryFn: () => api.list(s) })),
+  });
+  const map: Record<string, Row[]> = {};
+  slugs.forEach((s, i) => (map[s] = (results[i].data as Row[]) ?? []));
+  const isLoading = results.some((r) => r.isLoading);
+  const isError = results.some((r) => r.isError);
+  const retry = useCallback(() => {
+    slugs.forEach((s) => qc.invalidateQueries({ queryKey: [s] }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slugs.join("|"), qc]);
+  return { map, isLoading, isError, retry };
+}
+
+// ---------------------------------------------------------------------------
+
 function SuggestIpPanel({
   row,
   onChanged,
@@ -39,6 +134,7 @@ function SuggestIpPanel({
   onChanged: () => void;
 }) {
   const [status, setStatus] = useState<string | null>(null);
+  const isErrorStatus = status != null && /error|fail|no free/i.test(status);
 
   const suggestV4 = useMutation({
     mutationFn: async () => {
@@ -67,7 +163,10 @@ function SuggestIpPanel({
   });
 
   return (
-    <div className="px-3 py-2 border border-slate-200 bg-slate-50 rounded flex items-center gap-2 flex-wrap">
+    <div
+      className="px-3 py-2 rounded flex items-center gap-2 flex-wrap"
+      style={{ border: "1px solid var(--color-border)", background: "var(--color-surface-raised)" }}
+    >
       <button
         type="button"
         onClick={() => {
@@ -75,7 +174,12 @@ function SuggestIpPanel({
           suggestV4.mutate();
         }}
         disabled={suggestV4.isPending || !row.subnet_ipv4_id}
-        className="px-2.5 py-1 text-sm rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50"
+        className="px-2.5 py-1 text-sm rounded disabled:opacity-50"
+        style={{
+          border: "1px solid var(--color-border)",
+          background: "var(--color-surface)",
+          color: "var(--color-text)",
+        }}
         title={row.subnet_ipv4_id ? undefined : "Pick an IPv4 Subnet on this row first"}
       >
         {suggestV4.isPending ? "Looking up…" : "Suggest next free IPv4"}
@@ -87,19 +191,34 @@ function SuggestIpPanel({
           suggestV6.mutate();
         }}
         disabled={suggestV6.isPending || !row.subnet_ipv6_id}
-        className="px-2.5 py-1 text-sm rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50"
+        className="px-2.5 py-1 text-sm rounded disabled:opacity-50"
+        style={{
+          border: "1px solid var(--color-border)",
+          background: "var(--color-surface)",
+          color: "var(--color-text)",
+        }}
         title={row.subnet_ipv6_id ? undefined : "Pick an IPv6 Subnet on this row first"}
       >
         {suggestV6.isPending ? "Looking up…" : "Suggest next free IPv6"}
       </button>
-      {status && <span className="text-xs text-slate-500">{status}</span>}
+      <span
+        className="text-xs"
+        role="status"
+        aria-live="polite"
+        style={{ color: isErrorStatus ? "var(--color-error)" : "var(--color-text-secondary)" }}
+      >
+        {status}
+      </span>
     </div>
   );
 }
 
 export default function IpAssignments() {
   const qc = useQueryClient();
-  const { map, isLoading } = useLookups(["subnets-ipv4", "subnets-ipv6"]);
+  const { map, isLoading, isError, retry } = useIpAssignLookups([
+    "subnets-ipv4",
+    "subnets-ipv6",
+  ]);
   const [selected, setSelected] = useState<Row | null>(null);
   const handleSelection = useCallback(
     (rows: Row[]) => setSelected(rows.length === 1 ? rows[0] : null),
@@ -134,7 +253,20 @@ export default function IpAssignments() {
     ],
     [map]
   );
-  if (isLoading) return <div className="text-slate-500">Loading…</div>;
+  if (isError)
+    return (
+      <div>
+        <h1 className="text-xl font-semibold mb-3">IP Assignments</h1>
+        <LoadError what="IP assignments" onRetry={retry} />
+      </div>
+    );
+  if (isLoading)
+    return (
+      <div>
+        <h1 className="text-xl font-semibold mb-3">IP Assignments</h1>
+        <TableSkeleton label="Loading IP assignments" />
+      </div>
+    );
   return (
     <EntityGrid
       resource="ip-assignments"
@@ -150,7 +282,10 @@ export default function IpAssignments() {
             onChanged={() => qc.invalidateQueries({ queryKey: ["ip-assignments"] })}
           />
         ) : (
-          <div className="px-3 py-2 border border-dashed border-slate-300 rounded text-sm text-slate-500">
+          <div
+            className="px-3 py-2 rounded text-sm border border-dashed"
+            style={{ borderColor: "var(--color-border)", color: "var(--color-text-muted)" }}
+          >
             Select a row below to suggest its next free IPv4/IPv6 address.
           </div>
         )

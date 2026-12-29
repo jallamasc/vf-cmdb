@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState, useCallback } from "react";
+import { useMutation, useQueryClient, useQueries } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import { api } from "../api";
 import {
-  useLookups,
   textCol,
   roCol,
   numCol,
@@ -14,6 +13,99 @@ import {
 interface DeviceOpt {
   id: number;
   abbreviation: string;
+}
+
+// ---------------------------------------------------------------------------
+// Async-state primitives (loading / error) — Issue #28 part B.
+// ---------------------------------------------------------------------------
+
+/** Shimmering placeholder rows announced politely to screen readers. */
+function TableSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-md border p-4 space-y-2.5"
+      style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}
+    >
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div
+          key={i}
+          className="h-4 rounded animate-pulse"
+          aria-hidden="true"
+          style={{
+            width: `${94 - (i % 4) * 14}%`,
+            background: "var(--color-neutral-200)",
+            opacity: 1 - i * 0.12,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Error state with a working retry; text carries the meaning, colour accents. */
+function LoadError({
+  what,
+  message,
+  onRetry,
+}: {
+  what: string;
+  message?: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="rounded-md border p-4"
+      style={{
+        borderColor: "var(--color-error)",
+        background: "var(--color-error-subtle)",
+        color: "var(--color-text)",
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="inline-block h-2.5 w-2.5 rounded-full"
+          style={{ background: "var(--color-error)" }}
+        />
+        <p className="text-sm font-semibold">Couldn&apos;t load {what}</p>
+      </div>
+      <p className="mt-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+        {message ?? "The backend didn't respond. Check your connection and try again."}
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
+        style={{ background: "var(--color-error)", color: "#ffffff" }}
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Same lookup batch as `useLookups`, but this page also needs the error +
+ * retry half of the async contract (that hook only exposes isLoading).
+ */
+function usePortLookups(slugs: string[]) {
+  const qc = useQueryClient();
+  const results = useQueries({
+    queries: slugs.map((s) => ({ queryKey: [s], queryFn: () => api.list(s) })),
+  });
+  const map: Record<string, any[]> = {};
+  slugs.forEach((s, i) => (map[s] = (results[i].data as any[]) ?? []));
+  const isLoading = results.some((r) => r.isLoading);
+  const isError = results.some((r) => r.isError);
+  const retry = useCallback(() => {
+    slugs.forEach((s) => qc.invalidateQueries({ queryKey: [s] }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slugs.join("|"), qc]);
+  return { map, isLoading, isError, retry };
 }
 
 /**
@@ -43,6 +135,7 @@ function BulkPortCreator({
   const [count, setCount] = useState("24");
   const [mode, setMode] = useState("access");
   const [progress, setProgress] = useState<string | null>(null);
+  const progressIsError = progress != null && /fail|error/i.test(progress);
 
   const generate = useMutation({
     mutationFn: async () => {
@@ -71,21 +164,36 @@ function BulkPortCreator({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="px-2.5 py-1 text-sm rounded bg-blue-600 text-white hover:bg-blue-700"
+        aria-expanded={false}
+        className="px-2.5 py-1 text-sm rounded hover:opacity-90"
+        style={{ background: "var(--color-primary-600)", color: "#ffffff" }}
       >
         + Generate ports
       </button>
     );
   }
 
+  const fieldStyle = {
+    border: "1px solid var(--color-border)",
+    background: "var(--color-surface)",
+    color: "var(--color-text)",
+  } as const;
+
   return (
-    <div className="border border-blue-200 bg-blue-50/40 rounded-md p-3 flex items-end gap-3 flex-wrap">
-      <label className="flex flex-col gap-1 text-xs text-slate-600">
+    <div
+      className="rounded-md p-3 flex items-end gap-3 flex-wrap"
+      style={{
+        border: "1px solid var(--color-primary-300)",
+        background: "var(--color-info-subtle)",
+      }}
+    >
+      <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
         Device
         <select
           value={deviceId}
           onChange={(e) => setDeviceId(e.target.value === "" ? "" : Number(e.target.value))}
-          className="border border-slate-300 rounded px-2 py-1 text-sm"
+          className="rounded px-2 py-1 text-sm"
+          style={fieldStyle}
         >
           <option value="">— select device —</option>
           {deviceOpts.map((d) => (
@@ -95,17 +203,18 @@ function BulkPortCreator({
           ))}
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-xs text-slate-600">
+      <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
         Start port
         <input
           type="number"
           min={1}
           value={startPort}
           onChange={(e) => setStartPort(e.target.value)}
-          className="border border-slate-300 rounded px-2 py-1 text-sm w-24"
+          className="rounded px-2 py-1 text-sm w-24"
+          style={fieldStyle}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-slate-600">
+      <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
         Count
         <input
           type="number"
@@ -113,15 +222,17 @@ function BulkPortCreator({
           max={500}
           value={count}
           onChange={(e) => setCount(e.target.value)}
-          className="border border-slate-300 rounded px-2 py-1 text-sm w-24"
+          className="rounded px-2 py-1 text-sm w-24"
+          style={fieldStyle}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-slate-600">
+      <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
         Mode
         <select
           value={mode}
           onChange={(e) => setMode(e.target.value)}
-          className="border border-slate-300 rounded px-2 py-1 text-sm"
+          className="rounded px-2 py-1 text-sm"
+          style={fieldStyle}
         >
           <option value="access">access</option>
           <option value="trunk">trunk</option>
@@ -136,25 +247,42 @@ function BulkPortCreator({
           generate.mutate();
         }}
         disabled={generate.isPending || !deviceId || !count}
-        className="px-3 py-1.5 text-sm rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
+        className="px-3 py-1.5 text-sm rounded disabled:opacity-50"
+        style={{ background: "var(--color-success)", color: "#0b3b2a" }}
       >
         {generate.isPending ? "Generating…" : "Generate"}
       </button>
       <button
         type="button"
         onClick={() => setOpen(false)}
-        className="px-2.5 py-1.5 text-sm rounded border border-slate-300 bg-white hover:bg-slate-50"
+        aria-expanded={true}
+        className="px-2.5 py-1.5 text-sm rounded"
+        style={{
+          border: "1px solid var(--color-border)",
+          background: "var(--color-surface)",
+          color: "var(--color-text)",
+        }}
       >
         Close
       </button>
-      {progress && <span className="text-xs text-slate-600 basis-full">{progress}</span>}
+      <span
+        className="text-xs basis-full"
+        role="status"
+        aria-live="polite"
+        style={{ color: progressIsError ? "var(--color-error)" : "var(--color-text-secondary)" }}
+      >
+        {progress}
+      </span>
     </div>
   );
 }
 
 export default function PortConfig() {
   const qc = useQueryClient();
-  const { map, isLoading } = useLookups(["network-devices", "vlans"]);
+  const { map, isLoading, isError, retry } = usePortLookups([
+    "network-devices",
+    "vlans",
+  ]);
 
   const deviceOpts = (map["network-devices"] ?? []).map((d) => ({
     id: d.id,
@@ -223,7 +351,20 @@ export default function PortConfig() {
     ],
     [map]
   );
-  if (isLoading) return <div className="text-slate-500">Loading…</div>;
+  if (isError)
+    return (
+      <div>
+        <h1 className="text-xl font-semibold mb-3">Device Port Configuration</h1>
+        <LoadError what="ports" onRetry={retry} />
+      </div>
+    );
+  if (isLoading)
+    return (
+      <div>
+        <h1 className="text-xl font-semibold mb-3">Device Port Configuration</h1>
+        <TableSkeleton label="Loading ports" />
+      </div>
+    );
   return (
     <EntityGrid
       resource="device-interfaces"
@@ -238,13 +379,21 @@ export default function PortConfig() {
       externalFilter={deviceFilter === "" ? undefined : (row) => row.network_device_id === deviceFilter}
       toolbarExtra={
         <div className="flex items-center gap-3 flex-wrap">
-          <label className="text-sm text-slate-600 flex items-center gap-1.5">
+          <label
+            className="text-sm flex items-center gap-1.5"
+            style={{ color: "var(--color-text-secondary)" }}
+          >
             Device:
             <select
               aria-label="Filter by device"
               value={deviceFilter}
               onChange={(e) => setDeviceFilter(e.target.value === "" ? "" : Number(e.target.value))}
-              className="border border-slate-300 rounded px-2 py-1 text-sm"
+              className="rounded px-2 py-1 text-sm"
+              style={{
+                border: "1px solid var(--color-border)",
+                background: "var(--color-surface)",
+                color: "var(--color-text)",
+              }}
             >
               <option value="">All devices</option>
               {deviceOpts.map((d) => (

@@ -5,6 +5,8 @@
 **Project Phase**: Phase 6 ("Data Quality & Hardware Intelligence") COMPLETE. The `deploy-and-auto-update` feature (deploy-anywhere from pre-built ghcr.io images + in-app version awareness + one-click/notify-and-apply update) is COMPLETE — FEAT-002..005 all shipped.
 **Status**: ✅ Phases 1-5 shipped and stable. Phase 6 fully implemented, tested, and verified. `deploy-and-auto-update` shipped (backend version/update endpoints, frontend version footer + update badge, pull-not-build host script + systemd `.path`/`.timer`, CI build/release workflows → ghcr.io, Quadlet repoint, and docs). HEAD on `master` after this round is `0b7b9d0` (the FEAT-005 docs commit; working tree otherwise carries only pre-existing unrelated changes, not pushed — this checkout has no configured push target; see "Everything below this section" for the full Phase 1-5 history, which is stale in its specifics — e.g. paths/ports — but the architecture/decisions remain valid). Open work tracked in the backlog spec `.kiro/specs/backlog/tasks.md`.
 
+**Work organization (2026-12-28)**: how work is filed is now written down in `docs/WORKFLOW.md` — Project (Hermes `vf-cmdb` + kanban board `vf-cmdb`) → Ticket (GitHub issue `#N`) → Spec/ADR → Branch `feature/<N>-<slug>` → Worktree `.worktrees/<N>-<slug>` → Thread `vf-cmdb: #<N> <slug>`. Open tickets: **#23** ADR-002 migration 0038, **#24** PXE/UEFI provisioning. Stale feature branches archived under `archive/*`; `main` archived as `archive/main-initial`. The backlog registry below (`.kiro/specs/backlog/tasks.md`) is unchanged — open an issue when an item is picked up.
+
 ---
 
 ## 🆕 (2026-09-10): `deploy-and-auto-update` COMPLETE — deploy-anywhere + one-click update

@@ -71,11 +71,10 @@ yet, and why*. See `design.md` for the section conventions.
 
 ## Future enhancements (wishlist)
 
-> Every wishlist item below is now filed as a GitHub issue (the live registry) — wave 2:
-> #29 reports export · #30 bulk CSV/XLSX import · #31 network topology diagram ·
-> #32 change alerts · #33 multi-site · #35 backup automation. RBAC stays deliberately
-> unfiled (hard rule: no auth unless explicitly requested). UI follow-up: #28 per-screen
-> redesign; hardening follow-ups: #40.
+> Every wishlist item below is now filed as a GitHub issue (the live registry). Wave 2 shipped
+> the import, topology, alerting and backup items; still open: #29 reports export · #33 multi-site ·
+> #28 per-screen UI redesign · #40 hardening follow-ups. RBAC stays deliberately unfiled (hard rule:
+> no auth unless explicitly requested).
 
 1. ~~Bitwarden CLI (`bw`) auto-fetch of credentials from stored `bitwarden_ref`
    references (never store the secret itself in the DB).~~ **SHIPPED 2026-12-29** —
@@ -86,10 +85,14 @@ yet, and why*. See `design.md` for the section conventions.
 3. Custom reports — PDF / Excel export of inventory. → **#29**
 4. Role-Based Access Control (read-only vs. admin). Note the hard rule: no auth
    is added unless explicitly requested. — **deliberately unfiled**
-5. Network topology diagram — visual map of connections. → **#31**
-6. Alert system — email / Slack notifications on changes. → **#32**
-7. Backup automation — scheduled database backups. → **#35**
-8. Bulk CSV / Excel import. → **#30**
+5. ~~Network topology diagram — visual map of connections.~~ **SHIPPED 2026-12-29** — issue #31 / PR #46
+   (`GET /api/v1/topology` + `/topology` page; bounded queries, filters, keyboard-reachable nodes).
+6. ~~Alert system — email / Slack notifications on changes.~~ **SHIPPED 2026-12-29** — issue #32 / PR #47
+   (`alert_rules` + `alert_deliveries`, migration `0039_alert_rules`, post-commit dispatch, redacted bodies).
+7. ~~Backup automation — scheduled database backups.~~ **SHIPPED 2026-12-29** — issue #35 / PR #44
+   (retention by age+count, verified dumps, `GET /api/v1/meta/backup-status`, restore drill).
+8. ~~Bulk CSV / Excel import.~~ **SHIPPED 2026-12-29** — issue #30 / PR #45
+   (`/api/v1/imports/{slug}/preview|apply`, transactional, guarded, `/import` wizard).
 
 ## Archived (uncommitted work preserved, not in the repo's chain)
 

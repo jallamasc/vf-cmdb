@@ -9,6 +9,31 @@
 
 ---
 
+## 🆕 (2026-12-29, wave 2): four more work packets merged
+
+Built in parallel worktrees with the same pipeline (issue → branch → worktree → expert crew →
+independent triple check → PR → CI → squash-merge). `master` HEAD after the wave is `0cd4480`.
+
+| PR | Issue | What landed |
+|----|-------|-------------|
+| #44 | #35 | **Backup automation**: retention by age *and* count, dump verification that fails loudly and leaves no bad archive, `last-backup.json` (0600) + `GET /api/v1/meta/backup-status` + footer indicator, documented restore drill. Also fixed a master-wide shell bug: `podman ps \| grep -q` under `set -o pipefail` SIGPIPEs `podman ps` and made backup/restore wrongly abort when the host had enough containers (also fixed in `bootstrap.sh` / `vf-cmdb-update.sh`). |
+| #45 | #30 | **Bulk CSV/XLSX import**: slug-keyed engine with header mapping, dry-run preview (per-row errors, duplicate headers, in-file duplicates), transactional apply through `crud.create_item` (naming engine + unique claims + audit all behave as a UI create), 413/422 size and row guards, `/import` wizard, `openpyxl==3.1.5`. |
+| #46 | #31 | **Network topology diagram**: read-only `/api/v1/topology` graph (cable / interface / VM-host / VLAN edges, one edge per physical cable even with the legacy column set), filters, `limit` cap pushed into SQL for nodes *and* edges, N+1 lookups batched, keyboard-reachable nodes, interactive page with custom SVG zoom/pan (no new dependency). |
+| #47 | #32 | **Change alerting**: `alert_rules` + `alert_deliveries` (migration `0039_alert_rules`), email/Slack from env only, dispatch via `after_commit` (exactly one per committed change, none for a rollback), bounded in-flight dispatches, secret redaction in bodies *and* secret-ish field names, `/alert-rules` + `/alert-deliveries` surfaces. |
+
+**Bugs the triple check found (and that are now fixed)**: pre-commit alert dispatch silently dropping notifications;
+alert bodies interpolating raw `old_value`/`new_value`; unbounded edge queries in the topology endpoint (DoS-shaped);
+raw cell values echoed in import error messages; the `parse_file` tuple/call-site mismatch; the SIGPIPE container
+check above. Two reviewers also caught a mid-edit state and one crew claim that was false (keyboard access), both resolved.
+
+**Verification**: backend suite 472 passed / 1 skipped on the alerts branch (457 on topology, 458 on import),
+frontend 413–423 passed per branch, migration `0038 → 0039` clean, every PR green on GitHub Actions before squash-merge.
+
+**Still open**: #29 reports export · #33 multi-site · #28 per-screen UI redesign · #40 hardening follow-ups ·
+#24 PXE/UEFI provisioning (parked).
+
+---
+
 ## 🆕 (2026-12-29): Wave 1 of the ticket-per-branch delivery program — 6 PRs merged
 
 Five work packets were built in parallel in isolated worktrees (`.worktrees/<N>-<slug>`),

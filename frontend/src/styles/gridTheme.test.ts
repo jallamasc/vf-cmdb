@@ -98,10 +98,28 @@ describe("#69 AG Grid theme mapping", () => {
   it("never hard-codes a white/light literal in a grid-scoped --ag-* rule", () => {
     // every declaration line setting an --ag-* var inside the grid theme blocks
     const lines = indexCss.match(/--ag-[a-z0-9-]+\s*:\s*[^;]+;/g) ?? [];
+    // near-white hex in ANY length: 3-digit (#fff), 6-digit (#ffffff) and
+    // 6-digit near-whites (#f8fafc, #fefefe) — [#f][8-9a-f]{2,5} + word boundary
+    // catches all of them (a shorter \b never falls out mid-hex).
     const offenders = lines.filter((l) =>
-      /#f[8-9a-f]{2}\b|#fff\b|white/i.test(l) && !/var\(/.test(l)
+      /#f[8-9a-f]{2,5}\b|white/i.test(l) && !/var\(/.test(l)
     );
     expect(offenders).toEqual([]);
+  });
+
+  it("fails if a dark mechanism block hard-codes a light literal", () => {
+    // Regression guard: a `#ffffff` (or #f8fafc/#fefefe/white) painted inside a
+    // dark-scoped grid rule would glare on the dark surface. Scan every
+    // background/colour declaration in both dark blocks (not just --ag-* lines,
+    // so a hard-coded chip/cell rule can't slip through either).
+    for (const sel of DARK_SELS) {
+      const body = ruleBody(indexCss, sel);
+      expect(body, sel).toBeTruthy();
+      const offenders = [...body!.matchAll(/(?:^|[{;])\s*(?:background|background-color|color)\s*:\s*[^;]+;/g)]
+        .map((m) => m[0])
+        .filter((l) => /#f[8-9a-f]{2,5}\b|white/i.test(l) && !/var\(/.test(l));
+      expect(offenders, `light literal in dark block ${sel}`).toEqual([]);
+    }
   });
 
   it("remaps in-cell utility text to AA-safe tokens (both themes)", () => {
@@ -188,16 +206,18 @@ function resolveToken(T: Record<string, string>, name: string): string {
   return v;
 }
 
-/** Derived in-cell backgrounds, exactly as index.css declares them. */
+/** Derived in-cell backgrounds, exactly as index.css declares them.
+ *  Odd rows equal the normal row in BOTH themes (AG default, no striping);
+ *  light uses AG Grid's default interaction strengths (hover 12%, selected
+ *  8%), dark keeps its own (hover 8%, selected 10%). */
 function gridSurfaces(T: Record<string, string>, dark: boolean) {
   const surface = resolveToken(T, "--color-surface");
-  const raised = resolveToken(T, "--color-surface-raised");
   const primary = resolveToken(T, "--color-primary-500");
   return {
     cell: parseColor(surface),
-    odd: dark ? colorMix(raised, 50, surface) : parseColor(raised),
-    hover: over(colorMix(primary, 8, surface), parseColor(surface)),
-    selected: over(colorMix(primary, dark ? 10 : 12, surface), parseColor(surface)),
+    odd: parseColor(surface),
+    hover: over(colorMix(primary, dark ? 8 : 12, surface), parseColor(surface)),
+    selected: over(colorMix(primary, dark ? 10 : 8, surface), parseColor(surface)),
     generated: over(resolveToken(T, "--color-warning-subtle"), parseColor(surface)),
   };
 }

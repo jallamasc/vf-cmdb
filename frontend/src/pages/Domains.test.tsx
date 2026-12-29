@@ -58,6 +58,9 @@ describe("Domains — kernel page (ADR-002)", () => {
     ["code", "kind", "label", "region", "account_id", "site_id", "replaced_by_id", "deprecated_at"].forEach(
       (f) => expect(fields).toContain(f)
     );
+    // The model has no `replaced_at` — deprecation is one timestamp
+    // (deprecated_at) plus the successor FK (replaced_by_id).
+    expect(fields).not.toContain("replaced_at");
   });
 
   it("blocks an add that would violate the database NOT NULLs", async () => {

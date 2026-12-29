@@ -95,12 +95,12 @@ export default function NamingRules() {
       <EntityGrid
         resource={RESOURCE}
         title="Naming Rules"
-        description="The naming grammar as rows (ADR-002): one template per (Entity Type, Rule Kind) over the closed token palette — {class}, {brand}, {seq}, {domain}, {org}, {cloud}, {region}, {campus}, {building}, {floor}, {section}, {rack}, {unit}, {role}, {os}, {name}. Editing a rule never rewrites a name already printed; try it with the dry-run panel below."
+        description="The naming grammar as rows (ADR-002): one template per (Entity Type, Rule Kind) over the closed token palette — {class}, {brand}, {sequence}, {domain}, {org}, {cloud}, {region}, {campus}, {building}, {floor}, {section}, {rack}, {unit}, {role}, {os}, {name}. Editing a rule never rewrites a name already printed; try it with the dry-run panel below."
         columns={columns}
         newRowDefaults={{
           entity_type: `type-${Math.random().toString(36).slice(2, 6)}`,
           rule_kind: "short_name",
-          template: "{class}-{seq}",
+          template: "{class}-{sequence}",
           enabled: true,
         }}
         requiredFields={REQUIRED_FIELDS}

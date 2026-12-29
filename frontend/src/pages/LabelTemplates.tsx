@@ -9,7 +9,14 @@ import { useQuery } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import type { RequiredField } from "../components/EntityGrid";
 import { EmptyState } from "../components/KernelStates";
-import { textCol, roCol, selectCol, numCol, boolCol } from "../lib/columns";
+import {
+  textCol,
+  roCol,
+  selectCol,
+  numCol,
+  boolCol,
+  jsonArrayCol,
+} from "../lib/columns";
 import { api } from "../api";
 
 const RESOURCE = "label-templates";
@@ -41,9 +48,10 @@ export default function LabelTemplates() {
       selectCol("media_code", "Media Code", [...MEDIA_CODE_VALUES]),
       selectCol("object_kind", "Object Kind", [...OBJECT_KIND_VALUES]),
       textCol("name", "Name", 200),
-      // JSONB array — edited as text; the backend validates the payload and
-      // EntityGrid surfaces a friendly error when it is not a JSON array.
-      textCol("lines", "Lines (JSON array)", 320),
+      // JSONB array — edited as JSON text. `jsonArrayCol` parses the edit
+      // before it is saved, so only a real array is ever PATCHed; invalid
+      // JSON shows an inline error and nothing is written.
+      jsonArrayCol("lines", "Lines (JSON array)", 320),
       textCol("qr_field", "QR Field", 140),
       numCol("max_lines", "Max Lines"),
       boolCol("enabled", "Enabled"),
@@ -57,7 +65,7 @@ export default function LabelTemplates() {
     <EntityGrid
       resource={RESOURCE}
       title="Label Templates"
-      description="Printed label layouts as data (ADR-002): one per media + object kind. Lines is an ordered JSON array of token strings (the naming-rule palette plus {short} and {theme_name}), one per printed line; QR Field names the payload source and only applies to tze-18 and dymo-25x54 media."
+      description="Printed label layouts as data (ADR-002): one per media + object kind. Lines is an ordered JSON array of token strings (the naming-rule palette plus {short} and {theme_name}), one per printed line — edit it as JSON text; an edit is only saved when it parses to an array, and invalid JSON shows an error without saving. QR Field names the payload source and only applies to tze-18 and dymo-25x54 media."
       columns={columns}
       newRowDefaults={{
         media_code: "tze-18",

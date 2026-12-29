@@ -58,7 +58,7 @@ export default function Domains() {
     <EntityGrid
       resource={RESOURCE}
       title="Domains"
-      description="Uniqueness and naming scopes (ADR-002): premises, on-prem and cloud regions/accounts whose code travels in the FQDN. Deprecate a domain by setting Deprecated At and pointing Replaced At/By at its successor — reference rows are never deleted."
+      description="Uniqueness and naming scopes (ADR-002): premises, on-prem and cloud regions/accounts whose code travels in the FQDN. Deprecate a domain by setting Deprecated At and pointing Replaced By at its successor — reference rows are never deleted."
       columns={columns}
       newRowDefaults={{
         code: `hq-${Math.random().toString(36).slice(2, 6)}`,

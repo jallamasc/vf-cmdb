@@ -28,7 +28,7 @@ const { RULE, DRY_RUN } = vi.hoisted(() => ({
   id: 7,
   entity_type: "cables",
   rule_kind: "short_name",
-  template: "{name}-{seq}",
+  template: "{name}-{sequence}",
   separator: "",
     max_length: 20,
     enabled: true,
@@ -37,7 +37,7 @@ const { RULE, DRY_RUN } = vi.hoisted(() => ({
     id: 7,
     entity_type: "cables",
     rule_kind: "short_name",
-    template: "{name}-{seq}",
+    template: "{name}-{sequence}",
     separator: "",
     max_length: 20,
     enabled: true,
@@ -110,7 +110,7 @@ describe("NamingRules — kernel page (ADR-002)", () => {
 
     await waitFor(() => expect(api.dryRunNamingRule).toHaveBeenCalledWith(7));
     expect(await screen.findByText("vfhm-A01-1")).toBeDefined();
-    expect(screen.getByText("{name}-{seq}")).toBeDefined();
+    expect(screen.getByText("{name}-{sequence}")).toBeDefined();
   });
 
   it("substitutes the sample into the {name} token", async () => {
@@ -124,7 +124,7 @@ describe("NamingRules — kernel page (ADR-002)", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Run dry-run" }));
 
-    await screen.findByText("patch-cable-01-{seq}");
+    await screen.findByText("patch-cable-01-{sequence}");
   });
 
   it("shows an error when the dry-run endpoint fails", async () => {

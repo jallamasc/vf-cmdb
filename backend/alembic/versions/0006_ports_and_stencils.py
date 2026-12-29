@@ -25,9 +25,10 @@ Revision ID: 0006_ports_and_stencils
 Revises: 0005_site_redesign
 Create Date: 2026-09-04
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0006_ports_and_stencils"
 down_revision = "0005_site_redesign"

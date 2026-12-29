@@ -13,9 +13,10 @@ Revision ID: 0007_region_cleanup
 Revises: 0006_ports_and_stencils
 Create Date: 2026-09-05
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0007_region_cleanup"
 down_revision = "0006_ports_and_stencils"

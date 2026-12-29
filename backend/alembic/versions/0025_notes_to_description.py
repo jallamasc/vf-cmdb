@@ -21,8 +21,9 @@ Revision ID: 0025_notes_to_description
 Revises: 0024_generic_entity_semaphore
 Create Date: 2026-09-07
 """
-from alembic import op
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0025_notes_to_description"
 down_revision = "0024_generic_entity_semaphore"

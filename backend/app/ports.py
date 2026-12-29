@@ -10,7 +10,7 @@ and reused. See design.md "Physical-location resolution".
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,7 +40,7 @@ RACKABLE_SLUGS = {
 }
 
 
-def _slug_for_model(model) -> Optional[str]:
+def _slug_for_model(model) -> str | None:
     for slug, m in ENTITY_REGISTRY.items():
         if m is model:
             return slug
@@ -72,7 +72,7 @@ def _alias_set(slug: str) -> list[str]:
 # ---------------------------------------------------------------------------
 async def device_rack_id(
     session: AsyncSession, device_type: str, device_id: int
-) -> Optional[int]:
+) -> int | None:
     """Rack a device is mounted in, or None.
 
     1. Direct ``rack_id`` column on the device model, when set.
@@ -103,7 +103,7 @@ async def device_rack_id(
 # ---------------------------------------------------------------------------
 async def rack_scope(
     session: AsyncSession, rack_id: int
-) -> dict[str, Optional[int]]:
+) -> dict[str, int | None]:
     """Return {'rack_id', 'datacenter_id', 'site_id'} for a rack.
 
     datacenter_id resolves via datacenter_floor_id -> datacenter, else
@@ -112,7 +112,7 @@ async def rack_scope(
     rack = await session.get(models.Rack, rack_id)
     if rack is None:
         return {"rack_id": rack_id, "datacenter_id": None, "site_id": None}
-    datacenter_id: Optional[int] = None
+    datacenter_id: int | None = None
     floor_id = rack.datacenter_floor_id
     if floor_id is None and rack.room_id:
         room = await session.get(models.Room, rack.room_id)
@@ -132,7 +132,7 @@ async def rack_scope(
 # ---------------------------------------------------------------------------
 # Port ownership resolution (interface owner rule)
 # ---------------------------------------------------------------------------
-def interface_owner(iface: models.DeviceInterface) -> tuple[Optional[str], Optional[int]]:
+def interface_owner(iface: models.DeviceInterface) -> tuple[str | None, int | None]:
     """(owner_type, owner_id) for a DeviceInterface.
 
     The polymorphic (owner_device_type, owner_device_id) pair wins when set;

@@ -21,10 +21,11 @@ NOTE: kept short (<=32 chars) — Alembic's default ``alembic_version.version_nu
 column is VARCHAR(32); a longer revision id fails the final UPDATE and, because
 DDL is transactional, silently rolls back every change this migration made.
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
 from sqlalchemy.dialects.postgresql import JSONB
+
+from alembic import op
 
 revision = "0011_device_facts"
 down_revision = "0010_cable_auto_gen"

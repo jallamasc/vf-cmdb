@@ -12,9 +12,10 @@ Revision ID: 0012_device_type_icons
 Revises: 0011_device_facts
 Create Date: 2026-09-05
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0012_device_type_icons"
 down_revision = "0011_device_facts"

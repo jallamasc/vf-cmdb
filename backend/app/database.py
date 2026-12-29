@@ -1,8 +1,8 @@
 """Async SQLAlchemy engine, session factory and declarative base."""
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
 from datetime import datetime
-from typing import AsyncGenerator
 
 from sqlalchemy import DateTime, func
 from sqlalchemy.ext.asyncio import (

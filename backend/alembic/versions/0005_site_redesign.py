@@ -23,9 +23,10 @@ Revision ID: 0005_site_redesign
 Revises: 0004_ipam_by_site
 Create Date: 2026-09-03
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0005_site_redesign"
 down_revision = "0004_ipam_by_site"

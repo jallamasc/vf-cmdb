@@ -11,9 +11,10 @@ Revision ID: 0020_sections
 Revises: 0019_room_blueprints
 Create Date: 2026-09-06
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0020_sections"
 down_revision = "0019_room_blueprints"

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Optional
 
 import httpx
 
@@ -73,7 +72,7 @@ def is_cached(model_slug: str, face: str = "front") -> bool:
     return cache_path(model_slug, face).is_file()
 
 
-def _looks_like_svg(data: bytes, content_type: Optional[str]) -> bool:
+def _looks_like_svg(data: bytes, content_type: str | None) -> bool:
     """Accept content that is declared image/svg+xml OR whose body starts with
     an <svg root (possibly after an XML/doctype prologue)."""
     if content_type and "svg" in content_type.lower():
@@ -85,7 +84,7 @@ def _looks_like_svg(data: bytes, content_type: Optional[str]) -> bool:
 
 
 def store_bytes(
-    model_slug: str, data: bytes, content_type: Optional[str] = None, face: str = "front"
+    model_slug: str, data: bytes, content_type: str | None = None, face: str = "front"
 ) -> Path:
     """Validate SVG content and write it into the cache, overwriting any copy."""
     if not _looks_like_svg(data, content_type):
@@ -98,7 +97,7 @@ def store_bytes(
     return path
 
 
-def download_and_cache(model_slug: str, url: str, face: str = "front") -> Optional[Path]:
+def download_and_cache(model_slug: str, url: str, face: str = "front") -> Path | None:
     """Download an SVG from ``url`` into the cache; return the path or None.
 
     Any network/HTTP error (unreachable Visio Café, timeout, 404, non-SVG body)

@@ -11,9 +11,10 @@ Revision ID: 0018_field_visibility_overrides
 Revises: 0017_device_photos
 Create Date: 2026-09-06
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0018_field_visibility_overrides"
 down_revision = "0017_device_photos"

@@ -20,9 +20,10 @@ Revision ID: 0003_hierarchy_and_naming
 Revises: 0002_site_addresses
 Create Date: 2026-07-22
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0003_hierarchy_and_naming"
 down_revision = "0002_site_addresses"

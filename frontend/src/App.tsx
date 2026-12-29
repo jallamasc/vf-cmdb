@@ -28,6 +28,8 @@ import DeviceDashboard from "./pages/DeviceDashboard";
 import CablesViewer from "./pages/CablesViewer";
 import SimpleGridPage from "./pages/SimpleGridPage";
 import RegionDetail from "./pages/RegionDetail";
+import PlaceholderPage from "./pages/PlaceholderPage";
+import { Map, Library, Cpu, Database, FileText } from "lucide-react";
 
 export default function App() {
   return (
@@ -66,6 +68,12 @@ export default function App() {
         {/* Naming-convention modifications (item 4): per-region detail page,
             linked from the Regions grid in Naming Conventions. */}
         <Route path="regions/:id" element={<RegionDetail />} />
+        {/* Placeholder pages for new navigation destinations */}
+        <Route path="region-map" element={<PlaceholderPage title="Region Map" icon={Map} />} />
+        <Route path="stencil-library" element={<PlaceholderPage title="Stencil Library" icon={Library} />} />
+        <Route path="hardware-spec-detail" element={<PlaceholderPage title="Hardware Spec Detail" icon={Cpu} />} />
+        <Route path="external-data-seeding" element={<PlaceholderPage title="External Data Seeding" icon={Database} />} />
+        <Route path="audit-log" element={<PlaceholderPage title="Audit Log" icon={FileText} />} />
       </Route>
     </Routes>
   );

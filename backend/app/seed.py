@@ -18,6 +18,7 @@ import json
 import os
 
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import abbrev, endoflife_client, models, naming
 from .database import AsyncSessionLocal
@@ -274,7 +275,7 @@ async def _log_create(session, obj) -> None:
     )
 
 
-async def _seed_subnets_from_json(session: AsyncSession, site: "models.Site") -> dict[int, int]:
+async def _seed_subnets_from_json(session: AsyncSession, site: models.Site) -> dict[int, int]:
     """Create every VLAN + Subnet(v4/v6) + role assignment described in
     ``seed_subnets.json``, attached to *site*. Returns ``vlan_by_id``
     (seed_subnets.json's ``vlan_id`` -> the created ``Vlan`` row's own
@@ -446,11 +447,20 @@ async def seed() -> None:
         except Exception as exc:  # pragma: no cover - defensive; must never block seeding
             print(f"endoflife.date sync failed non-fatally: {exc}")
 
-        ORG = m[models.Organization]; CLOUD = m[models.Cloud]; REGION = m[models.Region]
-        CAMPUS = m[models.Campus]; BUILDING = m[models.Building]; FS = m[models.FloorSection]
-        CDT = m[models.ComputeDeviceType]; BRAND = m[models.Brand]; ROLE = m[models.DeviceRole]
-        NDT = m[models.NetworkDeviceType]; NST = m[models.NetworkSubtype]
-        OSF = m[models.OsFamily]; OSV = m[models.OsVersion]; APP = m[models.AppType]
+        ORG = m[models.Organization]
+        CLOUD = m[models.Cloud]
+        REGION = m[models.Region]
+        CAMPUS = m[models.Campus]
+        BUILDING = m[models.Building]
+        FS = m[models.FloorSection]
+        CDT = m[models.ComputeDeviceType]
+        BRAND = m[models.Brand]
+        ROLE = m[models.DeviceRole]
+        NDT = m[models.NetworkDeviceType]
+        NST = m[models.NetworkSubtype]
+        OSF = m[models.OsFamily]
+        OSV = m[models.OsVersion]
+        APP = m[models.AppType]
 
         # ---- Reference data: site addresses (NOT naming conventions) ----
         home_address = models.SiteAddress(
@@ -560,7 +570,7 @@ async def seed() -> None:
         occupied = {u for u, _, _ in rack_layout}
         for u in range(1, 37):
             if u in occupied:
-                dt, label = next((d, l) for uu, d, l in rack_layout if uu == u)
+                dt, label = next((d, lbl) for uu, d, lbl in rack_layout if uu == u)
             else:
                 dt, label = "empty", None
             session.add(models.RackUnit(
@@ -590,21 +600,21 @@ async def seed() -> None:
 
         # ---- Network devices ----
         nd_specs = [
-            dict(model_="HP A5120-2", serial_number="s073", device_type="sw",
-                 subtype="e", brand="hp", consecutive=1, alternative_name="Myrmidon",
-                 rack_unit=32),
-            dict(model_="HP A5120-1", serial_number="xwy2", device_type="sw",
-                 subtype="e", brand="hp", consecutive=2, rack_unit=32),
-            dict(model_="3Com 3CRS45G/4510G", serial_number=None, device_type="sw",
-                 subtype="e", brand="3c", consecutive=1, rack_unit=29,
-                 management_ipv4="10.0.10.124", default_ip="10.0.10.124/25",
-                 os_version="5.2", bitwarden_collection_ref="HQ-Switches",
-                 alternative_name="vfbohswacc01", description="Switch Core VF HQ - L3"),
-            dict(model_="Arista DCS-7148S", serial_number=None, device_type="sw",
-                 subtype="s", brand="ar", consecutive=1, rack_unit=26),
-            dict(model_="Aruba 2930F", serial_number="101R", device_type="sw",
-                 subtype="c", brand="arb", consecutive=1, rack_unit=27,
-                 alternative_name="Ione"),
+            {"model_": "HP A5120-2", "serial_number": "s073", "device_type": "sw",
+                 "subtype": "e", "brand": "hp", "consecutive": 1, "alternative_name": "Myrmidon",
+                 "rack_unit": 32},
+            {"model_": "HP A5120-1", "serial_number": "xwy2", "device_type": "sw",
+                 "subtype": "e", "brand": "hp", "consecutive": 2, "rack_unit": 32},
+            {"model_": "3Com 3CRS45G/4510G", "serial_number": None, "device_type": "sw",
+                 "subtype": "e", "brand": "3c", "consecutive": 1, "rack_unit": 29,
+                 "management_ipv4": "10.0.10.124", "default_ip": "10.0.10.124/25",
+                 "os_version": "5.2", "bitwarden_collection_ref": "HQ-Switches",
+                 "alternative_name": "vfbohswacc01", "description": "Switch Core VF HQ - L3"},
+            {"model_": "Arista DCS-7148S", "serial_number": None, "device_type": "sw",
+                 "subtype": "s", "brand": "ar", "consecutive": 1, "rack_unit": 26},
+            {"model_": "Aruba 2930F", "serial_number": "101R", "device_type": "sw",
+                 "subtype": "c", "brand": "arb", "consecutive": 1, "rack_unit": 27,
+                 "alternative_name": "Ione"},
         ]
         nd_by_alt: dict[str, int] = {}
         core_switch_id = None

@@ -14,7 +14,8 @@ endpoints so audit logging and naming stay in one place.
 """
 from __future__ import annotations
 
-from typing import Any, Iterable, Optional
+from collections.abc import Iterable
+from typing import Any
 
 from sqlalchemy import false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -110,7 +111,7 @@ for _dt in DEVICE_TYPES.values():
     _ALIASES[_dt.model.__name__.lower()] = _dt.key
 
 
-def resolve(device_type: str) -> Optional[DeviceType]:
+def resolve(device_type: str) -> DeviceType | None:
     """Return the :class:`DeviceType` for any accepted spelling, else None."""
     key = _ALIASES.get((device_type or "").strip().lower())
     return DEVICE_TYPES.get(key) if key else None

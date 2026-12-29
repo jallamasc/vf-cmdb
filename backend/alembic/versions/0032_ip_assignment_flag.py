@@ -13,9 +13,10 @@ Revision ID: 0032_ip_assignment_flag
 Revises: 0031_generic_entity_facts
 Create Date: 2026-09-08
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0032_ip_assignment_flag"
 down_revision = "0031_generic_entity_facts"

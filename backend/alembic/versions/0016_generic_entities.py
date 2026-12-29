@@ -13,10 +13,11 @@ Revision ID: 0016_generic_entities
 Revises: 0015_entity_field_defs
 Create Date: 2026-09-06
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
 from sqlalchemy.dialects.postgresql import JSONB
+
+from alembic import op
 
 revision = "0016_generic_entities"
 down_revision = "0015_entity_field_defs"

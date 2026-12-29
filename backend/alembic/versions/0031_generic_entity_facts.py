@@ -15,10 +15,11 @@ Revision ID: 0031_generic_entity_facts
 Revises: 0030_hardware_spec_fields
 Create Date: 2026-09-07
 """
-from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy import inspect
+from sqlalchemy.dialects.postgresql import JSONB
+
+from alembic import op
 
 revision = "0031_generic_entity_facts"
 down_revision = "0030_hardware_spec_fields"

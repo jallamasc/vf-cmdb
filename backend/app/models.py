@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, date
-from typing import Optional, Any
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -20,7 +20,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import CIDR, INET, JSONB
-from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
 from .database import Base
 
@@ -156,10 +156,10 @@ class LookupMixin:
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     abbreviation: Mapped[str] = mapped_column(String(20), nullable=False)
-    max_length: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    max_length: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Phase 6 Task 2 (Req 2.1) — renamed from `notes`; every registry now
     # calls this "Description" for consistent terminology.
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Per record-type case enforcement applied to abbreviation + name fields.
     # Bug fix (post-Phase-6 QA) — defaults to "lowercase", not "mixed":
     # forced derivation (crud.py's `_auto_abbreviate`) otherwise preserves
@@ -197,36 +197,36 @@ class Organization(LookupMixin, Base):
 
     # Phase 6 Task 9 (Req 4.1) — lucide-react icon name, same shape as the
     # 4 device-type lookups' own `icon` column below.
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class Cloud(LookupMixin, Base):
     __tablename__ = "clouds"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class Region(LookupMixin, Base):
     __tablename__ = "regions"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Phase 6 Task 17 (Req 7.1) — an optional real-world point for this
     # region, so Region_Map can plot a marker instead of only highlighting
     # a whole country (the country-level approximation in regionGeo.ts).
-    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class Campus(LookupMixin, Base):
     __tablename__ = "campuses"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class Building(LookupMixin, Base):
     __tablename__ = "buildings"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Post-Phase-6 QA (round 4) — structured composition instead of
     # guessing the abbreviation from `full_name` text: "Main Building 1"
     # (building_type="Main", number=1) -> abbreviation "m1", deterministic
@@ -234,14 +234,14 @@ class Building(LookupMixin, Base):
     # consonant-derived like every other LookupMixin lookup. Both optional
     # so an existing/legacy row without them keeps working (falls back to
     # the generic full_name-derived path).
-    building_type: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
-    number: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    building_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    number: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class FloorSection(LookupMixin, Base):
     __tablename__ = "floor_sections"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class ComputeDeviceType(LookupMixin, Base):
@@ -249,101 +249,101 @@ class ComputeDeviceType(LookupMixin, Base):
 
     # FEAT-6 (6B): optional Visio Café stencil for this device model. When set,
     # the rack diagram embeds the cached SVG instead of a plain rectangle.
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # Phase 4 Req 14: a separate stencil for the back face.
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # Phase 5 Req 6.2/7.1: a lucide-react icon name, rendered per row in the
     # owning device's grid (e.g. "Server"). Free text, not FK-constrained —
     # the frontend falls back to a generic icon for an unrecognised name.
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Phase 6 Task 33 (Req 13.1) — Hardware_Spec fields, populated manually
     # or via the Icecat/Brave Search lookup flow (Tasks 34-37). All nullable
     # — a device-type row with no confirmed specs yet shows blanks, not
     # zeros/placeholders.
-    rack_units: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    cpu_sockets: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    max_cpu_cores: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    max_memory_gb: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    drive_bays: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    max_power_watts: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    rack_units: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cpu_sockets: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_cpu_cores: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_memory_gb: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    drive_bays: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_power_watts: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class Brand(LookupMixin, Base):
     __tablename__ = "brands"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class DeviceRole(LookupMixin, Base):
     __tablename__ = "device_roles"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class NetworkDeviceType(LookupMixin, Base):
     __tablename__ = "network_device_types"
 
     # FEAT-6 (6B): optional Visio Café stencil for this device model.
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # Phase 4 Req 14: a separate stencil for the back face.
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # Phase 5 Req 6.2/7.1: lucide-react icon name rendered per device row.
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Phase 6 Task 33 (Req 13.1) — Hardware_Spec fields; see
     # ComputeDeviceType's own comment above for the full rationale.
-    rack_units: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    port_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    port_speed_gbps: Mapped[Optional[float]] = mapped_column()
-    poe_supported: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
-    max_power_watts: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    rack_units: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    port_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    port_speed_gbps: Mapped[float | None] = mapped_column()
+    poe_supported: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    max_power_watts: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class NetworkSubtype(LookupMixin, Base):
     __tablename__ = "network_subtypes"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class OsFamily(LookupMixin, Base):
     __tablename__ = "os_families"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class OsVersion(LookupMixin, Base):
     __tablename__ = "os_versions"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class AppType(LookupMixin, Base):
     __tablename__ = "app_types"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class ClusterType(LookupMixin, Base):
     __tablename__ = "cluster_types"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class StorageDeviceType(LookupMixin, Base):
     __tablename__ = "storage_device_types"
 
     # FEAT-6 (6B): optional Visio Café stencil for this device model.
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # Phase 4 Req 14: a separate stencil for the back face.
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # Phase 5 Req 6.2/7.1: lucide-react icon name rendered per device row.
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Phase 6 Task 33 (Req 13.1) — Hardware_Spec fields; see
     # ComputeDeviceType's own comment above for the full rationale.
-    rack_units: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    capacity_tb: Mapped[Optional[float]] = mapped_column()
-    drive_bays: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    interface_type: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
-    max_power_watts: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    rack_units: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    capacity_tb: Mapped[float | None] = mapped_column()
+    drive_bays: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    interface_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    max_power_watts: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class PowerDeviceType(LookupMixin, Base):
@@ -356,26 +356,26 @@ class PowerDeviceType(LookupMixin, Base):
 
     __tablename__ = "power_device_types"
 
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # Phase 5 Req 6.2/7.1: lucide-react icon name rendered per device row.
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Phase 6 Task 33 (Req 13.1) — Hardware_Spec fields; see
     # ComputeDeviceType's own comment above for the full rationale. A power
     # device's own "capacity" is what it SUPPLIES, not draws (unlike the
     # other 3 categories' max_power_watts), so it gets its own field names —
     # this is the literal "a UPS's max capacity and output count" example
     # from Requirement 13's user story.
-    rack_units: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    capacity_va: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    output_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    input_voltage: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    rack_units: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    capacity_va: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    input_voltage: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
 class NetworkIdType(LookupMixin, Base):
     __tablename__ = "network_id_types"
 
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 # ---------------------------------------------------------------------------
@@ -391,12 +391,12 @@ class SiteAddress(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     label: Mapped[str] = mapped_column(String(120), nullable=False)
-    street: Mapped[Optional[str]] = mapped_column(String(200))
-    city: Mapped[Optional[str]] = mapped_column(String(120))
-    state_region: Mapped[Optional[str]] = mapped_column(String(120))
-    postal_code: Mapped[Optional[str]] = mapped_column(String(40))
-    country: Mapped[Optional[str]] = mapped_column(String(120))
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    street: Mapped[str | None] = mapped_column(String(200))
+    city: Mapped[str | None] = mapped_column(String(120))
+    state_region: Mapped[str | None] = mapped_column(String(120))
+    postal_code: Mapped[str | None] = mapped_column(String(40))
+    country: Mapped[str | None] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(Text)
 
 
 # ---------------------------------------------------------------------------
@@ -406,16 +406,16 @@ class Site(Base):
     __tablename__ = "sites"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    organization_id: Mapped[Optional[int]] = mapped_column(ForeignKey("organizations.id"))
-    cloud_id: Mapped[Optional[int]] = mapped_column(ForeignKey("clouds.id"))
-    region_id: Mapped[Optional[int]] = mapped_column(ForeignKey("regions.id"))
-    campus_id: Mapped[Optional[int]] = mapped_column(ForeignKey("campuses.id"))
-    building_id: Mapped[Optional[int]] = mapped_column(ForeignKey("buildings.id"))
-    floor_section_id: Mapped[Optional[int]] = mapped_column(ForeignKey("floor_sections.id"))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    organization_id: Mapped[int | None] = mapped_column(ForeignKey("organizations.id"))
+    cloud_id: Mapped[int | None] = mapped_column(ForeignKey("clouds.id"))
+    region_id: Mapped[int | None] = mapped_column(ForeignKey("regions.id"))
+    campus_id: Mapped[int | None] = mapped_column(ForeignKey("campuses.id"))
+    building_id: Mapped[int | None] = mapped_column(ForeignKey("buildings.id"))
+    floor_section_id: Mapped[int | None] = mapped_column(ForeignKey("floor_sections.id"))
     # Physical address — reference data, NOT a naming convention.
-    site_address_id: Mapped[Optional[int]] = mapped_column(ForeignKey("site_addresses.id"))
-    simple_name: Mapped[Optional[str]] = mapped_column(String(120))
+    site_address_id: Mapped[int | None] = mapped_column(ForeignKey("site_addresses.id"))
+    simple_name: Mapped[str | None] = mapped_column(String(120))
     # FEAT-1: how simple_name is produced — "auto" (derived from
     # org+campus+region+sequence), "custom" (typed by the user) or "theme"
     # (picked from a themed name list, see theme_name / theme_category).
@@ -424,11 +424,11 @@ class Site(Base):
         default="auto", server_default="auto",
     )
     # FEAT-3: themed fun name chosen for this site (when site_code_type=theme).
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
-    vf_long_name: Mapped[Optional[str]] = mapped_column(String(200))
-    vf_short_name: Mapped[Optional[str]] = mapped_column(String(120))
-    tia606b_name: Mapped[Optional[str]] = mapped_column(String(200))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
+    vf_long_name: Mapped[str | None] = mapped_column(String(200))
+    vf_short_name: Mapped[str | None] = mapped_column(String(120))
+    tia606b_name: Mapped[str | None] = mapped_column(String(200))
     # Phase 5 Task 28 (Req 23.1/23.2/23.3) — gates vf_long_name/vf_short_name/
     # tia606b_name only; site_code_type above already has its own separate
     # auto/custom/theme mode for simple_name, untouched by this column.
@@ -437,8 +437,8 @@ class Site(Base):
         default="auto", server_default="auto",
     )
     # Arbitrary user-defined columns (dynamic column feature). Stored as JSON.
-    custom_fields: Mapped[Optional[dict]] = mapped_column(JSONB)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    custom_fields: Mapped[dict | None] = mapped_column(JSONB)
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 # ---------------------------------------------------------------------------
@@ -453,20 +453,20 @@ class Datacenter(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
-    code: Mapped[Optional[str]] = mapped_column(String(16))  # abbreviation
-    description: Mapped[Optional[str]] = mapped_column(Text)
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
+    code: Mapped[str | None] = mapped_column(String(16))  # abbreviation
+    description: Mapped[str | None] = mapped_column(Text)
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
     # FEAT-5: geographic identity. The IATA airport code of the nearest major
     # airport is the industry-standard city component for datacenter names.
-    city: Mapped[Optional[str]] = mapped_column(String(120))
-    iata_code: Mapped[Optional[str]] = mapped_column(String(10))
+    city: Mapped[str | None] = mapped_column(String(120))
+    iata_code: Mapped[str | None] = mapped_column(String(10))
     # Generated from the parent site + IATA code (see naming.generate_datacenter).
-    vf_long_name: Mapped[Optional[str]] = mapped_column(String(200))
+    vf_long_name: Mapped[str | None] = mapped_column(String(200))
     # Post-Phase-6 QA (round 3) — "fantastic"/themed nickname, alongside
     # (not instead of) the real coded `code`, mirroring DatacenterFloor's
     # existing shape (migration 0033_datacenter_theme_name).
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
     # Per record-type case enforcement for this hierarchy level.
     case_enforcement: Mapped[str] = mapped_column(
         _case_enum("dc_case_enforcement"), nullable=False, default="mixed",
@@ -477,7 +477,7 @@ class Datacenter(Base):
         _naming_mode_enum("datacenter_naming_mode"), nullable=False,
         default="auto", server_default="auto",
     )
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 class DatacenterFloor(Base):
@@ -488,20 +488,20 @@ class DatacenterFloor(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
-    code: Mapped[Optional[str]] = mapped_column(String(16))
-    floor_number: Mapped[Optional[int]] = mapped_column(Integer)
-    datacenter_id: Mapped[Optional[int]] = mapped_column(ForeignKey("datacenters.id"))
+    code: Mapped[str | None] = mapped_column(String(16))
+    floor_number: Mapped[int | None] = mapped_column(Integer)
+    datacenter_id: Mapped[int | None] = mapped_column(ForeignKey("datacenters.id"))
     # FEAT-3: optional themed fun name for this floor.
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
     case_enforcement: Mapped[str] = mapped_column(
         _case_enum("floor_case_enforcement"), nullable=False, default="mixed",
         server_default="mixed",
     )
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
     # Phase 5 Task 26 (Req 21.3) — an uploaded floor-plan image, set by
     # POST /blueprints/datacenter-floors/{id} (backend/app/routers/special.py).
-    blueprint_url: Mapped[Optional[str]] = mapped_column(String(500))
+    blueprint_url: Mapped[str | None] = mapped_column(String(500))
     # Phase 6 Task 13 (Req 6.1/6.3) — gates the new auto-generated `code`
     # (F{n}), same toggle shape as every other naming-engine field.
     naming_mode: Mapped[str] = mapped_column(
@@ -518,21 +518,21 @@ class Room(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
-    code: Mapped[Optional[str]] = mapped_column(String(16))
-    datacenter_floor_id: Mapped[Optional[int]] = mapped_column(
+    code: Mapped[str | None] = mapped_column(String(16))
+    datacenter_floor_id: Mapped[int | None] = mapped_column(
         ForeignKey("datacenter_floors.id")
     )
     # FEAT-3: optional themed fun name for this room.
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
     case_enforcement: Mapped[str] = mapped_column(
         _case_enum("room_case_enforcement"), nullable=False, default="mixed",
         server_default="mixed",
     )
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
     # Phase 5 Task 26 (Req 21.3) — an uploaded floor-plan image, set by
     # POST /blueprints/rooms/{id}.
-    blueprint_url: Mapped[Optional[str]] = mapped_column(String(500))
+    blueprint_url: Mapped[str | None] = mapped_column(String(500))
 
 
 class Section(Base):
@@ -552,18 +552,18 @@ class Section(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
-    code: Mapped[Optional[str]] = mapped_column(String(16))
+    code: Mapped[str | None] = mapped_column(String(16))
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), nullable=False)
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
     case_enforcement: Mapped[str] = mapped_column(
         _case_enum("section_case_enforcement"), nullable=False, default="mixed",
         server_default="mixed",
     )
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
     # Phase 5 Task 27 (Req 22.3) — an uploaded floor-plan image, set by
     # POST /blueprints/sections/{id}.
-    blueprint_url: Mapped[Optional[str]] = mapped_column(String(500))
+    blueprint_url: Mapped[str | None] = mapped_column(String(500))
     # Phase 6 Task 13 (Req 6.2/6.3) — gates the new auto-generated `code`
     # (S{n}), same toggle shape as every other naming-engine field.
     naming_mode: Mapped[str] = mapped_column(
@@ -582,15 +582,15 @@ class RackType(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
-    code: Mapped[Optional[str]] = mapped_column(String(16))
+    code: Mapped[str | None] = mapped_column(String(16))
     total_units: Mapped[int] = mapped_column(Integer, default=42)
     case_enforcement: Mapped[str] = mapped_column(
         _case_enum("rack_type_case_enforcement"), nullable=False, default="mixed",
         server_default="mixed",
     )
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
     # Phase 6 Task 9 (Req 4.1) — lucide-react icon name.
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class Rack(Base):
@@ -600,30 +600,30 @@ class Rack(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
     # Physical hierarchy links (nullable for backward compatibility).
-    datacenter_floor_id: Mapped[Optional[int]] = mapped_column(
+    datacenter_floor_id: Mapped[int | None] = mapped_column(
         ForeignKey("datacenter_floors.id")
     )
-    room_id: Mapped[Optional[int]] = mapped_column(ForeignKey("rooms.id"))
+    room_id: Mapped[int | None] = mapped_column(ForeignKey("rooms.id"))
     # Phase 5 Task 27 (Req 22.2) — a Rack may belong to a Floor, a Room, or a
     # Section, but only one of the three (enforced at the app layer, see
     # crud._validate_rack — the three columns are independently nullable at
     # the schema level, consistent with every other hierarchy FK here).
-    section_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sections.id"))
-    rack_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("rack_types.id"))
-    code: Mapped[Optional[str]] = mapped_column(String(16))  # abbreviation
-    grid_coordinates: Mapped[Optional[str]] = mapped_column(String(20))
+    section_id: Mapped[int | None] = mapped_column(ForeignKey("sections.id"))
+    rack_type_id: Mapped[int | None] = mapped_column(ForeignKey("rack_types.id"))
+    code: Mapped[str | None] = mapped_column(String(16))  # abbreviation
+    grid_coordinates: Mapped[str | None] = mapped_column(String(20))
     total_units: Mapped[int] = mapped_column(Integer, default=42)
-    description: Mapped[Optional[str]] = mapped_column(Text)
-    vf_long_name: Mapped[Optional[str]] = mapped_column(String(200))
-    simple_name: Mapped[Optional[str]] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(Text)
+    vf_long_name: Mapped[str | None] = mapped_column(String(200))
+    simple_name: Mapped[str | None] = mapped_column(String(120))
     # Round 6 QA — a real, catalogue-backed "fantastic name", same shape as
     # Site.theme_name/theme_category (migration 0037_physical_asset_theme_
     # names). Independent of `simple_name`: naming.generate_rack never
     # touches either.
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
     # Phase 5 Task 28 (Req 23.1/23.2/23.3) — gates vf_long_name.
     naming_mode: Mapped[str] = mapped_column(
         _naming_mode_enum("rack_naming_mode"), nullable=False,
@@ -640,9 +640,9 @@ class Rack(Base):
     # frame the diagram is drawn INTO, not a mounted item); the column
     # exists for schema completeness and future use, not wired into
     # RackDiagramSVG's own rendering.
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 class RackUnit(Base):
@@ -652,37 +652,37 @@ class RackUnit(Base):
     rack_id: Mapped[int] = mapped_column(ForeignKey("racks.id"))
     unit_number: Mapped[int] = mapped_column(Integer)
     device_type: Mapped[str] = mapped_column(String(20), default="empty")  # server/switch/pdu/patchpanel/ups/empty
-    device_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    device_table: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
-    label: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    device_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    device_table: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    label: Mapped[str | None] = mapped_column(String(200), nullable=True)
     height_units: Mapped[int] = mapped_column(Integer, default=1)
     side: Mapped[str] = mapped_column(String(10), default="front")  # front/rear/both
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 class PowerDevice(Base):
     __tablename__ = "power_devices"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
-    rack_id: Mapped[Optional[int]] = mapped_column(ForeignKey("racks.id"))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
+    rack_id: Mapped[int | None] = mapped_column(ForeignKey("racks.id"))
     device_type: Mapped[str] = mapped_column(String(10), default="pdu")  # ups/pdu
     # Phase 4 Req 17: optional link to a PowerDeviceType lookup row, so a
     # power device can carry a stencil. Additive — brand/model stay free text.
-    device_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("power_device_types.id"))
-    device_number: Mapped[Optional[int]] = mapped_column(Integer)
-    brand: Mapped[Optional[str]] = mapped_column(String(80))
-    model: Mapped[Optional[str]] = mapped_column(String(120))
-    serial_number: Mapped[Optional[str]] = mapped_column(String(120))
-    vf_long_name: Mapped[Optional[str]] = mapped_column(String(200))
+    device_type_id: Mapped[int | None] = mapped_column(ForeignKey("power_device_types.id"))
+    device_number: Mapped[int | None] = mapped_column(Integer)
+    brand: Mapped[str | None] = mapped_column(String(80))
+    model: Mapped[str | None] = mapped_column(String(120))
+    serial_number: Mapped[str | None] = mapped_column(String(120))
+    vf_long_name: Mapped[str | None] = mapped_column(String(200))
     # Round 6 QA — a real, catalogue-backed "fantastic name" (migration
     # 0037_physical_asset_theme_names); PowerDevice had no nickname field
     # at all before this.
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
     # Phase 5 Task 23 (Req 19.1) — an uploaded photo of this specific unit,
     # set by POST /photos/power-devices/{id} (backend/app/photos.py).
-    photo_url: Mapped[Optional[str]] = mapped_column(String(500))
+    photo_url: Mapped[str | None] = mapped_column(String(500))
     # Phase 5 Task 28 (Req 23.1/23.2/23.3) — gates vf_long_name.
     naming_mode: Mapped[str] = mapped_column(
         _naming_mode_enum("power_device_naming_mode"), nullable=False,
@@ -691,56 +691,56 @@ class PowerDevice(Base):
     # Phase 6 Task 26 (Req 10.1/10.2) — per-record Stencil_Override; see
     # Rack's own comment above for the full rationale. Wins over
     # PowerDeviceType.stencil_url when set (PowerDeviceView.tsx).
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 class PowerOutlet(Base):
     __tablename__ = "power_outlets"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    power_device_id: Mapped[Optional[int]] = mapped_column(ForeignKey("power_devices.id"))
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
-    rack_id: Mapped[Optional[int]] = mapped_column(ForeignKey("racks.id"))
+    power_device_id: Mapped[int | None] = mapped_column(ForeignKey("power_devices.id"))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
+    rack_id: Mapped[int | None] = mapped_column(ForeignKey("racks.id"))
     # Post-Phase-6 QA (round 4) — "Treat wall section as section, according
     # to TIA": a real reference to the `Section` hierarchy level (which
     # already carries a TIA-606-derived `code`, naming.generate_section's
     # "S{n}" per room), replacing the old free-text `wall_section`. That
     # column is kept (not dropped) for backward compatibility with any
     # existing hand-typed data, but the frontend no longer edits it.
-    section_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sections.id"))
-    wall_section: Mapped[Optional[str]] = mapped_column(String(40))
-    port_number: Mapped[Optional[int]] = mapped_column(Integer)
-    outlet_type: Mapped[Optional[str]] = mapped_column(String(20))
-    label: Mapped[Optional[str]] = mapped_column(String(120))
+    section_id: Mapped[int | None] = mapped_column(ForeignKey("sections.id"))
+    wall_section: Mapped[str | None] = mapped_column(String(40))
+    port_number: Mapped[int | None] = mapped_column(Integer)
+    outlet_type: Mapped[str | None] = mapped_column(String(20))
+    label: Mapped[str | None] = mapped_column(String(120))
     # Round 6 QA — a real, catalogue-backed "fantastic name" (migration
     # 0037_physical_asset_theme_names); PowerOutlet had no nickname field
     # of its own before this (`label` is a plain free-text field).
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
 
-    load_type: Mapped[Optional[str]] = mapped_column(String(60))
-    load_id: Mapped[Optional[int]] = mapped_column(Integer)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    load_type: Mapped[str | None] = mapped_column(String(60))
+    load_id: Mapped[int | None] = mapped_column(Integer)
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 class PatchPanel(Base):
     __tablename__ = "patch_panels"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    rack_id: Mapped[Optional[int]] = mapped_column(ForeignKey("racks.id"))
-    rack_unit: Mapped[Optional[int]] = mapped_column(Integer)
+    rack_id: Mapped[int | None] = mapped_column(ForeignKey("racks.id"))
+    rack_unit: Mapped[int | None] = mapped_column(Integer)
     port_count: Mapped[int] = mapped_column(Integer, default=24)
-    panel_id_label: Mapped[Optional[str]] = mapped_column(String(40))
+    panel_id_label: Mapped[str | None] = mapped_column(String(40))
     # Round 6 QA — a real, catalogue-backed "fantastic name" (migration
     # 0037_physical_asset_theme_names); PatchPanel had no nickname field
     # at all before this.
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
     side: Mapped[str] = mapped_column(String(10), default="front")
     # Phase 5 Task 23 (Req 19.1) — an uploaded photo of this specific panel.
-    photo_url: Mapped[Optional[str]] = mapped_column(String(500))
+    photo_url: Mapped[str | None] = mapped_column(String(500))
     # Phase 5 Task 28 (Req 23.1/23.2/23.3) — gates panel_id_label.
     naming_mode: Mapped[str] = mapped_column(
         _naming_mode_enum("patch_panel_naming_mode"), nullable=False,
@@ -750,9 +750,9 @@ class PatchPanel(Base):
     # Rack's own comment above. PatchPanel never had a device-TYPE stencil
     # concept at all (no Device_Type_Lookup for it), so this is the ONLY
     # stencil source for a patch panel going forward (PatchPanelDiagramSVG).
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 class PatchPanelPort(Base):
@@ -761,8 +761,8 @@ class PatchPanelPort(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     patch_panel_id: Mapped[int] = mapped_column(ForeignKey("patch_panels.id"))
     port_number: Mapped[int] = mapped_column(Integer)
-    label: Mapped[Optional[str]] = mapped_column(String(120))
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    label: Mapped[str | None] = mapped_column(String(120))
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 class Cable(Base):
@@ -770,17 +770,17 @@ class Cable(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     cable_type: Mapped[str] = mapped_column(String(20), default="patchcord")  # structured/patchcord
-    port_a_type: Mapped[Optional[str]] = mapped_column(String(40))
-    port_a_id: Mapped[Optional[int]] = mapped_column(Integer)
-    port_b_type: Mapped[Optional[str]] = mapped_column(String(40))
-    port_b_id: Mapped[Optional[int]] = mapped_column(Integer)
-    label_a: Mapped[Optional[str]] = mapped_column(String(120))
-    label_b: Mapped[Optional[str]] = mapped_column(String(120))
-    media_type: Mapped[Optional[str]] = mapped_column(String(40))
-    length_meters: Mapped[Optional[float]] = mapped_column()
+    port_a_type: Mapped[str | None] = mapped_column(String(40))
+    port_a_id: Mapped[int | None] = mapped_column(Integer)
+    port_b_type: Mapped[str | None] = mapped_column(String(40))
+    port_b_id: Mapped[int | None] = mapped_column(Integer)
+    label_a: Mapped[str | None] = mapped_column(String(120))
+    label_b: Mapped[str | None] = mapped_column(String(120))
+    media_type: Mapped[str | None] = mapped_column(String(40))
+    length_meters: Mapped[float | None] = mapped_column()
     # FEAT-6 (6C): auto-generated Cable_Label ({from}-{a}->{to}-{b}), produced
     # by naming.generate_cable. Additive — the a/b shape above is preserved.
-    label: Mapped[Optional[str]] = mapped_column(String(200))
+    label: Mapped[str | None] = mapped_column(String(200))
     # Phase 4 Req 20 — true when this row was created/maintained by the
     # Cable_Sync_Service from a DeviceInterface's connected-* fields, rather
     # than by an operator through the Connect panel or a direct cable CRUD
@@ -788,21 +788,23 @@ class Cable(Base):
     auto_generated: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
-    notes: Mapped[Optional[str]] = mapped_column(Text)
-    code: Mapped[Optional[str]] = mapped_column(String(20), unique=True)
-    media: Mapped[Optional[str]] = mapped_column(String(40))
-    a_port_id: Mapped[Optional[int]] = mapped_column(ForeignKey("ports.id"))
-    b_port_id: Mapped[Optional[int]] = mapped_column(ForeignKey("ports.id"))
-    media_category: Mapped[Optional[str]] = mapped_column(String(60))
-    pair_or_fiber_count: Mapped[Optional[int]] = mapped_column(Integer)
-    fiber_color: Mapped[Optional[str]] = mapped_column(String(30))
-    termination_hardware: Mapped[Optional[str]] = mapped_column(String(60))
-    pathway: Mapped[Optional[str]] = mapped_column(String(120))
-    service_status: Mapped[Optional[str]] = mapped_column(String(30))
-    test_reference: Mapped[Optional[str]] = mapped_column(String(120))
-    install_date: Mapped[Optional[date]] = mapped_column(Date)
-    work_order: Mapped[Optional[str]] = mapped_column(String(60))
-    bundle_id: Mapped[Optional[str]] = mapped_column(String(60))
+    notes: Mapped[str | None] = mapped_column(Text)
+    # ADR-002 §4 / TIA-606-D — a cable's own record fields. The legacy
+    # port_a_*/port_b_* columns above stay (deprecated) for existing rows.
+    code: Mapped[str | None] = mapped_column(String(20), unique=True)
+    media: Mapped[str | None] = mapped_column(String(40))
+    a_port_id: Mapped[int | None] = mapped_column(ForeignKey("ports.id"))
+    b_port_id: Mapped[int | None] = mapped_column(ForeignKey("ports.id"))
+    media_category: Mapped[str | None] = mapped_column(String(60))
+    pair_or_fiber_count: Mapped[int | None] = mapped_column(Integer)
+    fiber_color: Mapped[str | None] = mapped_column(String(30))
+    termination_hardware: Mapped[str | None] = mapped_column(String(60))
+    pathway: Mapped[str | None] = mapped_column(String(120))
+    service_status: Mapped[str | None] = mapped_column(String(30))
+    test_reference: Mapped[str | None] = mapped_column(String(120))
+    install_date: Mapped[date | None] = mapped_column(Date)
+    work_order: Mapped[str | None] = mapped_column(String(60))
+    bundle_id: Mapped[str | None] = mapped_column(String(60))
     label_printed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     reprint_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
@@ -814,12 +816,12 @@ class Domain(Base):
     code: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     label: Mapped[str] = mapped_column(String(120), nullable=False)
-    region: Mapped[Optional[str]] = mapped_column(String(60))
-    account_id: Mapped[Optional[str]] = mapped_column(String(60))
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
-    deprecated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    replaced_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("domains.id"))
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    region: Mapped[str | None] = mapped_column(String(60))
+    account_id: Mapped[str | None] = mapped_column(String(60))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
+    deprecated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    replaced_by_id: Mapped[int | None] = mapped_column(ForeignKey("domains.id"))
+    notes: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (
         CheckConstraint("kind IN ('premises', 'cloud', 'cloud_account', 'onprem')", name="ck_domains_kind"),
@@ -834,9 +836,9 @@ class NamingRule(Base):
     rule_kind: Mapped[str] = mapped_column(String(20), nullable=False)
     template: Mapped[str] = mapped_column(Text, nullable=False)
     separator: Mapped[str] = mapped_column(String(10), default="")
-    max_length: Mapped[Optional[int]] = mapped_column(Integer)
+    max_length: Mapped[int | None] = mapped_column(Integer)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (
         CheckConstraint("rule_kind IN ('short_name', 'long_name', 'tia_path', 'label')", name="ck_naming_rules_rule_kind"),
@@ -852,8 +854,8 @@ class LabelTemplate(Base):
     object_kind: Mapped[str] = mapped_column(String(20), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     lines: Mapped[list] = mapped_column(JSONB, nullable=False)
-    qr_field: Mapped[Optional[str]] = mapped_column(String(60))
-    max_lines: Mapped[Optional[int]] = mapped_column(Integer)
+    qr_field: Mapped[str | None] = mapped_column(String(60))
+    max_lines: Mapped[int | None] = mapped_column(Integer)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     __table_args__ = (
@@ -871,7 +873,7 @@ class UniqueClaim(Base):
     entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
     field_key: Mapped[str] = mapped_column(String(60), nullable=False)
     value: Mapped[str] = mapped_column(String(200), nullable=False)
-    domain_id: Mapped[Optional[int]] = mapped_column(ForeignKey("domains.id"))
+    domain_id: Mapped[int | None] = mapped_column(ForeignKey("domains.id"))
     status: Mapped[str] = mapped_column(String(10), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
@@ -889,8 +891,8 @@ class Port(Base):
     owner_id: Mapped[int] = mapped_column(Integer, nullable=False)
     port_name: Mapped[str] = mapped_column(String(40), nullable=False)
     port_kind: Mapped[str] = mapped_column(String(20), nullable=False)
-    label: Mapped[Optional[str]] = mapped_column(String(120))
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    label: Mapped[str | None] = mapped_column(String(120))
+    notes: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (
         CheckConstraint("port_kind IN ('rj45', 'sfp', 'hdmi', 'dp', 'usbc', 'tb', 'power', 'other')", name="ck_ports_port_kind"),
@@ -925,7 +927,7 @@ class StencilAnchor(Base):
     port_key: Mapped[str] = mapped_column(String(80), nullable=False)
     x: Mapped[float] = mapped_column(nullable=False)
     y: Mapped[float] = mapped_column(nullable=False)
-    label: Mapped[Optional[str]] = mapped_column(String(120))
+    label: Mapped[str | None] = mapped_column(String(120))
 
 
 # ---------------------------------------------------------------------------
@@ -945,10 +947,10 @@ class Vlan(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Globally unique VLAN id — a VLAN number may exist on only one site.
-    vlan_id: Mapped[Optional[int]] = mapped_column(Integer, unique=True)
-    name: Mapped[Optional[str]] = mapped_column(String(120))
-    description: Mapped[Optional[str]] = mapped_column(Text)
-    zone: Mapped[Optional[str]] = mapped_column(String(20))
+    vlan_id: Mapped[int | None] = mapped_column(Integer, unique=True)
+    name: Mapped[str | None] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(Text)
+    zone: Mapped[str | None] = mapped_column(String(20))
     # Every VLAN belongs to exactly one site.
     site_id: Mapped[int] = mapped_column(ForeignKey("sites.id"), nullable=False)
 
@@ -957,13 +959,13 @@ class SubnetIpv4(Base):
     __tablename__ = "subnets_ipv4"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    vlan_id: Mapped[Optional[int]] = mapped_column(ForeignKey("vlans.id"))
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
-    network_cidr: Mapped[Optional[str]] = mapped_column(CIDR)
-    gateway: Mapped[Optional[str]] = mapped_column(INET)
-    range_from: Mapped[Optional[str]] = mapped_column(INET)
-    range_to: Mapped[Optional[str]] = mapped_column(INET)
-    expansion_ceiling: Mapped[Optional[str]] = mapped_column(INET)
+    vlan_id: Mapped[int | None] = mapped_column(ForeignKey("vlans.id"))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
+    network_cidr: Mapped[str | None] = mapped_column(CIDR)
+    gateway: Mapped[str | None] = mapped_column(INET)
+    range_from: Mapped[str | None] = mapped_column(INET)
+    range_to: Mapped[str | None] = mapped_column(INET)
+    expansion_ceiling: Mapped[str | None] = mapped_column(INET)
     # Reservation pool: number of IPs reserved for special devices/services and
     # the direction reservations are auto-assigned from.
     reserved_count: Mapped[int] = mapped_column(
@@ -972,94 +974,94 @@ class SubnetIpv4(Base):
     reservation_anchor: Mapped[str] = mapped_column(
         String(10), nullable=False, default="from_end", server_default="from_end"
     )
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
 
 
 class SubnetIpv6(Base):
     __tablename__ = "subnets_ipv6"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    vlan_id: Mapped[Optional[int]] = mapped_column(ForeignKey("vlans.id"))
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
-    network_cidr: Mapped[Optional[str]] = mapped_column(CIDR)
-    range_from: Mapped[Optional[str]] = mapped_column(INET)
-    range_to: Mapped[Optional[str]] = mapped_column(INET)
+    vlan_id: Mapped[int | None] = mapped_column(ForeignKey("vlans.id"))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
+    network_cidr: Mapped[str | None] = mapped_column(CIDR)
+    range_from: Mapped[str | None] = mapped_column(INET)
+    range_to: Mapped[str | None] = mapped_column(INET)
     reserved_count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
     reservation_anchor: Mapped[str] = mapped_column(
         String(10), nullable=False, default="from_end", server_default="from_end"
     )
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
 
 
 class SubnetRoleAssignment(Base):
     __tablename__ = "subnet_role_assignments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    subnet_ipv4_id: Mapped[Optional[int]] = mapped_column(ForeignKey("subnets_ipv4.id"))
-    subnet_ipv6_id: Mapped[Optional[int]] = mapped_column(ForeignKey("subnets_ipv6.id"))
+    subnet_ipv4_id: Mapped[int | None] = mapped_column(ForeignKey("subnets_ipv4.id"))
+    subnet_ipv6_id: Mapped[int | None] = mapped_column(ForeignKey("subnets_ipv6.id"))
     role: Mapped[str] = mapped_column(String(30))
-    slot_number: Mapped[Optional[int]] = mapped_column(Integer)
-    ipv4_address: Mapped[Optional[str]] = mapped_column(INET)
-    ipv6_address: Mapped[Optional[str]] = mapped_column(INET)
+    slot_number: Mapped[int | None] = mapped_column(Integer)
+    ipv4_address: Mapped[str | None] = mapped_column(INET)
+    ipv6_address: Mapped[str | None] = mapped_column(INET)
     # Free-text reservation label (distinct from the structured `role`).
-    label: Mapped[Optional[str]] = mapped_column(String(80))
+    label: Mapped[str | None] = mapped_column(String(80))
     # Locked reservations (e.g. the gateway) are protected from deletion.
     is_locked: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
-    assigned_device_id: Mapped[Optional[int]] = mapped_column(Integer)
-    assigned_device_table: Mapped[Optional[str]] = mapped_column(String(50))
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    assigned_device_id: Mapped[int | None] = mapped_column(Integer)
+    assigned_device_table: Mapped[str | None] = mapped_column(String(50))
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 class NetworkDevice(Base):
     __tablename__ = "network_devices"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
-    rack_id: Mapped[Optional[int]] = mapped_column(ForeignKey("racks.id"))
-    rack_unit: Mapped[Optional[int]] = mapped_column(Integer)
-    device_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("network_device_types.id"))
-    subtype_id: Mapped[Optional[int]] = mapped_column(ForeignKey("network_subtypes.id"))
-    brand_id: Mapped[Optional[int]] = mapped_column(ForeignKey("brands.id"))
-    model: Mapped[Optional[str]] = mapped_column(String(120))
-    serial_number: Mapped[Optional[str]] = mapped_column(String(120))
-    consecutive: Mapped[Optional[int]] = mapped_column(Integer)
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
+    rack_id: Mapped[int | None] = mapped_column(ForeignKey("racks.id"))
+    rack_unit: Mapped[int | None] = mapped_column(Integer)
+    device_type_id: Mapped[int | None] = mapped_column(ForeignKey("network_device_types.id"))
+    subtype_id: Mapped[int | None] = mapped_column(ForeignKey("network_subtypes.id"))
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("brands.id"))
+    model: Mapped[str | None] = mapped_column(String(120))
+    serial_number: Mapped[str | None] = mapped_column(String(120))
+    consecutive: Mapped[int | None] = mapped_column(Integer)
     # Naming: base convention prefix + per-prefix auto-assigned sequence.
-    name_prefix: Mapped[Optional[str]] = mapped_column(String(40))
-    sequence_number: Mapped[Optional[int]] = mapped_column(Integer)
-    os_version: Mapped[Optional[str]] = mapped_column(String(60))
-    description: Mapped[Optional[str]] = mapped_column(Text)
-    management_ipv4: Mapped[Optional[str]] = mapped_column(INET)
-    management_ipv6: Mapped[Optional[str]] = mapped_column(INET)
-    management_fqdn: Mapped[Optional[str]] = mapped_column(String(200))
-    default_ip: Mapped[Optional[str]] = mapped_column(String(60))
-    bitwarden_collection_ref: Mapped[Optional[str]] = mapped_column(String(120))
-    vf_long_name: Mapped[Optional[str]] = mapped_column(String(200))
+    name_prefix: Mapped[str | None] = mapped_column(String(40))
+    sequence_number: Mapped[int | None] = mapped_column(Integer)
+    os_version: Mapped[str | None] = mapped_column(String(60))
+    description: Mapped[str | None] = mapped_column(Text)
+    management_ipv4: Mapped[str | None] = mapped_column(INET)
+    management_ipv6: Mapped[str | None] = mapped_column(INET)
+    management_fqdn: Mapped[str | None] = mapped_column(String(200))
+    default_ip: Mapped[str | None] = mapped_column(String(60))
+    bitwarden_collection_ref: Mapped[str | None] = mapped_column(String(120))
+    vf_long_name: Mapped[str | None] = mapped_column(String(200))
     # Phase 4 Req 10: the "Simple Name" shown in the UI. Free text, or set from
     # the networking-themed picker (theme_name/theme_category record which
     # catalogue entry was chosen, mirroring the FEAT-3 columns on sites).
-    alternative_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
-    vf_friendly_name: Mapped[Optional[str]] = mapped_column(String(120))
+    alternative_name: Mapped[str | None] = mapped_column(String(120))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
+    vf_friendly_name: Mapped[str | None] = mapped_column(String(120))
     # Phase 5 Task 23 (Req 19.1) — an uploaded photo of this specific device.
-    photo_url: Mapped[Optional[str]] = mapped_column(String(500))
+    photo_url: Mapped[str | None] = mapped_column(String(500))
     # Phase 6 Task 26 (Req 10.1/10.2) — per-record Stencil_Override; see
     # Rack's own comment above. Wins over NetworkDeviceType.stencil_url when
     # set (RackView.tsx's stencilHrefByUnit).
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text)
     # Phase 4 Req 21 — Ansible-depth facts (see PhysicalServer for the
     # rationale; identical shape on every fact-collectable device type).
-    ansible_facts: Mapped[Optional[dict]] = mapped_column(JSONB)
-    cpu_cores: Mapped[Optional[int]] = mapped_column(Integer)
-    memory_mb: Mapped[Optional[int]] = mapped_column(Integer)
-    os_distribution: Mapped[Optional[str]] = mapped_column(String(80))
-    last_fact_sync_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    ansible_facts: Mapped[dict | None] = mapped_column(JSONB)
+    cpu_cores: Mapped[int | None] = mapped_column(Integer)
+    memory_mb: Mapped[int | None] = mapped_column(Integer)
+    os_distribution: Mapped[str | None] = mapped_column(String(80))
+    last_fact_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class DeviceInterface(Base):
@@ -1068,7 +1070,7 @@ class DeviceInterface(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # FEAT-6 (6C): relaxed to nullable so a data port can be owned by any device
     # class, not only a network device. Legacy rows keep this FK set.
-    network_device_id: Mapped[Optional[int]] = mapped_column(
+    network_device_id: Mapped[int | None] = mapped_column(
         ForeignKey("network_devices.id"), nullable=True
     )
     # FEAT-6 (6C): polymorphic physical owner of this port. Holds the kebab-case
@@ -1077,21 +1079,21 @@ class DeviceInterface(Base):
     # it is DISTINCT from connected_device_* below, which is the far end of a
     # link. Resolution rule: use (owner_device_type, owner_device_id) when set,
     # else fall back to network_device_id.
-    owner_device_type: Mapped[Optional[str]] = mapped_column(String(40))
-    owner_device_id: Mapped[Optional[int]] = mapped_column(Integer)
-    port_number: Mapped[Optional[int]] = mapped_column(Integer)
-    port_mode: Mapped[Optional[str]] = mapped_column(String(20))  # access/trunk/aggregation/disabled
-    portgroup: Mapped[Optional[str]] = mapped_column(String(60))
-    aggregation_id: Mapped[Optional[str]] = mapped_column(String(60))
-    pvid_vlan_id: Mapped[Optional[int]] = mapped_column(ForeignKey("vlans.id"))
-    description: Mapped[Optional[str]] = mapped_column(Text)
-    objective: Mapped[Optional[str]] = mapped_column(String(120))
-    speed: Mapped[Optional[str]] = mapped_column(String(20))
-    connected_device_type: Mapped[Optional[str]] = mapped_column(String(40))
-    connected_device_id: Mapped[Optional[int]] = mapped_column(Integer)
-    connected_port: Mapped[Optional[str]] = mapped_column(String(40))
+    owner_device_type: Mapped[str | None] = mapped_column(String(40))
+    owner_device_id: Mapped[int | None] = mapped_column(Integer)
+    port_number: Mapped[int | None] = mapped_column(Integer)
+    port_mode: Mapped[str | None] = mapped_column(String(20))  # access/trunk/aggregation/disabled
+    portgroup: Mapped[str | None] = mapped_column(String(60))
+    aggregation_id: Mapped[str | None] = mapped_column(String(60))
+    pvid_vlan_id: Mapped[int | None] = mapped_column(ForeignKey("vlans.id"))
+    description: Mapped[str | None] = mapped_column(Text)
+    objective: Mapped[str | None] = mapped_column(String(120))
+    speed: Mapped[str | None] = mapped_column(String(20))
+    connected_device_type: Mapped[str | None] = mapped_column(String(40))
+    connected_device_id: Mapped[int | None] = mapped_column(Integer)
+    connected_port: Mapped[str | None] = mapped_column(String(40))
     admin_status: Mapped[str] = mapped_column(String(10), default="up")
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
 
 
 class InterfaceVlanMembership(Base):
@@ -1110,189 +1112,189 @@ class PhysicalServer(Base):
     __tablename__ = "physical_servers"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
-    rack_id: Mapped[Optional[int]] = mapped_column(ForeignKey("racks.id"))
-    rack_unit: Mapped[Optional[int]] = mapped_column(Integer)
-    device_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("compute_device_types.id"))
-    cluster_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("cluster_types.id"))
-    brand_id: Mapped[Optional[int]] = mapped_column(ForeignKey("brands.id"))
-    model: Mapped[Optional[str]] = mapped_column(String(120))
-    serial_number: Mapped[Optional[str]] = mapped_column(String(120))
-    part_number: Mapped[Optional[str]] = mapped_column(String(120))
-    role_id: Mapped[Optional[int]] = mapped_column(ForeignKey("device_roles.id"))
-    os_family_id: Mapped[Optional[int]] = mapped_column(ForeignKey("os_families.id"))
-    os_version_id: Mapped[Optional[int]] = mapped_column(ForeignKey("os_versions.id"))
-    consecutive: Mapped[Optional[int]] = mapped_column(Integer)
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
+    rack_id: Mapped[int | None] = mapped_column(ForeignKey("racks.id"))
+    rack_unit: Mapped[int | None] = mapped_column(Integer)
+    device_type_id: Mapped[int | None] = mapped_column(ForeignKey("compute_device_types.id"))
+    cluster_type_id: Mapped[int | None] = mapped_column(ForeignKey("cluster_types.id"))
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("brands.id"))
+    model: Mapped[str | None] = mapped_column(String(120))
+    serial_number: Mapped[str | None] = mapped_column(String(120))
+    part_number: Mapped[str | None] = mapped_column(String(120))
+    role_id: Mapped[int | None] = mapped_column(ForeignKey("device_roles.id"))
+    os_family_id: Mapped[int | None] = mapped_column(ForeignKey("os_families.id"))
+    os_version_id: Mapped[int | None] = mapped_column(ForeignKey("os_versions.id"))
+    consecutive: Mapped[int | None] = mapped_column(Integer)
     # Naming: base convention prefix + per-prefix auto-assigned sequence.
-    name_prefix: Mapped[Optional[str]] = mapped_column(String(40))
-    sequence_number: Mapped[Optional[int]] = mapped_column(Integer)
-    vf_long_name: Mapped[Optional[str]] = mapped_column(String(200))
-    vf_short_name: Mapped[Optional[str]] = mapped_column(String(120))
-    alternative_name: Mapped[Optional[str]] = mapped_column(String(120))
+    name_prefix: Mapped[str | None] = mapped_column(String(40))
+    sequence_number: Mapped[int | None] = mapped_column(Integer)
+    vf_long_name: Mapped[str | None] = mapped_column(String(200))
+    vf_short_name: Mapped[str | None] = mapped_column(String(120))
+    alternative_name: Mapped[str | None] = mapped_column(String(120))
     # Round 6 QA — a real, catalogue-backed "fantastic name" (migration
     # 0037_physical_asset_theme_names). `alternative_name` above used to be
     # the only stand-in for this ("Fantastic Name" in the grid) since there
     # was no theme_name column; it stays as a plain free-text alias field
     # now that theme_name is the real catalogue-picked one.
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
-    management_ipv4: Mapped[Optional[str]] = mapped_column(INET)
-    management_ipv6: Mapped[Optional[str]] = mapped_column(INET)
-    management_fqdn: Mapped[Optional[str]] = mapped_column(String(200))
-    ilo_ipmi_ipv4: Mapped[Optional[str]] = mapped_column(INET)
-    ilo_ipmi_fqdn: Mapped[Optional[str]] = mapped_column(String(200))
-    ilo_ipmi_user: Mapped[Optional[str]] = mapped_column(String(80))
-    bitwarden_collection_ref: Mapped[Optional[str]] = mapped_column(String(120))
-    domain: Mapped[Optional[str]] = mapped_column(String(120))
-    bios_settings: Mapped[Optional[dict]] = mapped_column(JSONB)
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
+    management_ipv4: Mapped[str | None] = mapped_column(INET)
+    management_ipv6: Mapped[str | None] = mapped_column(INET)
+    management_fqdn: Mapped[str | None] = mapped_column(String(200))
+    ilo_ipmi_ipv4: Mapped[str | None] = mapped_column(INET)
+    ilo_ipmi_fqdn: Mapped[str | None] = mapped_column(String(200))
+    ilo_ipmi_user: Mapped[str | None] = mapped_column(String(80))
+    bitwarden_collection_ref: Mapped[str | None] = mapped_column(String(120))
+    domain: Mapped[str | None] = mapped_column(String(120))
+    bios_settings: Mapped[dict | None] = mapped_column(JSONB)
     # Phase 5 Task 23 (Req 19.1) — an uploaded photo of this specific server.
-    photo_url: Mapped[Optional[str]] = mapped_column(String(500))
+    photo_url: Mapped[str | None] = mapped_column(String(500))
     # Phase 6 Task 26 (Req 10.1/10.2) — per-record Stencil_Override; see
     # Rack's own comment above. Wins over ComputeDeviceType.stencil_url when
     # set (RackView.tsx's stencilHrefByUnit).
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text)
     # Phase 4 Req 21 — Ansible-depth facts. `ansible_facts` is the catch-all
     # blob for whatever a fact-gathering run reports; a handful of common
     # keys are ALSO promoted to their own column for fast, typed access.
-    ansible_facts: Mapped[Optional[dict]] = mapped_column(JSONB)
-    cpu_cores: Mapped[Optional[int]] = mapped_column(Integer)
-    memory_mb: Mapped[Optional[int]] = mapped_column(Integer)
-    os_distribution: Mapped[Optional[str]] = mapped_column(String(80))
-    last_fact_sync_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    ansible_facts: Mapped[dict | None] = mapped_column(JSONB)
+    cpu_cores: Mapped[int | None] = mapped_column(Integer)
+    memory_mb: Mapped[int | None] = mapped_column(Integer)
+    os_distribution: Mapped[str | None] = mapped_column(String(80))
+    last_fact_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class VirtualMachine(Base):
     __tablename__ = "virtual_machines"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    host_server_id: Mapped[Optional[int]] = mapped_column(ForeignKey("physical_servers.id"))
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
-    cluster_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("cluster_types.id"))
-    os_family_id: Mapped[Optional[int]] = mapped_column(ForeignKey("os_families.id"))
-    os_version_id: Mapped[Optional[int]] = mapped_column(ForeignKey("os_versions.id"))
-    role_id: Mapped[Optional[int]] = mapped_column(ForeignKey("device_roles.id"))
-    consecutive: Mapped[Optional[int]] = mapped_column(Integer)
+    host_server_id: Mapped[int | None] = mapped_column(ForeignKey("physical_servers.id"))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
+    cluster_type_id: Mapped[int | None] = mapped_column(ForeignKey("cluster_types.id"))
+    os_family_id: Mapped[int | None] = mapped_column(ForeignKey("os_families.id"))
+    os_version_id: Mapped[int | None] = mapped_column(ForeignKey("os_versions.id"))
+    role_id: Mapped[int | None] = mapped_column(ForeignKey("device_roles.id"))
+    consecutive: Mapped[int | None] = mapped_column(Integer)
     # Naming: base convention prefix + per-prefix auto-assigned sequence.
-    name_prefix: Mapped[Optional[str]] = mapped_column(String(40))
-    sequence_number: Mapped[Optional[int]] = mapped_column(Integer)
-    vf_short_name: Mapped[Optional[str]] = mapped_column(String(120))
-    friendly_name: Mapped[Optional[str]] = mapped_column(String(120))
+    name_prefix: Mapped[str | None] = mapped_column(String(40))
+    sequence_number: Mapped[int | None] = mapped_column(Integer)
+    vf_short_name: Mapped[str | None] = mapped_column(String(120))
+    friendly_name: Mapped[str | None] = mapped_column(String(120))
     # Round 6 QA — a real, catalogue-backed "fantastic name" (migration
     # 0037_physical_asset_theme_names); `friendly_name` above stays a plain
     # free-text alias field now that theme_name is the real catalogue-
     # picked one.
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
-    description: Mapped[Optional[str]] = mapped_column(Text)
-    management_ipv4: Mapped[Optional[str]] = mapped_column(INET)
-    management_ipv6: Mapped[Optional[str]] = mapped_column(INET)
-    management_fqdn: Mapped[Optional[str]] = mapped_column(String(200))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
+    description: Mapped[str | None] = mapped_column(Text)
+    management_ipv4: Mapped[str | None] = mapped_column(INET)
+    management_ipv6: Mapped[str | None] = mapped_column(INET)
+    management_fqdn: Mapped[str | None] = mapped_column(String(200))
     # Phase 6 Task 26 (Req 10.1/10.2) — per-record Stencil_Override; see
     # Rack's own comment above. VirtualMachine has no device-TYPE stencil
     # concept at all (hosted, no own Device_Type_Lookup), so this is the
     # only stencil source for a VM going forward.
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text)
     # Phase 4 Req 21 — Ansible-depth facts (see PhysicalServer for the
     # rationale; identical shape on every fact-collectable device type).
-    ansible_facts: Mapped[Optional[dict]] = mapped_column(JSONB)
-    cpu_cores: Mapped[Optional[int]] = mapped_column(Integer)
-    memory_mb: Mapped[Optional[int]] = mapped_column(Integer)
-    os_distribution: Mapped[Optional[str]] = mapped_column(String(80))
-    last_fact_sync_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    ansible_facts: Mapped[dict | None] = mapped_column(JSONB)
+    cpu_cores: Mapped[int | None] = mapped_column(Integer)
+    memory_mb: Mapped[int | None] = mapped_column(Integer)
+    os_distribution: Mapped[str | None] = mapped_column(String(80))
+    last_fact_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ContainerApp(Base):
     __tablename__ = "containers_apps"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    host_vm_id: Mapped[Optional[int]] = mapped_column(ForeignKey("virtual_machines.id"))
-    host_server_id: Mapped[Optional[int]] = mapped_column(ForeignKey("physical_servers.id"))
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
+    host_vm_id: Mapped[int | None] = mapped_column(ForeignKey("virtual_machines.id"))
+    host_server_id: Mapped[int | None] = mapped_column(ForeignKey("physical_servers.id"))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
     container_type: Mapped[str] = mapped_column(String(10), default="cn")  # cn/ap
-    app_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("app_types.id"))
-    version: Mapped[Optional[str]] = mapped_column(String(30))
-    role_id: Mapped[Optional[int]] = mapped_column(ForeignKey("device_roles.id"))
-    consecutive: Mapped[Optional[int]] = mapped_column(Integer)
+    app_type_id: Mapped[int | None] = mapped_column(ForeignKey("app_types.id"))
+    version: Mapped[str | None] = mapped_column(String(30))
+    role_id: Mapped[int | None] = mapped_column(ForeignKey("device_roles.id"))
+    consecutive: Mapped[int | None] = mapped_column(Integer)
     # Naming: base convention prefix + per-prefix auto-assigned sequence.
-    name_prefix: Mapped[Optional[str]] = mapped_column(String(40))
-    sequence_number: Mapped[Optional[int]] = mapped_column(Integer)
-    vf_short_name: Mapped[Optional[str]] = mapped_column(String(120))
-    friendly_name: Mapped[Optional[str]] = mapped_column(String(120))
+    name_prefix: Mapped[str | None] = mapped_column(String(40))
+    sequence_number: Mapped[int | None] = mapped_column(Integer)
+    vf_short_name: Mapped[str | None] = mapped_column(String(120))
+    friendly_name: Mapped[str | None] = mapped_column(String(120))
     # Round 6 QA — a real, catalogue-backed "fantastic name" (migration
     # 0037_physical_asset_theme_names); `friendly_name` above stays a plain
     # free-text alias field now that theme_name is the real catalogue-
     # picked one.
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
-    description: Mapped[Optional[str]] = mapped_column(Text)
-    ipv4_address: Mapped[Optional[str]] = mapped_column(INET)
-    ipv6_address: Mapped[Optional[str]] = mapped_column(INET)
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
+    description: Mapped[str | None] = mapped_column(Text)
+    ipv4_address: Mapped[str | None] = mapped_column(INET)
+    ipv6_address: Mapped[str | None] = mapped_column(INET)
     # Phase 6 Task 26 (Req 10.1/10.2) — per-record Stencil_Override; see
     # Rack's own comment above. ContainerApp has no device-TYPE stencil
     # concept at all and no rack/graphical diagram surface today either —
     # added for schema completeness per the "apply to everything" scope
     # decision, exposed via its own detail page (Req 10.4) even without a
     # diagram consumer yet.
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text)
     # Phase 4 Req 21 — Ansible-depth facts (see PhysicalServer for the
     # rationale; identical shape on every fact-collectable device type).
-    ansible_facts: Mapped[Optional[dict]] = mapped_column(JSONB)
-    cpu_cores: Mapped[Optional[int]] = mapped_column(Integer)
-    memory_mb: Mapped[Optional[int]] = mapped_column(Integer)
-    os_distribution: Mapped[Optional[str]] = mapped_column(String(80))
-    last_fact_sync_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    ansible_facts: Mapped[dict | None] = mapped_column(JSONB)
+    cpu_cores: Mapped[int | None] = mapped_column(Integer)
+    memory_mb: Mapped[int | None] = mapped_column(Integer)
+    os_distribution: Mapped[str | None] = mapped_column(String(80))
+    last_fact_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Workstation(Base):
     __tablename__ = "workstations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    site_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sites.id"))
-    device_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("compute_device_types.id"))
-    brand_id: Mapped[Optional[int]] = mapped_column(ForeignKey("brands.id"))
-    serial_number: Mapped[Optional[str]] = mapped_column(String(120))
-    role_id: Mapped[Optional[int]] = mapped_column(ForeignKey("device_roles.id"))
-    os_family_id: Mapped[Optional[int]] = mapped_column(ForeignKey("os_families.id"))
-    os_version_id: Mapped[Optional[int]] = mapped_column(ForeignKey("os_versions.id"))
-    consecutive: Mapped[Optional[int]] = mapped_column(Integer)
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
+    device_type_id: Mapped[int | None] = mapped_column(ForeignKey("compute_device_types.id"))
+    brand_id: Mapped[int | None] = mapped_column(ForeignKey("brands.id"))
+    serial_number: Mapped[str | None] = mapped_column(String(120))
+    role_id: Mapped[int | None] = mapped_column(ForeignKey("device_roles.id"))
+    os_family_id: Mapped[int | None] = mapped_column(ForeignKey("os_families.id"))
+    os_version_id: Mapped[int | None] = mapped_column(ForeignKey("os_versions.id"))
+    consecutive: Mapped[int | None] = mapped_column(Integer)
     # Naming: base convention prefix + per-prefix auto-assigned sequence.
-    name_prefix: Mapped[Optional[str]] = mapped_column(String(40))
-    sequence_number: Mapped[Optional[int]] = mapped_column(Integer)
-    vf_long_name: Mapped[Optional[str]] = mapped_column(String(200))
-    vf_short_name: Mapped[Optional[str]] = mapped_column(String(120))
-    alternative_name: Mapped[Optional[str]] = mapped_column(String(120))
+    name_prefix: Mapped[str | None] = mapped_column(String(40))
+    sequence_number: Mapped[int | None] = mapped_column(Integer)
+    vf_long_name: Mapped[str | None] = mapped_column(String(200))
+    vf_short_name: Mapped[str | None] = mapped_column(String(120))
+    alternative_name: Mapped[str | None] = mapped_column(String(120))
     # Round 6 QA — a real, catalogue-backed "fantastic name" (migration
     # 0037_physical_asset_theme_names); `alternative_name` above stays a
     # plain free-text alias field now that theme_name is the real
     # catalogue-picked one.
-    theme_name: Mapped[Optional[str]] = mapped_column(String(120))
-    theme_category: Mapped[Optional[str]] = mapped_column(String(40))
-    management_ipv4: Mapped[Optional[str]] = mapped_column(INET)
-    management_fqdn: Mapped[Optional[str]] = mapped_column(String(200))
-    bitwarden_collection_ref: Mapped[Optional[str]] = mapped_column(String(120))
+    theme_name: Mapped[str | None] = mapped_column(String(120))
+    theme_category: Mapped[str | None] = mapped_column(String(40))
+    management_ipv4: Mapped[str | None] = mapped_column(INET)
+    management_fqdn: Mapped[str | None] = mapped_column(String(200))
+    bitwarden_collection_ref: Mapped[str | None] = mapped_column(String(120))
     # Phase 5 Task 23 (Req 19.1) — an uploaded photo of this specific unit.
-    photo_url: Mapped[Optional[str]] = mapped_column(String(500))
+    photo_url: Mapped[str | None] = mapped_column(String(500))
     # Phase 6 Task 26 (Req 10.1/10.2) — per-record Stencil_Override; see
     # Rack's own comment above. Wins over ComputeDeviceType.stencil_url when
     # set — Workstation isn't rack-mounted in this app's diagrams today, but
     # DeviceOverviewForm.tsx exposes the same control as the other 3
     # DeviceDashboard-covered types (Req 10.4).
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    stencil_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text)
     # Phase 4 Req 21 — Ansible-depth facts (see PhysicalServer for the
     # rationale; identical shape on every fact-collectable device type).
-    ansible_facts: Mapped[Optional[dict]] = mapped_column(JSONB)
-    cpu_cores: Mapped[Optional[int]] = mapped_column(Integer)
-    memory_mb: Mapped[Optional[int]] = mapped_column(Integer)
-    os_distribution: Mapped[Optional[str]] = mapped_column(String(80))
-    last_fact_sync_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    ansible_facts: Mapped[dict | None] = mapped_column(JSONB)
+    cpu_cores: Mapped[int | None] = mapped_column(Integer)
+    memory_mb: Mapped[int | None] = mapped_column(Integer)
+    os_distribution: Mapped[str | None] = mapped_column(String(80))
+    last_fact_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # ---------------------------------------------------------------------------
@@ -1313,17 +1315,17 @@ class IpAssignment(Base):
     __tablename__ = "ip_assignments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    subnet_ipv4_id: Mapped[Optional[int]] = mapped_column(ForeignKey("subnets_ipv4.id"))
-    subnet_ipv6_id: Mapped[Optional[int]] = mapped_column(ForeignKey("subnets_ipv6.id"))
-    ipv4_address: Mapped[Optional[str]] = mapped_column(INET)
-    ipv6_address: Mapped[Optional[str]] = mapped_column(INET)
-    assigned_to_type: Mapped[Optional[str]] = mapped_column(String(50))
-    assigned_to_id: Mapped[Optional[int]] = mapped_column(Integer)
-    interface_name: Mapped[Optional[str]] = mapped_column(String(60))
-    dns_name: Mapped[Optional[str]] = mapped_column(String(200))
+    subnet_ipv4_id: Mapped[int | None] = mapped_column(ForeignKey("subnets_ipv4.id"))
+    subnet_ipv6_id: Mapped[int | None] = mapped_column(ForeignKey("subnets_ipv6.id"))
+    ipv4_address: Mapped[str | None] = mapped_column(INET)
+    ipv6_address: Mapped[str | None] = mapped_column(INET)
+    assigned_to_type: Mapped[str | None] = mapped_column(String(50))
+    assigned_to_id: Mapped[int | None] = mapped_column(Integer)
+    interface_name: Mapped[str | None] = mapped_column(String(60))
+    dns_name: Mapped[str | None] = mapped_column(String(200))
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(20), default="active")  # active/reserved/deprecated
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
     auto_generated: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
@@ -1337,10 +1339,10 @@ class ChangeLog(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     table_name: Mapped[str] = mapped_column(String(60))
-    record_id: Mapped[Optional[int]] = mapped_column(Integer)
-    field_name: Mapped[Optional[str]] = mapped_column(String(80))
-    old_value: Mapped[Optional[str]] = mapped_column(Text)
-    new_value: Mapped[Optional[str]] = mapped_column(Text)
+    record_id: Mapped[int | None] = mapped_column(Integer)
+    field_name: Mapped[str | None] = mapped_column(String(80))
+    old_value: Mapped[str | None] = mapped_column(Text)
+    new_value: Mapped[str | None] = mapped_column(Text)
     changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -1408,9 +1410,9 @@ class FieldTypeDef(Base):
     builtin: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
     # Phase 6 Task 9 (Req 4.1) — lucide-react icon name.
-    icon: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    icon: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class EntityTypeDef(Base):
@@ -1433,11 +1435,11 @@ class EntityTypeDef(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     slug: Mapped[str] = mapped_column(String(60), nullable=False)
     label: Mapped[str] = mapped_column(String(120), nullable=False)
-    icon: Mapped[Optional[str]] = mapped_column(String(60))
+    icon: Mapped[str | None] = mapped_column(String(60))
     capabilities: Mapped[list] = mapped_column(
         JSONB, nullable=False, default=list, server_default="[]"
     )
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
 
 
 class EntityFieldDef(Base):
@@ -1476,11 +1478,11 @@ class EntityFieldDef(Base):
     sort_order: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
-    reference_target_type: Mapped[Optional[str]] = mapped_column(String(60))
-    max_len: Mapped[Optional[int]] = mapped_column(Integer)
-    regex: Mapped[Optional[str]] = mapped_column(String(300))
-    enum_values: Mapped[Optional[list]] = mapped_column(JSONB)
-    default_value: Mapped[Optional[Any]] = mapped_column(JSONB)
+    reference_target_type: Mapped[str | None] = mapped_column(String(60))
+    max_len: Mapped[int | None] = mapped_column(Integer)
+    regex: Mapped[str | None] = mapped_column(String(300))
+    enum_values: Mapped[list | None] = mapped_column(JSONB)
+    default_value: Mapped[Any | None] = mapped_column(JSONB)
     unique_scope: Mapped[str] = mapped_column(String(10), nullable=False, default="none", server_default="none")
     visible_in: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
     immutable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
@@ -1571,34 +1573,34 @@ class GenericEntity(Base):
     entity_type_id: Mapped[int] = mapped_column(
         ForeignKey("entity_type_defs.id"), nullable=False
     )
-    domain_id: Mapped[Optional[int]] = mapped_column(ForeignKey("domains.id"))
+    domain_id: Mapped[int | None] = mapped_column(ForeignKey("domains.id"))
     attributes: Mapped[dict] = mapped_column(
         JSONB, nullable=False, default=dict, server_default="{}"
     )
     # rack_placement capability hook — same relational shape hardcoded
     # device types (NetworkDevice, PhysicalServer, ...) use.
-    rack_id: Mapped[Optional[int]] = mapped_column(ForeignKey("racks.id"))
-    rack_unit: Mapped[Optional[int]] = mapped_column(Integer)
+    rack_id: Mapped[int | None] = mapped_column(ForeignKey("racks.id"))
+    rack_unit: Mapped[int | None] = mapped_column(Integer)
     # photo capability hook.
-    photo_url: Mapped[Optional[str]] = mapped_column(String(500))
+    photo_url: Mapped[str | None] = mapped_column(String(500))
     # stencil_diagram capability hook.
-    stencil_url: Mapped[Optional[str]] = mapped_column(String(500))
-    stencil_url_back: Mapped[Optional[str]] = mapped_column(String(500))
+    stencil_url: Mapped[str | None] = mapped_column(String(500))
+    stencil_url_back: Mapped[str | None] = mapped_column(String(500))
     # ip_assignment capability hook — usage IP vs. management IP, each its
     # own IpAssignment row (Phase 5 Task 32).
-    ip_id: Mapped[Optional[int]] = mapped_column(ForeignKey("ip_assignments.id"))
-    management_ip_id: Mapped[Optional[int]] = mapped_column(ForeignKey("ip_assignments.id"))
+    ip_id: Mapped[int | None] = mapped_column(ForeignKey("ip_assignments.id"))
+    management_ip_id: Mapped[int | None] = mapped_column(ForeignKey("ip_assignments.id"))
     # ansible_managed capability hook — default admin credential. Only the
     # username and the Bitwarden Secrets Manager reference are stored here;
     # the plaintext password lives only in Bitwarden (Phase 5 Task 34).
-    admin_username: Mapped[Optional[str]] = mapped_column(String(100))
-    bw_secret_id: Mapped[Optional[str]] = mapped_column(String(64))
-    semaphore_host_id: Mapped[Optional[str]] = mapped_column(String(64))
+    admin_username: Mapped[str | None] = mapped_column(String(100))
+    bw_secret_id: Mapped[str | None] = mapped_column(String(64))
+    semaphore_host_id: Mapped[str | None] = mapped_column(String(64))
     # Phase 6 Task 38 (Req 13.4) — Gather_Facts_Sync targets. Identical
     # shape to PhysicalServer/VirtualMachine/etc's own facts columns
     # (Phase 4 Req 21); see the class docstring above.
-    ansible_facts: Mapped[Optional[dict]] = mapped_column(JSONB)
-    cpu_cores: Mapped[Optional[int]] = mapped_column(Integer)
-    memory_mb: Mapped[Optional[int]] = mapped_column(Integer)
-    os_distribution: Mapped[Optional[str]] = mapped_column(String(80))
-    last_fact_sync_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    ansible_facts: Mapped[dict | None] = mapped_column(JSONB)
+    cpu_cores: Mapped[int | None] = mapped_column(Integer)
+    memory_mb: Mapped[int | None] = mapped_column(Integer)
+    os_distribution: Mapped[str | None] = mapped_column(String(80))
+    last_fact_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import urllib.parse
 from dataclasses import dataclass
-from typing import Optional
 
 import httpx
 
@@ -40,7 +39,7 @@ SOURCES = ("github", "visiocafe")
 class StencilFile:
     name: str
     download_url: str
-    size: Optional[int] = None
+    size: int | None = None
 
 
 class UnknownSource(ValueError):

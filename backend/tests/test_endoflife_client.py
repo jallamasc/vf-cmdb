@@ -5,8 +5,6 @@ own dependency-injection pattern).
 """
 from __future__ import annotations
 
-import json
-
 import httpx
 import pytest
 
@@ -73,7 +71,7 @@ async def test_sync_products_creates_families_and_versions(session):
     assert result.products_unreachable == []
     assert result.skipped_conflicts == []
 
-    from sqlalchemy import func, select
+    from sqlalchemy import select
 
     families = (await session.execute(select(models.OsFamily))).scalars().all()
     assert any(f.abbreviation == "ubuntu" for f in families)
@@ -134,6 +132,6 @@ async def test_sync_products_skips_a_real_abbreviation_conflict_without_failing(
 
 @pytest.mark.asyncio
 async def test_sync_products_defaults_to_curated_products_when_none_given(session):
-    client = _mock_client({slug: UBUNTU for slug in eol.CURATED_PRODUCTS})
+    client = _mock_client(dict.fromkeys(eol.CURATED_PRODUCTS, UBUNTU))
     result = await eol.sync_products(session, client=client)
     assert len(result.families_created) == len(eol.CURATED_PRODUCTS)

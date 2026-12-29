@@ -9,9 +9,10 @@ Revision ID: 0028_region_geo
 Revises: 0027_floor_section_naming
 Create Date: 2026-09-07
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0028_region_geo"
 down_revision = "0027_floor_section_naming"

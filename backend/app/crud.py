@@ -5,7 +5,9 @@ re-computes auto-generated name fields via the naming engine.
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+import ipaddress as _ip
+import ipaddress as _ipaddress
+from typing import Any
 
 from sqlalchemy import func, inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,7 +38,7 @@ def _columns(model) -> set[str]:
     return {c.key for c in inspect(model).columns}
 
 
-def _to_str(value: Any) -> Optional[str]:
+def _to_str(value: Any) -> str | None:
     if value is None:
         return None
     return str(value)
@@ -162,7 +164,7 @@ async def _validate_abbrev(session: AsyncSession, obj, entity_id) -> None:
         )
 
 
-async def _auto_abbreviate(session: AsyncSession, obj, entity_id) -> Optional[str]:
+async def _auto_abbreviate(session: AsyncSession, obj, entity_id) -> str | None:
     """Bug fix (post-Phase-6 QA) — force every plain full_name/abbreviation
     lookup (LookupMixin: Organization, Cloud, Region, ...) to derive its
     ``abbreviation`` from ``full_name`` server-side, on every create AND
@@ -250,7 +252,6 @@ async def _sync_abbrev(session: AsyncSession, obj) -> None:
     )
 
 
-import ipaddress as _ip
 
 
 def _http409(detail: str):
@@ -337,7 +338,7 @@ async def _validate_ipam(session: AsyncSession, obj, entity_id) -> None:
 CABLE_TYPES = {"copper", "fiber", "power", "patchcord", "structured"}
 
 
-def _validate_cable(obj: "models.Cable") -> None:
+def _validate_cable(obj: models.Cable) -> None:
     """Validate a Cable before flush (runs on create + update).
 
     * ``cable_type`` must be one of CABLE_TYPES  -> 422
@@ -717,7 +718,7 @@ async def _retire_unique_claims_for_generic_entity(
 # fields that can already hold a real value at validation time: every
 # always-manual field, and every Code-Mode-overridable field (whose value
 # the client explicitly sent in the payload).
-UNIQUE_NAME_FIELDS: dict[type, tuple[str, Optional[str]]] = {
+UNIQUE_NAME_FIELDS: dict[type, tuple[str, str | None]] = {
     # --- No natural parent: table-wide. ---
     models.Organization: ("full_name", None),
     models.Cloud: ("full_name", None),
@@ -865,7 +866,7 @@ async def _provision_credential(session: AsyncSession, obj) -> None:
     obj.bw_secret_id = secret["id"]
 
 
-def _interface_own_label(obj: "models.DeviceInterface") -> str:
+def _interface_own_label(obj: models.DeviceInterface) -> str:
     """The label an interface is identified by on its own end of a Cable —
     identical fallback chain to ``ports.candidate_ports()``'s ``label`` and
     what the manual Connect panel writes as ``label_a``/``label_b``."""
@@ -873,7 +874,7 @@ def _interface_own_label(obj: "models.DeviceInterface") -> str:
 
 
 async def _sync_cable_for_interface(
-    session: AsyncSession, obj, prior_label_a: Optional[str] = None
+    session: AsyncSession, obj, prior_label_a: str | None = None
 ) -> None:
     """Cable_Sync_Service (Phase 4 Requirement 20).
 
@@ -1172,7 +1173,6 @@ async def delete_item(
     return True
 
 
-import ipaddress as _ipaddress
 
 _IP_TYPES = (
     _ipaddress.IPv4Address,

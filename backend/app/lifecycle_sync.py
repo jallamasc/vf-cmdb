@@ -29,11 +29,11 @@ def _semaphore_project_id() -> int | None:
     return settings.semaphore_project_id or None
 
 
-def _inventory_name(obj: "models.GenericEntity") -> str:
+def _inventory_name(obj: models.GenericEntity) -> str:
     return f"vf-cmdb generic-entities #{obj.id}"
 
 
-def _inventory_content(obj: "models.GenericEntity", management_ip: str | None) -> str:
+def _inventory_content(obj: models.GenericEntity, management_ip: str | None) -> str:
     """A single-host static Ansible inventory. Host vars reference the
     management IP and the Bitwarden secret id — never the secret's value.
 

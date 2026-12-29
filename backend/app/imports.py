@@ -251,30 +251,48 @@ def parse_file(content: bytes, filename: str) -> tuple[list[dict[str, Any]], lis
 # ------------------------------------------------------------------------------
 
 
-def unique_scoped_fields(model) -> set[str]:
+def unique_scoped_fields(model) -> dict[str, str | None]:
     """Column keys whose values the app layer actually enforces as unique.
 
     Only these columns are intra-file duplicate-checked; every other column
     may repeat freely across rows (issue #48 — e.g. a lookup table where
-    every row carries the same ``case_enforcement`` is legitimate). The set
+    every row carries the same ``case_enforcement`` is legitimate). The map
     reuses the predicates the unique-validation paths themselves use — no
     new rule is invented here:
       * ``crud.UNIQUE_NAME_FIELDS`` — the unique-name validation path
-        (case-insensitive duplicate-name rejection).
-      * ``abbrev.ABBR_FIELDS`` — the global abbreviation-registry path.
+        (case-insensitive duplicate-name rejection). The value is the parent
+        FK column the name is scoped by, or None for table-wide (issue #54:
+        a parent-scoped name field is NOT file-wide unique — two rows with
+        the same ``name`` under different parents are legitimate).
+      * ``abbrev.ABBR_FIELDS`` — the global abbreviation-registry path
+        (always table-wide).
       * ``EntityFieldDef.unique_scope != "none"`` — the unique-claims path
         (ADR-002 §4, ``crud._validate_generic_entity``). It only ever names
         GenericEntity attribute keys, which are never import columns, so it
         contributes no entries to this column-keyed set.
+
+    Returns ``{column_key: parent_fk_column_or_None}``.
     """
-    keys: set[str] = set()
+    scoped: dict[str, str | None] = {}
     name_entry = crud.UNIQUE_NAME_FIELDS.get(model)
     if name_entry is not None:
-        keys.add(name_entry[0])
+        scoped[name_entry[0]] = name_entry[1]
     abbr_field = abbrev.ABBR_FIELDS.get(model)
     if abbr_field is not None:
-        keys.add(abbr_field)
-    return keys
+        scoped.setdefault(abbr_field, None)
+    return scoped
+
+
+def _in_file_seen_value(payload: dict[str, Any], key: str, parent_field: str | None):
+    """The value a duplicate check remembers for column ``key``.
+
+    Parent-scoped columns (issue #54) are remembered as ``(parent, value)``
+    so two rows sharing a value under different parents are NOT duplicates,
+    mirroring the scope of the underlying DB/app uniqueness rule.
+    """
+    if parent_field is None:
+        return payload.get(key)
+    return (payload.get(parent_field), payload.get(key))
 
 
 class RowError(TypedDict):
@@ -373,21 +391,23 @@ async def validate_row(
         return errors
     
     # Check intra-batch duplicates — unique-scoped fields only (#48):
-    # non-unique columns legitimately repeat across rows.
-    unique_keys = unique_scoped_fields(model)
+    # non-unique columns legitimately repeat across rows. Parent-scoped
+    # columns are compared together with their parent FK (#54).
+    unique_scopes = unique_scoped_fields(model)
     for key, value in payload.items():
-        if value is None or key not in unique_keys:
+        if value is None or key not in unique_scopes:
             continue
+        seen_val = _in_file_seen_value(payload, key, unique_scopes[key])
         if key not in seen_unique:
             seen_unique[key] = set()
-        if value in seen_unique[key]:
+        if seen_val in seen_unique[key]:
             errors.append(RowError(
                 row=row_index,
                 field=key,
                 message=f"Duplicate value for column '{key}' within this file",
             ))
         else:
-            seen_unique[key].add(value)
+            seen_unique[key].add(seen_val)
     
     # Sanitize payload (strip computed fields)
     clean = crud.sanitize_payload(model, payload)
@@ -566,8 +586,9 @@ async def apply_import(
     errors = []
     seen_unique = {}
     # Intra-file duplicate checking is restricted to unique-scoped fields
-    # (#48) — non-unique columns legitimately repeat across rows.
-    unique_keys = unique_scoped_fields(model)
+    # (#48) — non-unique columns legitimately repeat across rows. Parent
+    # awareness (#54): a parent-scoped column is not file-wide unique.
+    unique_scopes = unique_scoped_fields(model)
     # We'll run within a transaction; caller should have started one.
     for i, raw in enumerate(raw_rows):
         row_num = i + 1
@@ -595,13 +616,15 @@ async def apply_import(
                 payload[key] = converted
             else:
                 payload[key] = None
-        # Check intra-batch duplicates — unique-scoped fields only (#48).
+        # Check intra-batch duplicates — unique-scoped fields only (#48),
+        # parent-aware (#54).
         for key, value in payload.items():
-            if value is None or key not in unique_keys:
+            if value is None or key not in unique_scopes:
                 continue
+            seen_val = _in_file_seen_value(payload, key, unique_scopes[key])
             if key not in seen_unique:
                 seen_unique[key] = set()
-            if value in seen_unique[key]:
+            if seen_val in seen_unique[key]:
                 err = f"Duplicate value for column '{key}' within this file"
                 errors.append(RowError(
                     row=row_num,
@@ -609,7 +632,7 @@ async def apply_import(
                     message=err,
                 ))
                 raise HTTPException(status_code=422, detail=err)
-            seen_unique[key].add(value)
+            seen_unique[key].add(seen_val)
         
         try:
             await crud.create_item(session, model, payload, source=source, auto_commit=False)

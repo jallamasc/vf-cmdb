@@ -427,6 +427,75 @@ async def test_in_file_duplicate_unique_value_still_rejected(session):
         assert len(orgs) == 0
 
 
+async def test_parent_scoped_name_repeats_allowed_across_parents(session):
+    """Issue #54 — the same ``name`` under DIFFERENT parents is legitimate.
+
+    Datacenter.name uniqueness is scoped by ``site_id``
+    (crud.UNIQUE_NAME_FIELDS), so a file with ``DC Alpha`` under site 1 and
+    under site 2 must preview valid and import both rows.
+    """
+    site1 = await crud.create_item(session, models.Site, {"simple_name": "Site One"})
+    site2 = await crud.create_item(session, models.Site, {"simple_name": "Site Two"})
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["name", "site_id"],
+            [
+                ["DC Alpha", site1.id],
+                ["DC Alpha", site2.id],
+            ]
+        )
+        resp = await client.post(
+            "/api/v1/imports/datacenters/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 2
+        assert body["errors"] == []
+
+        resp2 = await client.post(
+            "/api/v1/imports/datacenters/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 200
+        assert resp2.json()["imported"] == 2
+        dcs = await crud.list_items(session, models.Datacenter, limit=10)
+        assert len(dcs) == 2
+        assert {d.site_id for d in dcs} == {site1.id, site2.id}
+
+
+async def test_parent_scoped_name_repeat_under_same_parent_still_rejected(session):
+    """Issue #54 — a true same-parent duplicate of a scoped name is caught."""
+    site = await crud.create_item(session, models.Site, {"simple_name": "Site One"})
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["name", "site_id"],
+            [
+                ["DC Alpha", site.id],
+                ["DC Alpha", site.id],  # same name, same parent
+            ]
+        )
+        resp = await client.post(
+            "/api/v1/imports/datacenters/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 1
+        assert len(body["errors"]) == 1
+        assert body["errors"][0]["field"] == "name"
+        assert "Duplicate value for column 'name' within this file" in body["errors"][0]["message"]
+
+        resp2 = await client.post(
+            "/api/v1/imports/datacenters/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 422
+        assert "Duplicate value for column 'name' within this file" in resp2.json()["detail"]
+
+
 async def test_secret_value_not_leaked(session, caplog):
     """Secret values must not appear in error messages or logs."""
     secret = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"

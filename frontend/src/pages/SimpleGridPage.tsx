@@ -19,8 +19,8 @@ import {
 } from "../lib/columns";
 import { useThemePicker } from "../lib/useThemePicker";
 import { NAMING_MODE_VALUES } from "../lib/namingMode";
-import { Row } from "../api";
-import type { ColDef } from "ag-grid-community";
+import { api, Row } from "../api";
+import type { ColDef, ICellRendererParams } from "ag-grid-community";
 
 type Kind =
   | "patch-panels"
@@ -57,6 +57,9 @@ interface Config {
   /** Issue #28 part C — alerting reads as rules → deliveries: each page
    * cross-links its other half. */
   alertLink?: { to: string; label: string };
+  /** Issue #63 — per-row "Send test" button (POST …/test-dispatch) with
+   * the outcome surfaced inline in an aria-live region. */
+  testDispatch?: boolean;
 }
 
 const CONFIGS: Record<Kind, Config> = {
@@ -229,6 +232,9 @@ const CONFIGS: Record<Kind, Config> = {
     ],
     defaults: { enabled: true },
     alertLink: { to: "/alert-deliveries", label: "Delivery log →" },
+    // Issue #63 — the last API-only endpoint outside the machine-facing
+    // ones gets its one-click caller here.
+    testDispatch: true,
   },
   "alert-deliveries": {
     resource: "alert-deliveries",
@@ -289,9 +295,81 @@ export default function SimpleGridPage({ kind }: { kind: Kind }) {
   const [selected, setSelected] = useState<Row | null>(null);
   // Issue #33 — site scoping (racks + power only).
   const [siteFilter, setSiteFilter] = useState<number | "">("");
+  // Issue #63 — outcome of the last "Send test" click on the alert-rules
+  // grid, announced through the toolbar's aria-live region.
+  const [testState, setTestState] = useState<{
+    ruleId: number;
+    kind: "sending" | "ok" | "error";
+    message: string;
+  } | null>(null);
   const handleSelection = useCallback(
     (rows: Row[]) => setSelected(rows.length === 1 ? rows[0] : null),
     []
+  );
+  // Issue #63 — POST …/alert-rules/{id}/test-dispatch. The backend answers
+  // 202 {message, change_log_id} once the dispatch is ACCEPTED and then
+  // delivers asynchronously, so the success copy points at the delivery
+  // log instead of claiming a delivery happened.
+  const runTest = useCallback(async (ruleId: number, ruleName: string) => {
+    setTestState({
+      ruleId,
+      kind: "sending",
+      message: `Sending test dispatch for “${ruleName}”…`,
+    });
+    try {
+      const res = await api.testDispatch(ruleId);
+      setTestState({
+        ruleId,
+        kind: "ok",
+        message:
+          `Test accepted for “${ruleName}”: ${res.message} ` +
+          `(change log #${res.change_log_id}). The delivery outcome appears ` +
+          `on the delivery log shortly.`,
+      });
+    } catch (err) {
+      setTestState({
+        ruleId,
+        kind: "error",
+        message:
+          `Test dispatch FAILED for “${ruleName}”: ` +
+          `${err instanceof Error ? err.message : String(err)}. ` +
+          `Nothing was sent; check the backend logs and retry.`,
+      });
+    }
+  }, []);
+  // Issue #63 — a field-less action column (skipped by field-visibility
+  // filtering, like the other cellRenderer-only columns) so each rule row
+  // carries its own one-click "Send test".
+  const sendTestColumn = useMemo(
+    (): ColDef => ({
+      colId: "send-test",
+      headerName: "Test",
+      editable: false,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      width: 110,
+      cellRenderer: (p: ICellRendererParams) => {
+        const id = p.data?.id;
+        if (id == null) return null;
+        const busy =
+          testState != null &&
+          testState.ruleId === id &&
+          testState.kind === "sending";
+        return (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => runTest(id, p.data?.name || `rule #${id}`)}
+            className="rounded border border-border bg-surface px-2 py-0.5 text-xs font-medium text-primary-700 hover:bg-surface-raised hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50 disabled:cursor-wait"
+            aria-label={`Send test dispatch for rule ${p.data?.name || id}`}
+          >
+            {busy ? "Sending…" : "Send test"}
+          </button>
+        );
+      },
+    }),
+    [runTest, testState]
   );
   if (isLoading && cfg.lookups.length)
     return <GridSkeleton label={cfg.title.toLowerCase()} />;
@@ -301,7 +379,7 @@ export default function SimpleGridPage({ kind }: { kind: Kind }) {
         resource={cfg.resource}
         title={cfg.title}
         description={cfg.description}
-        columns={columns}
+        columns={cfg.testDispatch ? [...columns, sendTestColumn] : columns}
         newRowDefaults={cfg.defaults}
         panel={
           needsSelection ? (
@@ -330,6 +408,22 @@ export default function SimpleGridPage({ kind }: { kind: Kind }) {
               >
                 {cfg.alertLink.label}
               </Link>
+            )}
+            {cfg.testDispatch && (
+              // Issue #63 — the region exists before the first click so a
+              // screen reader is already subscribed when the message lands.
+              <div
+                aria-live="polite"
+                role="status"
+                className={
+                  "text-sm max-w-md whitespace-normal " +
+                  (testState?.kind === "error"
+                    ? "text-red-700"
+                    : "text-text-secondary")
+                }
+              >
+                {testState?.message}
+              </div>
             )}
           </>
         }

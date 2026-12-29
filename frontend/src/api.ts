@@ -3,6 +3,14 @@ const BASE = "/api/v1";
 
 export type Row = Record<string, any>;
 
+/** Issue #63 — body of POST /alert-rules/{id}/test-dispatch (202 Accepted).
+ * The delivery itself runs as a background task on the backend, so this
+ * message confirms acceptance only; the outcome lands on the delivery log. */
+export interface TestDispatchResult {
+  message: string;
+  change_log_id: number;
+}
+
 /**
  * Result of GET /naming/generate?entity_type=… — what an entity *would* be
  * called for the currently selected foreign keys. Nothing is persisted.
@@ -476,6 +484,13 @@ export const api = {
     }).then(handle),
   remove: (resource: string, id: number): Promise<null> =>
     fetch(`${BASE}/${resource}/${id}`, { method: "DELETE" }).then(handle),
+  // Issue #63 — one-click test dispatch for an alert rule. Backend shape
+  // (backend/app/routers/alerts.py `test_dispatch`): POST with NO payload,
+  // answers 202 {message, change_log_id}; the actual delivery is scheduled
+  // as a background task, so this resolves once the dispatch is ACCEPTED —
+  // the delivery outcome lands on the delivery log afterwards.
+  testDispatch: (ruleId: number): Promise<TestDispatchResult> =>
+    fetch(`${BASE}/alert-rules/${ruleId}/test-dispatch`, { method: "POST" }).then(handle),
   dashboard: () => fetch(`${BASE}/dashboard/summary`).then(handle),
   changelog: (params = "") =>
     fetch(`${BASE}/changelog${params}`).then(handle),

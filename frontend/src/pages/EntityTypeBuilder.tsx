@@ -76,7 +76,7 @@ function capabilitiesSummaryCol() {
       p.value ? (
         <span className="text-xs">{p.value}</span>
       ) : (
-        <span className="text-xs text-muted italic">none yet — set in the panel below</span>
+        <span className="text-xs text-text-muted italic">none yet — set in the panel below</span>
       ),
   };
 }

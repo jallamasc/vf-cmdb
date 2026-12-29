@@ -188,7 +188,7 @@ export default function ImportWizard() {
             role="alert"
             className="mb-6 p-4 rounded-md bg-error-subtle border border-error"
           >
-            <p className="flex items-start gap-2 text-sm text-neutral-800">
+            <p className="flex items-start gap-2 text-sm text-text">
               <AlertCircle size={16} className="text-error shrink-0 mt-0.5" aria-hidden="true" />
               <span>
                 <span className="font-semibold">That didn't work. </span>
@@ -202,7 +202,7 @@ export default function ImportWizard() {
         {step === 1 && (
           <div>
             <h2 className="text-xl font-semibold mb-2">Select Entity Type & Upload File</h2>
-            <p className="text-secondary mb-6">
+            <p className="text-text-secondary mb-6">
               Pick what you're importing, then upload the data. The first row of
               the file must be column headers.
             </p>
@@ -294,7 +294,7 @@ export default function ImportWizard() {
         {step === 2 && previewResult && (
           <div>
             <h2 className="text-xl font-semibold mb-2">Column Mapping</h2>
-            <p className="text-secondary mb-6">
+            <p className="text-text-secondary mb-6">
               Columns were matched automatically to fields of{" "}
               <span className="font-medium">{entitySlug}</span>. Unknown columns
               are ignored, not errors.
@@ -365,7 +365,7 @@ export default function ImportWizard() {
         {step === 3 && previewResult && (
           <div>
             <h2 className="text-xl font-semibold mb-2">Preview Errors</h2>
-            <p className="text-secondary mb-6">
+            <p className="text-text-secondary mb-6">
               Review validation problems before applying. Rows with errors will
               be skipped; the rest are imported.
             </p>

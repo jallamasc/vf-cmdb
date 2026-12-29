@@ -142,7 +142,7 @@ export default function ReferenceData() {
   return (
     <div className="flex flex-col h-full">
       <h1 className="text-xl font-semibold mb-1">Reference Data</h1>
-      <p className="text-sm text-secondary mb-3">
+      <p className="text-sm text-text-secondary mb-3">
         Non-naming reference lists (addresses and similar). These are kept
         separate from <span className="font-medium">Naming Conventions</span>{" "}
         because they are not abbreviation dictionaries used for auto-naming.

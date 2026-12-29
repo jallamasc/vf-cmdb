@@ -19,10 +19,10 @@ export default function PlaceholderPage({ title, description, icon: Icon }: Plac
         <h1 className="text-2xl font-bold text-text">{title}</h1>
       </div>
       <div className="max-w-2xl rounded-lg border border-border bg-surface p-6 shadow-sm">
-        <p className="text-secondary">
+        <p className="text-text-secondary">
           {description || "This page is a placeholder for future functionality."}
         </p>
-        <p className="mt-4 text-sm text-muted border-t border-border pt-4">
+        <p className="mt-4 text-sm text-text-muted border-t border-border pt-4">
           Not built yet — every capability in the spec has a destination in the
           navigation, and this page will be filled in as its work lands.
         </p>

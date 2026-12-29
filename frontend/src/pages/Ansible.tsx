@@ -56,7 +56,7 @@ export default function Ansible() {
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
           <h1 className="text-xl font-semibold">Ansible Dynamic Inventory</h1>
-          <p className="text-sm text-secondary">
+          <p className="text-sm text-text-secondary">
             Live inventory in Ansible's JSON format, grouped by role, site, OS
             and type. The <code className="font-mono text-xs bg-neutral-100 px-1 rounded">cmdb_inventory.py</code>{" "}
             script serves this same data to <code className="font-mono text-xs bg-neutral-100 px-1 rounded">ansible-playbook</code>.
@@ -78,7 +78,7 @@ export default function Ansible() {
           role="alert"
           className="mb-3 px-3 py-2.5 rounded border border-error bg-error-subtle flex items-center justify-between gap-3"
         >
-          <p className="text-sm text-neutral-800">
+          <p className="text-sm text-text">
             Failed to load the inventory: {(error as Error).message}
           </p>
           <button
@@ -106,7 +106,7 @@ export default function Ansible() {
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center max-w-md py-10">
                 <p className="text-sm font-medium">No hosts in the inventory yet.</p>
-                <p className="text-sm text-muted mt-1">
+                <p className="text-sm text-text-muted mt-1">
                   Devices appear here once their facts have been collected —
                   check that Ansible fact collection has run against at least
                   one site.
@@ -119,10 +119,10 @@ export default function Ansible() {
                 {groups.map((g) => (
                   <li
                     key={g.name}
-                    className="px-2 py-0.5 bg-neutral-100 border border-border rounded text-xs font-mono text-secondary"
+                    className="px-2 py-0.5 bg-neutral-100 border border-border rounded text-xs font-mono text-text-secondary"
                   >
                     {g.name}{" "}
-                    <span className="text-muted">({g.hosts.length})</span>
+                    <span className="text-text-muted">({g.hosts.length})</span>
                   </li>
                 ))}
               </ul>

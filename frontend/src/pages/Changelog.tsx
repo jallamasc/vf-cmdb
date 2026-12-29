@@ -77,10 +77,10 @@ export default function Changelog() {
   return (
     <div className="flex flex-col h-full">
       <h1 className="text-xl font-semibold mb-1">Changelog</h1>
-      <p className="text-sm text-secondary mb-3">
+      <p className="text-sm text-text-secondary mb-3">
         Every create, update and delete is recorded automatically, including
         changes pushed in by Ansible fact collection.{" "}
-        <span className="text-muted">
+        <span className="text-text-muted">
           The <span className="font-medium">Source</span> column tells you who
           made the change.
         </span>
@@ -88,7 +88,7 @@ export default function Changelog() {
 
       <div className="flex flex-wrap items-end gap-3 mb-3">
         <div className="flex flex-col gap-0.5">
-          <label htmlFor="changelog-table" className="text-xs font-medium text-secondary">
+          <label htmlFor="changelog-table" className="text-xs font-medium text-text-secondary">
             Table
           </label>
           <select
@@ -106,7 +106,7 @@ export default function Changelog() {
           </select>
         </div>
         <div className="flex flex-col gap-0.5">
-          <label htmlFor="changelog-source" className="text-xs font-medium text-secondary">
+          <label htmlFor="changelog-source" className="text-xs font-medium text-text-secondary">
             Source
           </label>
           <select
@@ -135,7 +135,7 @@ export default function Changelog() {
             Clear filters
           </button>
         )}
-        <p className="text-sm text-muted ml-auto" aria-live="polite">
+        <p className="text-sm text-text-muted ml-auto" aria-live="polite">
           {isLoading
             ? "Loading…"
             : `${filtered.length} entr${filtered.length === 1 ? "y" : "ies"}`}
@@ -147,7 +147,7 @@ export default function Changelog() {
           role="alert"
           className="mb-3 px-3 py-2.5 rounded border border-error bg-error-subtle flex items-center justify-between gap-3"
         >
-          <p className="text-sm text-neutral-800">
+          <p className="text-sm text-text">
             Couldn't load the changelog: {(error as Error).message}
           </p>
           <button
@@ -168,7 +168,7 @@ export default function Changelog() {
           <div className="text-center max-w-md py-10">
             <p className="text-sm font-medium">No changes match these filters.</p>
             {filtersActive ? (
-              <p className="text-sm text-muted mt-1">
+              <p className="text-sm text-text-muted mt-1">
                 Widen the filters — or{" "}
                 <button
                   type="button"
@@ -183,7 +183,7 @@ export default function Changelog() {
                 — to see recorded changes.
               </p>
             ) : (
-              <p className="text-sm text-muted mt-1">
+              <p className="text-sm text-text-muted mt-1">
                 Once records are created or edited anywhere in the CMDB, every
                 field-level change shows up here.
               </p>
@@ -199,7 +199,7 @@ export default function Changelog() {
               Field-level audit trail: when, where, which field, and what
               changed.
             </caption>
-            <thead className="bg-neutral-100 text-secondary sticky top-0">
+            <thead className="bg-neutral-100 text-text-secondary sticky top-0">
               <tr>
                 <th scope="col" className="text-left px-3 py-2 font-medium">When</th>
                 <th scope="col" className="text-left px-3 py-2 font-medium">Record</th>
@@ -211,14 +211,14 @@ export default function Changelog() {
             <tbody>
               {filtered.map((c) => (
                 <tr key={c.id} className="border-t border-border align-top">
-                  <td className="px-3 py-2 whitespace-nowrap text-secondary">
+                  <td className="px-3 py-2 whitespace-nowrap text-text-secondary">
                     <time dateTime={String(c.changed_at)}>
                       {new Date(c.changed_at).toLocaleString()}
                     </time>
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     <span className="font-mono text-xs">{c.table_name}</span>{" "}
-                    <span className="text-muted font-mono text-xs">
+                    <span className="text-text-muted font-mono text-xs">
                       #{c.record_id}
                     </span>
                   </td>
@@ -226,12 +226,12 @@ export default function Changelog() {
                   <td className="px-3 py-2">
                     <span className="inline-flex items-center gap-1.5 flex-wrap">
                       <DiffValue value={c.old_value} kind="old" />
-                      <span aria-hidden="true" className="text-muted">→</span>
+                      <span aria-hidden="true" className="text-text-muted">→</span>
                       <DiffValue value={c.new_value} kind="new" />
                     </span>
                   </td>
                   <td className="px-3 py-2">
-                    <span className="px-2 py-0.5 rounded bg-neutral-100 text-xs text-secondary">
+                    <span className="px-2 py-0.5 rounded bg-neutral-100 text-xs text-text-secondary">
                       {c.change_source}
                     </span>
                   </td>

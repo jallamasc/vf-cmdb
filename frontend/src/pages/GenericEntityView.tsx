@@ -64,7 +64,7 @@ function TypeModelStrip({
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="text-sm font-medium">This type records:</span>
         {capabilities.length === 0 ? (
-          <span className="text-sm text-muted italic">no extra capabilities enabled</span>
+          <span className="text-sm text-text-muted italic">no extra capabilities enabled</span>
         ) : (
           capabilities.map((c) => (
             <span
@@ -75,7 +75,7 @@ function TypeModelStrip({
             </span>
           ))
         )}
-        <span className="text-xs text-muted">
+        <span className="text-xs text-text-muted">
           Manage the definition in the{" "}
           <Link
             to="/entity-types"
@@ -97,7 +97,7 @@ function TypeModelStrip({
               is stored.
             </caption>
             <thead>
-              <tr className="text-left text-xs text-secondary border-b border-border">
+              <tr className="text-left text-xs text-text-secondary border-b border-border">
                 <th scope="col" className="py-1 pr-3 font-medium">Field</th>
                 <th scope="col" className="py-1 pr-3 font-medium">Stored as</th>
                 <th scope="col" className="py-1 pr-3 font-medium">Backed by</th>
@@ -112,19 +112,19 @@ function TypeModelStrip({
                     <td className="py-1 pr-3">
                       {String(f.label ?? f.key)}
                       {f.required ? (
-                        <span className="text-muted ml-1 text-xs">(required)</span>
+                        <span className="text-text-muted ml-1 text-xs">(required)</span>
                       ) : null}
                     </td>
-                    <td className="py-1 pr-3 font-mono text-xs text-secondary">
+                    <td className="py-1 pr-3 font-mono text-xs text-text-secondary">
                       attributes.{String(f.key)}
                     </td>
                     <td className="py-1 pr-3">
                       {ft ? ft.label : "—"}
                       {ft && (
-                        <span className="text-muted ml-1 text-xs">({ft.storageKind})</span>
+                        <span className="text-text-muted ml-1 text-xs">({ft.storageKind})</span>
                       )}
                       {f.reference_target_type ? (
-                        <span className="text-muted ml-1 text-xs">
+                        <span className="text-text-muted ml-1 text-xs">
                           → {String(f.reference_target_type)}
                         </span>
                       ) : null}
@@ -193,7 +193,7 @@ function CapabilityPanel({
     return (
       <div
         role="note"
-        className="mb-3 px-3 py-2 border border-dashed border-border rounded text-sm text-muted bg-surface"
+        className="mb-3 px-3 py-2 border border-dashed border-border rounded text-sm text-text-muted bg-surface"
       >
         Select a row to manage its{" "}
         {[
@@ -215,7 +215,7 @@ function CapabilityPanel({
 
   const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
     <div>
-      <p className="text-xs font-medium text-secondary mb-1">{title}</p>
+      <p className="text-xs font-medium text-text-secondary mb-1">{title}</p>
       {children}
     </div>
   );
@@ -238,7 +238,7 @@ function CapabilityPanel({
       )}
       {hasIpAssignment && (
         <Section title="IP assignment">
-          <p className="text-sm text-secondary">
+          <p className="text-sm text-text-secondary">
             Usage: <span className="font-mono text-text">{addressOf(usageIp)}</span>
             {"  ·  "}
             Management: <span className="font-mono text-text">{addressOf(managementIp)}</span>
@@ -333,7 +333,7 @@ function CreateWithIpForm({ entityType }: { entityType: Row }) {
       </p>
       <div className="flex items-end gap-2 flex-wrap">
         <div className="flex-1 min-w-[10rem]">
-          <label htmlFor="new-usage-ip" className="block text-xs font-medium text-secondary mb-0.5">
+          <label htmlFor="new-usage-ip" className="block text-xs font-medium text-text-secondary mb-0.5">
             Usage IP
           </label>
           <input
@@ -345,7 +345,7 @@ function CreateWithIpForm({ entityType }: { entityType: Row }) {
           />
         </div>
         <div className="flex-1 min-w-[10rem]">
-          <label htmlFor="new-management-ip" className="block text-xs font-medium text-secondary mb-0.5">
+          <label htmlFor="new-management-ip" className="block text-xs font-medium text-text-secondary mb-0.5">
             Management IP
           </label>
           <input
@@ -365,7 +365,7 @@ function CreateWithIpForm({ entityType }: { entityType: Row }) {
           {create.isPending ? "Creating…" : "Create record"}
         </button>
       </div>
-      <p className="text-xs text-muted">
+      <p className="text-xs text-text-muted">
         Both IPs are created first, linked to the new record, and shown in the
         panel below once you select its row.
       </p>
@@ -373,7 +373,7 @@ function CreateWithIpForm({ entityType }: { entityType: Row }) {
         <p
           role={statusIsError ? "alert" : "status"}
           aria-live="polite"
-          className={`text-xs ${statusIsError ? "text-error font-medium" : "text-secondary"}`}
+          className={`text-xs ${statusIsError ? "text-error font-medium" : "text-text-secondary"}`}
         >
           {status}
         </p>
@@ -478,7 +478,7 @@ export default function GenericEntityView() {
     return (
       <div
         role="alert"
-        className="px-4 py-3 rounded-lg border border-error bg-error-subtle text-sm text-neutral-800 flex items-center justify-between gap-3"
+        className="px-4 py-3 rounded-lg border border-error bg-error-subtle text-sm text-text flex items-center justify-between gap-3"
       >
         <span>Couldn't load the entity types, so this page can't tell which type “{typeSlug}” is.</span>
         <button
@@ -495,7 +495,7 @@ export default function GenericEntityView() {
     return (
       <div
         role="alert"
-        className="px-4 py-3 rounded-lg border border-error bg-error-subtle text-sm text-neutral-800"
+        className="px-4 py-3 rounded-lg border border-error bg-error-subtle text-sm text-text"
       >
         <p className="font-medium">No Entity Type found for “{typeSlug}”.</p>
         <p className="mt-1">

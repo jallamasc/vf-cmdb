@@ -318,7 +318,7 @@ export default function Naming() {
   return (
     <div className="flex flex-col h-full">
       <h1 className="text-xl font-semibold mb-1">Naming Conventions</h1>
-      <p className="text-sm text-secondary mb-3">
+      <p className="text-sm text-text-secondary mb-3">
         The abbreviation → full-name dictionaries that drive every
         auto-generated name. Editing an abbreviation changes how new names are
         generated. (Physical addresses and other non-naming lists live under{" "}
@@ -339,7 +339,7 @@ export default function Naming() {
             aria-describedby="naming-search-help"
             className="w-full border border-border rounded px-2.5 py-1.5 text-sm mb-1 bg-surface"
           />
-          <p id="naming-search-help" className="text-xs text-muted mb-3">
+          <p id="naming-search-help" className="text-xs text-text-muted mb-3">
             Filters the list below; the grid keeps its own quick-search.
           </p>
           {CATEGORIES.map((cat) => {
@@ -363,14 +363,14 @@ export default function Naming() {
                   className="w-full flex items-center justify-between px-2 py-1.5 text-left rounded hover:bg-neutral-100"
                 >
                   <span className="flex items-center gap-1.5">
-                    <span className="text-muted text-xs" aria-hidden="true">
+                    <span className="text-text-muted text-xs" aria-hidden="true">
                       {isCollapsed ? "▶" : "▼"}
                     </span>
-                    <span className="text-xs font-semibold uppercase tracking-wide text-secondary">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
                       {cat.name}
                     </span>
                   </span>
-                  <span className="text-[11px] text-muted">
+                  <span className="text-[11px] text-text-muted">
                     {total} entries
                   </span>
                 </button>
@@ -390,7 +390,7 @@ export default function Naming() {
                         className={`w-full flex items-center justify-between pl-6 pr-2 py-1.5 rounded text-sm ${
                           active === l.slug
                             ? "bg-primary-600 text-white"
-                            : "text-secondary hover:bg-neutral-100"
+                            : "text-text-secondary hover:bg-neutral-100"
                         }`}
                       >
                         <span>{l.label}</span>
@@ -398,7 +398,7 @@ export default function Naming() {
                           className={`text-[11px] rounded-full px-1.5 ${
                             active === l.slug
                               ? "bg-primary-500 text-white"
-                              : "bg-neutral-200 text-secondary"
+                              : "bg-neutral-200 text-text-secondary"
                           }`}
                         >
                           {pending.has(l.slug) ? "…" : counts[l.slug] ?? 0}
@@ -411,7 +411,7 @@ export default function Naming() {
             );
           })}
           {CATEGORIES.every((c) => c.lookups.filter(matches).length === 0) && (
-            <div className="text-sm text-muted px-2 py-3">
+            <div className="text-sm text-text-muted px-2 py-3">
               No conventions match “{search}”.
             </div>
           )}
@@ -435,7 +435,7 @@ export default function Naming() {
                 {syncOsData.isPending ? "Syncing from endoflife.date…" : "Sync now (endoflife.date)"}
               </button>
               {syncStatus && (
-                <p role="status" aria-live="polite" className="text-xs text-secondary">
+                <p role="status" aria-live="polite" className="text-xs text-text-secondary">
                   {syncStatus}
                 </p>
               )}
@@ -456,7 +456,7 @@ export default function Naming() {
                   ? "Show only the latest 4 per OS"
                   : "Show all versions"}
               </button>
-              <span className="text-xs text-muted">
+              <span className="text-xs text-text-muted">
                 {showAllOsVersions
                   ? `Showing all ${osVersions.length} version(s).`
                   : `Showing the ${latestOsVersionIds.size} most recent version(s), up to 4 per OS family.`}
@@ -467,7 +467,7 @@ export default function Naming() {
           {active === "regions" && (
             <Suspense
               fallback={
-                <div role="status" aria-busy="true" className="text-sm text-muted mb-3">
+                <div role="status" aria-busy="true" className="text-sm text-text-muted mb-3">
                   Loading map…
                 </div>
               }
@@ -497,7 +497,7 @@ export default function Naming() {
                       : `Set location on map for “${selected.full_name ?? selected.abbreviation}”`}
                   </button>
                   {placeRegionPoint.isPending && (
-                    <span role="status" className="text-xs text-secondary">Saving…</span>
+                    <span role="status" className="text-xs text-text-secondary">Saving…</span>
                   )}
                 </div>
               )}
@@ -592,7 +592,7 @@ export default function Naming() {
                             onChanged={() => qc.invalidateQueries({ queryKey: [active] })}
                           />
                         ) : (
-                          <div className="px-3 py-2 border border-dashed border-border rounded text-sm text-muted">
+                          <div className="px-3 py-2 border border-dashed border-border rounded text-sm text-text-muted">
                             Select a {activeLabel} row below to manage its hardware specs.
                           </div>
                         ))}

@@ -19,7 +19,7 @@ import { NAMING_MODE_VALUES } from "../lib/namingMode";
 import { Row } from "../api";
 import type { ColDef } from "ag-grid-community";
 
-type Kind = "patch-panels" | "power" | "cables" | "racks";
+type Kind = "patch-panels" | "power" | "cables" | "racks" | "alert-rules" | "alert-deliveries";
 
 interface Config {
   resource: string;
@@ -151,6 +151,40 @@ const CONFIGS: Record<Kind, Config> = {
     defaults: { total_units: 42 },
     stencilPanel: true,
     themeName: true,
+  },
+  "alert-rules": {
+    resource: "alert-rules",
+    title: "Alert Rules",
+    description: "Rules that trigger notifications on changes.",
+    lookups: [],
+    build: () => [
+      roCol("id", "ID", 70),
+      textCol("name", "Name", 150),
+      textCol("description", "Description"),
+      textCol("entity_types", "Entity Types", 200),
+      textCol("change_actions", "Actions", 120),
+      textCol("channels", "Channels", 120),
+      textCol("enabled", "Enabled"),
+      roCol("created_at", "Created At", 180),
+      roCol("updated_at", "Updated At", 180),
+    ],
+    defaults: { enabled: true },
+  },
+  "alert-deliveries": {
+    resource: "alert-deliveries",
+    title: "Alert Deliveries",
+    description: "Record of notification delivery attempts.",
+    lookups: [],
+    build: () => [
+      roCol("id", "ID", 70),
+      roCol("rule_id", "Rule ID", 80),
+      roCol("change_log_id", "Change Log ID", 120),
+      roCol("triggered_at", "Triggered At", 180),
+      textCol("channel", "Channel", 100),
+      textCol("success", "Success"),
+      textCol("error_summary", "Error Summary"),
+    ],
+    defaults: {},
   },
 };
 

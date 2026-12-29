@@ -32,6 +32,7 @@ import {
   Map,
   FileText,
   FileSpreadsheet,
+  Bell,
   Search,
   ChevronLeft,
   ChevronRight,
@@ -112,6 +113,7 @@ const NAV_GROUPS: {
     items: [
       { to: "/changelog", label: "Changelog", icon: History },
       { to: "/audit-log", label: "Audit Log", icon: FileText },
+      { to: "/alert-rules", label: "Alert Rules", icon: Bell },
     ],
   },
 ];

@@ -1348,6 +1348,39 @@ class ChangeLog(Base):
     )
     change_source: Mapped[str] = mapped_column(String(30), default="web_ui")
 
+# Alerting
+class AlertRule(Base):
+    __tablename__ = "alert_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    entity_types: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    change_actions: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    filter: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    channels: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class AlertDelivery(Base):
+    __tablename__ = "alert_deliveries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rule_id: Mapped[int] = mapped_column(ForeignKey("alert_rules.id"), nullable=False)
+    change_log_id: Mapped[int | None] = mapped_column(ForeignKey("change_log.id"))
+    triggered_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    channel: Mapped[str] = mapped_column(String(20), nullable=False)
+    success: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    error_summary: Mapped[str | None] = mapped_column(Text)
+
 
 # ---------------------------------------------------------------------------
 # Global abbreviation registry

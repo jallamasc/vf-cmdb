@@ -67,6 +67,8 @@ export default function App() {
         <Route path="ansible" element={<Ansible />} />
         <Route path="changelog" element={<Changelog />} />
         <Route path="import" element={<ImportWizard />} />
+        <Route path="alert-rules" element={<SimpleGridPage kind="alert-rules" />} />
+        <Route path="alert-deliveries" element={<SimpleGridPage kind="alert-deliveries" />} />
         {/* FEAT-7: single-device dashboard, linked from every device grid. */}
         <Route path="devices/:type/:id" element={<DeviceDashboard />} />
         {/* Naming-convention modifications (item 4): per-region detail page,

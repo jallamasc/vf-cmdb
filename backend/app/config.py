@@ -58,6 +58,16 @@ class Settings(BaseSettings):
     brave_search_api_key: str = ""
     brave_search_base_url: str = "https://api.search.brave.com/res/v1/web/search"
 
+    # Alerting (Issue #32) — email and Slack notifications on changes.
+    # Empty by default: alerting features simply aren't available until configured.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    alert_email_to: str = ""
+    slack_webhook_url: str = ""
+
     @property
     def database_url(self) -> str:
         return (

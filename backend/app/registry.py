@@ -72,6 +72,9 @@ ENTITY_REGISTRY = {
     "workstations": models.Workstation,
     # ipam
     "ip-assignments": models.IpAssignment,
+    # alerting
+    "alert-rules": models.AlertRule,
+    "alert-deliveries": models.AlertDelivery,
 }
 
 # True naming-convention dictionaries (full_name -> abbreviation) that feed

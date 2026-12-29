@@ -69,3 +69,6 @@ backend/static/blueprints/*.webp
 
 # Local-only DB dumps (never commit)
 .local-backups/
+
+# Hermes parallel worktrees (docs/WORKFLOW.md)
+.worktrees/

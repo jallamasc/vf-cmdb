@@ -599,6 +599,203 @@ async def test_in_file_duplicate_entity_type_slug_flagged_in_preview_and_apply(s
         assert "Duplicate value for column 'slug' within this file" in resp2.json()["detail"]
 
 
+async def test_existing_name_case_insensitive_flagged_in_preview_and_apply(session):
+    """Issue #62 (hole a) — a name differing only in CASE from an existing row.
+
+    ``crud._validate_unique_name`` is case-insensitive, so a file row saying
+    ``room var`` when ``Room Var`` already exists under the same floor must
+    be flagged in preview with the exact text apply's 409 carries — not
+    preview clean and die at apply.
+    """
+    floor = await crud.create_item(session, models.DatacenterFloor, {"name": "Floor 1"})
+    await crud.create_item(
+        session, models.Room, {"name": "Room Var", "datacenter_floor_id": floor.id}
+    )
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["name", "datacenter_floor_id"],
+            [["room var", floor.id]],  # case-differs from the existing row only
+        )
+        resp = await client.post(
+            "/api/v1/imports/rooms/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 0
+        assert len(body["errors"]) == 1
+        assert body["errors"][0]["field"] is None
+        expected = "'room var' already exists under the same parent. Please choose a different name."
+        assert body["errors"][0]["message"] == expected
+
+        resp2 = await client.post(
+            "/api/v1/imports/rooms/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 409
+        assert resp2.json()["detail"] == expected
+        # Nothing persisted — still only the pre-existing room.
+        rooms = await crud.list_items(session, models.Room, limit=10)
+        assert len(rooms) == 1
+
+
+async def test_existing_slug_flagged_in_preview_and_nothing_persisted(session):
+    """Issue #62 (hole a) — a slug matching an EXISTING row.
+
+    EntityTypeDef.slug is DB-unique (uq_entity_type_defs_slug) with no
+    app-layer validator, so before #62 this previewed clean and died on
+    apply with a raw IntegrityError. Now both preview and apply run the
+    same explicit check and raise the identical 409 message, and apply
+    persists nothing.
+    """
+    await crud.create_item(
+        session, models.EntityTypeDef, {"label": "Monitor", "slug": "monitor"}
+    )
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["label", "slug"],
+            [["Screen", "monitor"]],  # slug already taken by the existing row
+        )
+        resp = await client.post(
+            "/api/v1/imports/entity-type-defs/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 0
+        assert len(body["errors"]) == 1
+        assert body["errors"][0]["field"] == "slug"
+        expected = "'monitor' already exists. Please choose a different slug."
+        assert body["errors"][0]["message"] == expected
+
+        resp2 = await client.post(
+            "/api/v1/imports/entity-type-defs/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 409
+        assert resp2.json()["detail"] == expected
+        # Nothing persisted — still only the pre-existing entity type.
+        types = await crud.list_items(session, models.EntityTypeDef, limit=10)
+        assert len(types) == 1
+
+
+async def test_genuinely_new_rows_still_preview_and_apply_clean(session):
+    """Issue #62 (c) — no false positives: a brand-new room name and a
+    brand-new entity-type slug must preview valid and import cleanly."""
+    floor = await crud.create_item(session, models.DatacenterFloor, {"name": "Floor 1"})
+    await crud.create_item(
+        session, models.EntityTypeDef, {"label": "Monitor", "slug": "monitor"}
+    )
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        room_csv = make_csv(
+            ["name", "datacenter_floor_id"],
+            [["Fresh Room", floor.id]],
+        )
+        resp = await client.post(
+            "/api/v1/imports/rooms/preview",
+            files={"file": ("test.csv", room_csv, "text/csv")},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["valid_rows"] == 1
+        assert resp.json()["errors"] == []
+        resp2 = await client.post(
+            "/api/v1/imports/rooms/apply",
+            files={"file": ("test.csv", room_csv, "text/csv")},
+        )
+        assert resp2.status_code == 200
+        assert resp2.json()["imported"] == 1
+        rooms = await crud.list_items(session, models.Room, limit=10)
+        assert len(rooms) == 1
+
+        type_csv = make_csv(
+            ["label", "slug"],
+            [["Gadget", "gadget"]],
+        )
+        resp3 = await client.post(
+            "/api/v1/imports/entity-type-defs/preview",
+            files={"file": ("test.csv", type_csv, "text/csv")},
+        )
+        assert resp3.status_code == 200
+        assert resp3.json()["valid_rows"] == 1
+        assert resp3.json()["errors"] == []
+        resp4 = await client.post(
+            "/api/v1/imports/entity-type-defs/apply",
+            files={"file": ("test.csv", type_csv, "text/csv")},
+        )
+        assert resp4.status_code == 200
+        assert resp4.json()["imported"] == 1
+        types = await crud.list_items(session, models.EntityTypeDef, limit=10)
+        assert len(types) == 2
+
+
+async def test_in_file_case_differing_names_match_apply_behaviour(session):
+    """Issue #62 (holes b/d) — in-file case-differing names.
+
+    Two rows ``room var`` / ``Room Var`` under the SAME floor are a real
+    conflict (apply's case-insensitive validator would refuse row 2), so
+    preview must flag row 2 with the same in-file duplicate text apply
+    raises, and apply must persist nothing. Under DIFFERENT floors the
+    same pair stays legitimate (#54 scope), so neither path flags it.
+    """
+    floor1 = await crud.create_item(session, models.DatacenterFloor, {"name": "Floor 1"})
+    floor2 = await crud.create_item(session, models.DatacenterFloor, {"name": "Floor 2"})
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        # Same parent → conflict, flagged identically in preview and apply.
+        csv_data = make_csv(
+            ["name", "datacenter_floor_id"],
+            [
+                ["room var", floor1.id],
+                ["Room Var", floor1.id],
+            ],
+        )
+        resp = await client.post(
+            "/api/v1/imports/rooms/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 1
+        assert len(body["errors"]) == 1
+        assert body["errors"][0]["row"] == 2
+        assert body["errors"][0]["field"] == "name"
+        assert "Duplicate value for column 'name' within this file" in body["errors"][0]["message"]
+
+        resp2 = await client.post(
+            "/api/v1/imports/rooms/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 422
+        assert "Duplicate value for column 'name' within this file" in resp2.json()["detail"]
+        rooms = await crud.list_items(session, models.Room, limit=10)
+        assert len(rooms) == 0
+
+        # Different parents → legitimate, both paths import cleanly.
+        csv_ok = make_csv(
+            ["name", "datacenter_floor_id"],
+            [
+                ["room var", floor1.id],
+                ["Room Var", floor2.id],
+            ],
+        )
+        resp3 = await client.post(
+            "/api/v1/imports/rooms/preview",
+            files={"file": ("test.csv", csv_ok, "text/csv")},
+        )
+        assert resp3.status_code == 200
+        assert resp3.json()["valid_rows"] == 2
+        assert resp3.json()["errors"] == []
+        resp4 = await client.post(
+            "/api/v1/imports/rooms/apply",
+            files={"file": ("test.csv", csv_ok, "text/csv")},
+        )
+        assert resp4.status_code == 200
+        assert resp4.json()["imported"] == 2
+
+
 async def test_secret_value_not_leaked(session, caplog):
     """Secret values must not appear in error messages or logs."""
     secret = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"

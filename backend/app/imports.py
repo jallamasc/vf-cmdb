@@ -7,11 +7,36 @@ apply that goes through `crud.create_item` so the naming engine, unique claims,
 IP auto-sync and the audit changelog all behave exactly as a UI create.
 A failed apply must write NOTHING (single transaction, rollback on error).
 
-Preview/apply contract (#53): the intra-file duplicate check covers every
-column apply itself would refuse a repeat of — unique-name fields (scoped by
-their parent FK where the model has one, #54), abbreviations and the
-DB-unique columns in ``DB_UNIQUE_SCOPED`` — so a file that previews clean
-also applies clean.
+Preview/apply contract (#53, #62): for every uniqueness rule apply can refuse
+a row for, preview runs the SAME predicate over the SAME values, so the
+message the operator sees in preview is the message apply would raise:
+
+* In-file duplicates — every column in ``unique_scoped_fields()`` is flagged
+  in BOTH preview and apply with the identical text "Duplicate value for
+  column '<key>' within this file" (#48); parent-scoped name fields are
+  compared together with their parent FK (#54); non-unique columns may
+  repeat freely.
+* Case sensitivity (#62) — the columns the app layer enforces
+  case-insensitively (unique-name fields via ``crud._validate_unique_name``
+  and the global abbreviation/code registry via ``abbrev._conflict``) are
+  ALSO compared case-insensitively within the file, so ``room var`` /
+  ``Room Var`` under one floor is flagged in preview with the same in-file
+  text apply raises, instead of previewing clean and dying at apply with a
+  409 "already exists".
+* Pre-existing rows (#62) — name, abbreviation/code and VLAN conflicts
+  against rows ALREADY in the database surface the exact ``HTTPException``
+  detail apply raises, because preview calls the same crud validators
+  (``crud._validate_model`` / ``crud._validate_ipam``) that apply's
+  ``crud.create_item`` calls. The slug columns of EntityTypeDef /
+  FieldTypeDef are DB-unique (uq_entity_type_defs_slug,
+  uq_field_type_defs_slug) with NO app-layer validator, so both preview
+  and apply run the explicit ``_check_db_only_unique`` predicate and
+  produce the identical 409 message — apply no longer surfaces a raw
+  flush IntegrityError.
+
+Guarantee: a file that previews clean applies without any uniqueness
+refusal. Every preview error text is the text apply would raise for the
+same row.
 """
 
 from __future__ import annotations
@@ -24,7 +49,7 @@ import re
 from typing import Any, TypedDict
 
 from openpyxl import load_workbook
-from sqlalchemy import inspect, Integer, String, Numeric, Boolean, DateTime, Date, Time, Float
+from sqlalchemy import inspect, select, Integer, String, Numeric, Boolean, DateTime, Date, Time, Float
 from sqlalchemy.dialects.postgresql import INET, CIDR
 from sqlalchemy.exc import StatementError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -271,6 +296,72 @@ DB_UNIQUE_SCOPED: dict[type, dict[str, str | None]] = {
 }
 
 
+# Issue #62 — DB-unique columns that NO app-layer validator guards. The only
+# thing that refuses a conflicting value is the database's unique index, so
+# without an explicit check here a file repeating a value that already exists
+# in the table previews clean and then dies on apply with a raw flush
+# IntegrityError. Both preview and apply run ``_check_db_only_unique`` over
+# these columns with the identical message. (Vlan.vlan_id is deliberately NOT
+# listed: ``crud._validate_vlan_unique`` already covers it in both paths.)
+DB_ONLY_UNIQUE_FIELDS: dict[type, dict[str, str | None]] = {
+    models.EntityTypeDef: {"slug": None},  # uq_entity_type_defs_slug
+    models.FieldTypeDef: {"slug": None},  # uq_field_type_defs_slug
+}
+
+
+def _case_insensitive_unique_columns(model) -> set[str]:
+    """Columns whose uniqueness the app layer enforces CASE-INSENSITIVELY.
+
+    Issue #62: the in-file duplicate comparison must mirror the sensitivity
+    of the predicate apply actually runs, or a case-differing pair
+    (``room var`` / ``Room Var`` under the same floor) previews clean and
+    dies at apply. Two validators define this set:
+
+      * ``crud._validate_unique_name`` — compares ``func.lower(column) ==
+        value.lower()`` for the model's unique-name field.
+      * ``abbrev._conflict`` — compares ``lower(abbreviation) ==
+        value.lower()`` for the model's global abbreviation/code field.
+    """
+    columns: set[str] = set()
+    name_entry = crud.UNIQUE_NAME_FIELDS.get(model)
+    if name_entry is not None:
+        columns.add(name_entry[0])
+    abbr_field = abbrev.ABBR_FIELDS.get(model)
+    if abbr_field is not None:
+        columns.add(abbr_field)
+    return columns
+
+
+async def _check_db_only_unique(
+    session: AsyncSession, model, payload: dict[str, Any], row_index: int
+) -> RowError | None:
+    """Explicit pre-check for the DB-only-unique columns (issue #62).
+
+    Mirrors the case-sensitivity of the underlying unique index (these slug
+    columns are plain String + UniqueConstraint → case-sensitive). Raises
+    nothing: returns a RowError both preview and apply turn into the same
+    message, so the operator never sees a raw IntegrityError.
+    """
+    for key, parent_field in DB_ONLY_UNIQUE_FIELDS.get(model, {}).items():
+        value = payload.get(key)
+        if value is None:
+            continue
+        stmt = select(model).where(getattr(model, key) == value)
+        if parent_field is not None:
+            stmt = stmt.where(getattr(model, parent_field) == payload.get(parent_field))
+        existing = (await session.execute(stmt)).scalars().first()
+        if existing is not None:
+            return RowError(
+                row=row_index,
+                field=key,
+                message=(
+                    f"'{value}' already exists. "
+                    f"Please choose a different {key}."
+                ),
+            )
+    return None
+
+
 def unique_scoped_fields(model) -> dict[str, str | None]:
     """Column keys whose values the app layer actually enforces as unique.
 
@@ -306,16 +397,28 @@ def unique_scoped_fields(model) -> dict[str, str | None]:
     return scoped
 
 
-def _in_file_seen_value(payload: dict[str, Any], key: str, parent_field: str | None):
+def _in_file_seen_value(
+    model, payload: dict[str, Any], key: str, parent_field: str | None
+):
     """The value a duplicate check remembers for column ``key``.
 
     Parent-scoped columns (issue #54) are remembered as ``(parent, value)``
     so two rows sharing a value under different parents are NOT duplicates,
     mirroring the scope of the underlying DB/app uniqueness rule.
+
+    Columns whose uniqueness apply enforces case-insensitively (issue #62 —
+    ``crud._validate_unique_name``'s name field, ``abbrev._conflict``'s
+    abbreviation/code field) are remembered lowercased, so ``room var`` /
+    ``Room Var`` under the same parent collide here exactly as they collide
+    in ``create_item`` on apply. Every other column is compared exactly as
+    typed, mirroring the case-sensitivity of the DB unique indexes.
     """
+    value = payload.get(key)
+    if value is not None and key in _case_insensitive_unique_columns(model):
+        value = str(value).strip().lower()
     if parent_field is None:
-        return payload.get(key)
-    return (payload.get(parent_field), payload.get(key))
+        return value
+    return (payload.get(parent_field), value)
 
 
 class RowError(TypedDict):
@@ -415,12 +518,13 @@ async def validate_row(
     
     # Check intra-batch duplicates — unique-scoped fields only (#48):
     # non-unique columns legitimately repeat across rows. Parent-scoped
-    # columns are compared together with their parent FK (#54).
+    # columns are compared together with their parent FK (#54). Case
+    # sensitivity mirrors the predicate apply runs (#62).
     unique_scopes = unique_scoped_fields(model)
     for key, value in payload.items():
         if value is None or key not in unique_scopes:
             continue
-        seen_val = _in_file_seen_value(payload, key, unique_scopes[key])
+        seen_val = _in_file_seen_value(model, payload, key, unique_scopes[key])
         if key not in seen_unique:
             seen_unique[key] = set()
         if seen_val in seen_unique[key]:
@@ -431,7 +535,15 @@ async def validate_row(
             ))
         else:
             seen_unique[key].add(seen_val)
-    
+
+    # DB-only-unique columns (#62): a value that already exists in the
+    # database would otherwise preview clean and die on apply with a raw
+    # IntegrityError. Same message on both paths.
+    db_only = await _check_db_only_unique(session, model, payload, row_index)
+    if db_only is not None:
+        errors.append(db_only)
+        return errors
+
     # Sanitize payload (strip computed fields)
     clean = crud.sanitize_payload(model, payload)
     
@@ -641,11 +753,12 @@ async def apply_import(
             else:
                 payload[key] = None
         # Check intra-batch duplicates — unique-scoped fields only (#48),
-        # parent-aware (#54), covering DB-unique columns (#53).
+        # parent-aware (#54), covering DB-unique columns (#53). Case
+        # sensitivity mirrors the predicate create_item runs (#62).
         for key, value in payload.items():
             if value is None or key not in unique_scopes:
                 continue
-            seen_val = _in_file_seen_value(payload, key, unique_scopes[key])
+            seen_val = _in_file_seen_value(model, payload, key, unique_scopes[key])
             if key not in seen_unique:
                 seen_unique[key] = set()
             if seen_val in seen_unique[key]:
@@ -657,7 +770,14 @@ async def apply_import(
                 ))
                 raise HTTPException(status_code=422, detail=err)
             seen_unique[key].add(seen_val)
-        
+        # DB-only-unique columns (#62): refuse here, with the SAME message
+        # preview showed, instead of letting the flush raise a raw
+        # IntegrityError after create_item's validators passed.
+        db_only = await _check_db_only_unique(session, model, payload, row_num)
+        if db_only is not None:
+            errors.append(db_only)
+            raise HTTPException(status_code=409, detail=db_only["message"])
+
         try:
             await crud.create_item(session, model, payload, source=source, auto_commit=False)
             imported += 1

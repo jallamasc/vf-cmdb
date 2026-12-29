@@ -9,6 +9,33 @@
 
 ---
 
+## 🆕 (2026-12-29, wave 3): four more packets merged — on a ~1/20th-cost crew tier
+
+Delivered with the same pipeline, but with every child (implementer *and* reviewer) running on the
+pinned cheap tier `z-ai/glm-5.3-flash` and with briefs that forbid full-suite runs (CI is the gate).
+Per child that is 83k → 24k input tokens at ~35x lower token price; the whole wave cost a small
+fraction of wave 1. Policy: `docs/WORKFLOW.md` → "Agent cost policy (crews)".
+
+| PR | Issue | What landed |
+|----|-------|-------------|
+| #49 | #29 | **Inventory export**: `GET /api/v1/exports/{slug}?format=csv\|xlsx` resolved through the entity registry, streamed CSV / in-memory XLSX, toolbar Export control that forwards the active search and site/rack scope. |
+| #50 | #33 | **Multi-site**: `?site_id=` on the generic listing + a reusable `SiteFilter` on every listing that lacked scoping; **VLAN numbers are now unique per site** (migration `0040_vlan_number_per_site` — drops only the global `vlan_id` unique and leaves the composite `uq_vlan_site_vlanid` from `0004` enforcing per-site uniqueness in Postgres). |
+| #51 | #40 | **Hardening follow-ups**: ASGI request-body cap (413, configurable, covers chunked/T-E smuggling), CORS-preflight test, rate-limiting decision documented next to the trust model, `d3-color` advisory verified as satisfied by the 1.0.1 pin. |
+| #52 | #48 | **Import false-duplicate bug**: the in-file duplicate check now applies only to unique-scoped fields (`unique_scoped_fields()` reusing `unique_scope` + `UNIQUE_NAME_FIELDS` + `ABBR_FIELDS`), so lookup tables import again. |
+
+**Defects the reviewers caught before merge** (all fixed and re-verified with a closing lens):
+CSV/XLSX **formula injection** in exports; export buttons ignoring the active filter; `?site_id=` returning
+**zero** rows on models without the column while the docs said it was ignored; an **EntityGrid cache-key
+regression** (`[resource, listParams]` vs a `[resource]` optimistic patch) that hid inline edits in every
+existing grid; a **body-cap bypass** via `Transfer-Encoding: chunked` + a lying `Content-Length`; a 413 that
+carried no security headers; and a migration downgrade that stamped a revision it never applied.
+
+**Follow-ups filed from the re-checks**: #53 (import preview/apply disagree for within-file `vlan_id`/slug
+repeats), #54 (in-file check over-flags parent-scoped `name` fields), #55 (export scope for `dataSource`
+slices). Open and unstarted: #28 (UI redesign) and #24 (PXE/UEFI provisioning).
+
+---
+
 ## 🆕 (2026-12-29, wave 2): four more work packets merged
 
 Built in parallel worktrees with the same pipeline (issue → branch → worktree → expert crew →

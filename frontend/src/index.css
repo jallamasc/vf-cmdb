@@ -79,17 +79,30 @@ body {
   animation: none;
 }
 
-.zone-management { background:var(--color-primary-100); color:var(--color-primary-800); }
-.zone-servers    { background:#dcfce7; color:#166534; }
-.zone-storage    { background:#fef9c3; color:#854d0e; }
-.zone-services   { background:#f3e8ff; color:#6b21a8; }
-.zone-cluster    { background:#cffafe; color:#155e75; }
-.zone-dmz        { background:#ffedd5; color:#9a3412; }
-.zone-lan        { background:#e0e7ff; color:#3730a3; }
-.zone-wlan       { background:#fce7f3; color:#9d174d; }
-.zone-vpn        { background:#e2e8f0; color:#334155; }
-.zone-public     { background:#fee2e2; color:#991b1b; }
-.zone-private    { background:#d1fae5; color:#065f46; }
+/* Zone cell colours come from tokens.css (--zone-*-bg/--zone-*-fg). They are
+   grid-internal (cellClassRules): quartz cells keep a #ffffff background in
+   dark mode too, so the light values stay in both modes — see the grid-theme
+   note on --color-error-text-grid. */
+.zone-management { background:var(--zone-management-bg); color:var(--zone-management-fg); }
+.zone-servers    { background:var(--zone-servers-bg);    color:var(--zone-servers-fg); }
+.zone-storage    { background:var(--zone-storage-bg);    color:var(--zone-storage-fg); }
+.zone-services   { background:var(--zone-services-bg);   color:var(--zone-services-fg); }
+.zone-cluster    { background:var(--zone-cluster-bg);    color:var(--zone-cluster-fg); }
+.zone-dmz        { background:var(--zone-dmz-bg);        color:var(--zone-dmz-fg); }
+.zone-lan        { background:var(--zone-lan-bg);        color:var(--zone-lan-fg); }
+.zone-wlan       { background:var(--zone-wlan-bg);       color:var(--zone-wlan-fg); }
+.zone-vpn        { background:var(--zone-vpn-bg);        color:var(--zone-vpn-fg); }
+.zone-public     { background:var(--zone-public-bg);     color:var(--zone-public-fg); }
+.zone-private    { background:var(--zone-private-bg);    color:var(--zone-private-fg); }
+
+/* Issue #64: text-error-text flips to #fca5a5 in dark mode (right on dark page
+   surfaces, 1.9:1 on the grid's white cells) — but any error text INSIDE an
+   .ag-theme-quartz cell sits on the grid's light-only background, so it must
+   keep the non-flipping --color-error-text-grid (6.47:1 on #ffffff). Remove
+   this override when the grid theme itself follows dark mode. */
+.ag-theme-quartz .text-error-text {
+  color: var(--color-error-text-grid);
+}
 
 /* ---------------------------------------------------------------------------
    Phase 4 Req 5 — FuzzySelectEditor popup (single-click dropdown + search).

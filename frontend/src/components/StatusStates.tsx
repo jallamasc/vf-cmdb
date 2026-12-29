@@ -149,7 +149,7 @@ export function LoadError({
         type="button"
         onClick={handleRetry}
         disabled={retrying}
-        className="mt-3 rounded-md px-3 py-1.5 text-sm font-medium bg-error text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="mt-3 rounded-md px-3 py-1.5 text-sm font-medium bg-error-strong text-white hover:bg-error-strong-hover disabled:opacity-50 disabled:cursor-not-allowed"
       >
         Try again
       </button>

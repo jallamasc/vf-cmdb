@@ -519,7 +519,11 @@ export default function EntityGrid({
   // one constant per variant so the buttons cannot drift apart again.
   const BTN = "px-3 py-1.5 border border-border bg-surface text-text rounded-md text-sm hover:bg-surface-raised";
   const BTN_PRIMARY = "px-3 py-1.5 bg-primary-600 text-white rounded-md text-sm hover:bg-primary-700";
-  const BTN_DANGER = "px-3 py-1.5 bg-error text-white rounded-md text-sm hover:opacity-90";
+  /* bg-error-strong, not bg-error: white on #ef4444 is 3.76:1 (below AA);
+     white on the #dc2626 token is 4.83:1. Hover darkens to #b91c1c (6.47:1) —
+     opacity-based hovers composite toward the page background and drop AA. */
+  const BTN_DANGER =
+    "px-3 py-1.5 bg-error-strong text-white rounded-md text-sm hover:bg-error-strong-hover";
 
   return (
     <div className="flex flex-col h-full">
@@ -535,7 +539,7 @@ export default function EntityGrid({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Fuzzy search…"
             aria-label="Fuzzy search this table"
-            className="px-3 py-1.5 border border-border bg-surface text-text rounded-md text-sm w-48 focus:outline-none"
+            className="px-3 py-1.5 border border-border bg-surface text-text rounded-md text-sm w-48 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           />
           {toolbarExtra}
           {/* Issue #29 — inventory export from the listing toolbar. The export

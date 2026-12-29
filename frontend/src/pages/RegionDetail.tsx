@@ -9,8 +9,8 @@ import { LoadError } from "../components/StatusStates";
 
 const INPUT_CLASS =
   "w-full border border-border bg-surface rounded-md px-2 py-1 text-sm text-text " +
-  "focus:outline-none focus:ring-2 focus:ring-primary-500/40 focus:border-primary-500 " +
-  "disabled:bg-surface-raised focus-visible:outline-none";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:border-primary-500 " +
+  "disabled:bg-surface-raised";
 
 /**
  * Bug fix (round 4) — "On the details of the regions I can't add or modify

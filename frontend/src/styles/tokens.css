@@ -114,6 +114,52 @@
      --color-error-subtle — below AA; #b91c1c is 5.91:1 on #fef2f2. */
   --color-error-text: #b91c1c;
 
+  /* Ink for a *solid* error fill with white label text. --color-error
+     (#ef4444) only reaches 3.76:1 with white small text — below AA 4.5:1 —
+     so solid error buttons use this darker red: white on #dc2626 is 4.83:1.
+     Hover steps one darker (#b91c1c, 6.47:1 with white) because opacity-based
+     hovers composite the fill toward the page background and drop below AA
+     (e.g. #dc2626 @ 0.9 over #f1f5f9 = 4.38:1). */
+  --color-error-strong: #dc2626;
+  --color-error-strong-hover: #b91c1c;
+
+  /* Status text rendered INSIDE AG Grid cells. The grid theme (.ag-theme-quartz)
+     is light-only today — no --ag-* dark overrides exist anywhere, so cells keep
+     #ffffff even in dark mode. --color-error-text correctly flips to #fca5a5 in
+     dark mode, but that is 1.9:1 on the grid's white cells, so grid-internal
+     status text must use this non-flipping value (#b91c1c on #ffffff = 6.47:1).
+     index.css scopes it to .ag-theme-quartz; remove this token when the grid
+     theme itself follows dark mode. */
+  --color-error-text-grid: #b91c1c;
+
+  /* Zone palette for AG Grid cells (cellClassRules in lib/columns.tsx and
+     Vlans.tsx). Grid-internal like --color-error-text-grid: quartz cells stay
+     #ffffff in dark mode, so these deliberately keep their light values in
+     BOTH modes (every pair ≥ 6.38:1). Do not add dark variants until the
+     grid theme follows dark mode. */
+  --zone-management-bg: var(--color-primary-100);
+  --zone-management-fg: var(--color-primary-800);      /* 7.15:1 */
+  --zone-servers-bg: #dcfce7;
+  --zone-servers-fg: #166534;                          /* green-100/800, 6.49:1 */
+  --zone-storage-bg: #fef9c3;
+  --zone-storage-fg: #854d0e;                          /* yellow-100/800, 6.38:1 */
+  --zone-services-bg: #f3e8ff;
+  --zone-services-fg: #6b21a8;                         /* purple-100/800, 7.39:1 */
+  --zone-cluster-bg: #cffafe;
+  --zone-cluster-fg: #155e75;                          /* cyan-100/800, 6.49:1 */
+  --zone-dmz-bg: #ffedd5;
+  --zone-dmz-fg: #9a3412;                              /* orange-100/800, 6.38:1 */
+  --zone-lan-bg: #e0e7ff;
+  --zone-lan-fg: #3730a3;                              /* indigo-100/800, 8.06:1 */
+  --zone-wlan-bg: #fce7f3;
+  --zone-wlan-fg: #9d174d;                             /* pink-100/800, 6.71:1 */
+  --zone-vpn-bg: #e2e8f0;
+  --zone-vpn-fg: #334155;                              /* slate-200/700, 8.40:1 */
+  --zone-public-bg: #fee2e2;
+  --zone-public-fg: #991b1b;                           /* red-100/900, 6.80:1 */
+  --zone-private-bg: #d1fae5;
+  --zone-private-fg: #065f46;                          /* emerald-100/900, 6.78:1 */
+
   /* Text colour for a solid success fill (--color-success #10b981): the ink
      used by the network pages' confirm/CTA buttons. #0b3b2a on #10b981 is
      4.95:1 — AA for the small button labels. */

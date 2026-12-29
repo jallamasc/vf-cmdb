@@ -225,7 +225,7 @@ function ReservationManager({
                         : `Delete reservation ${r[addrKey] ?? r.id}`
                     }
                     title={r.is_locked ? "Locked reservations cannot be deleted" : undefined}
-                    className="px-3 py-1.5 text-xs rounded hover:opacity-90 disabled:opacity-30 bg-error text-white"
+                    className="px-3 py-1.5 text-xs rounded hover:bg-error-strong-hover disabled:opacity-30 bg-error-strong text-white"
                     
                   >
                     Delete

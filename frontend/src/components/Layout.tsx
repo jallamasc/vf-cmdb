@@ -72,6 +72,7 @@ const NAV_GROUPS: {
       { to: "/network-devices", label: "Network Devices", icon: Router },
       { to: "/port-config-view", label: "Port Configuration View", icon: Settings2 },
       { to: "/port-config", label: "Device Port Config (list)", icon: Settings },
+      { to: "/topology", label: "Topology Diagram", icon: Map },
     ],
   },
   {

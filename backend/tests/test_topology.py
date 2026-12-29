@@ -1,0 +1,208 @@
+"""Topology endpoint tests."""
+
+import pytest
+from sqlalchemy import select
+
+from app import crud, models
+from app.routers.topology import (
+    get_nodes,
+    get_edges,
+    EDGE_KIND_CABLE,
+    EDGE_KIND_INTERFACE,
+    EDGE_KIND_VM_HOST,
+    EDGE_KIND_VLAN,
+)
+
+
+@pytest.mark.asyncio
+async def test_topology_empty(session):
+    """Empty database -> empty graph."""
+    nodes = await get_nodes(session)
+    assert nodes == []
+    edges = await get_edges(session, nodes, [EDGE_KIND_CABLE])
+    assert edges == []
+
+
+@pytest.mark.asyncio
+async def test_cable_edge_one_cable(session):
+    """One cable between two devices yields exactly one edge."""
+    # Create two network devices
+    nd1 = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW1"})
+    nd2 = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW2"})
+    # Create ports for each
+    port1 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd1.id,
+        "port_name": "eth0",
+        "port_kind": "rj45",
+    })
+    port2 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd2.id,
+        "port_name": "eth0",
+        "port_kind": "rj45",
+    })
+    # Create a cable linking the ports (new schema)
+    cable = await crud.create_item(session, models.Cable, {
+        "a_port_id": port1.id,
+        "b_port_id": port2.id,
+        "label": "test cable",
+    })
+    # Get nodes (should include both devices)
+    nodes = await get_nodes(session)
+    node_ids = {n["id"] for n in nodes}
+    assert f"network-devices-{nd1.id}" in node_ids
+    assert f"network-devices-{nd2.id}" in node_ids
+    # Get cable edges
+    edges = await get_edges(session, nodes, [EDGE_KIND_CABLE])
+    assert len(edges) == 1
+    edge = edges[0]
+    assert edge["kind"] == EDGE_KIND_CABLE
+    assert edge["label"] == "test cable" or edge["label"] is None
+    assert {edge["source"], edge["target"]} == {f"network-devices-{nd1.id}", f"network-devices-{nd2.id}"}
+    # Ensure no duplicate edges
+    edges_all = await get_edges(session, nodes, [EDGE_KIND_CABLE, EDGE_KIND_INTERFACE, EDGE_KIND_VM_HOST, EDGE_KIND_VLAN])
+    assert len(edges_all) == 1
+
+
+@pytest.mark.asyncio
+async def test_cable_edge_missing_port_skipped(session):
+    """Cable where one port's owner does not map to a node is ignored."""
+    nd = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW"})
+    port1 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd.id,
+        "port_name": "eth0",
+        "port_kind": "rj45",
+    })
+    # Port with owner_type that does not map to a known slug
+    port2 = await crud.create_item(session, models.Port, {
+        "owner_type": "unknown",
+        "owner_id": 999,
+        "port_name": "eth1",
+        "port_kind": "rj45",
+    })
+    cable = await crud.create_item(session, models.Cable, {
+        "a_port_id": port1.id,
+        "b_port_id": port2.id,
+        "label": "dangling",
+    })
+    nodes = await get_nodes(session)
+    edges = await get_edges(session, nodes, [EDGE_KIND_CABLE])
+    # Should be ignored because port2's owner_type "unknown" does not map to a node
+    assert len(edges) == 0
+
+
+@pytest.mark.asyncio
+async def test_interface_edge(session):
+    """DeviceInterface connected_* fields create an edge."""
+    nd = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW"})
+    ps = await crud.create_item(session, models.PhysicalServer, {"vf_long_name": "SRV"})
+    # Create interface owned by network device, connected to physical server
+    iface = await crud.create_item(session, models.DeviceInterface, {
+        "owner_device_type": "network-devices",
+        "owner_device_id": nd.id,
+        "port_number": 1,
+        "description": "uplink",
+        "connected_device_type": "physical-servers",
+        "connected_device_id": ps.id,
+        "connected_port": "nic1",
+    })
+    nodes = await get_nodes(session)
+    edges = await get_edges(session, nodes, [EDGE_KIND_INTERFACE])
+    assert len(edges) == 1
+    edge = edges[0]
+    assert edge["kind"] == EDGE_KIND_INTERFACE
+    assert edge["source"] == f"network-devices-{nd.id}"
+    assert edge["target"] == f"physical-servers-{ps.id}"
+    assert edge["label"] == "uplink"
+
+
+@pytest.mark.asyncio
+async def test_vm_host_edge(session):
+    """VirtualMachine.host_server_id creates an edge."""
+    host = await crud.create_item(session, models.PhysicalServer, {"vf_long_name": "HOST"})
+    vm = await crud.create_item(session, models.VirtualMachine, {
+        "vf_long_name": "VM",
+        "host_server_id": host.id,
+    })
+    nodes = await get_nodes(session)
+    edges = await get_edges(session, nodes, [EDGE_KIND_VM_HOST])
+    assert len(edges) == 1
+    edge = edges[0]
+    assert edge["kind"] == EDGE_KIND_VM_HOST
+    assert edge["source"] == f"virtual-machines-{vm.id}"
+    assert edge["target"] == f"physical-servers-{host.id}"
+
+
+@pytest.mark.asyncio
+async def test_vlan_edge(session):
+    """InterfaceVlanMembership creates edge between interface owner and VLAN."""
+    site = await crud.create_item(session, models.Site, {"simple_name": "S1"})
+    nd = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW"})
+    vlan = await crud.create_item(session, models.Vlan, {"vlan_id": 100, "site_id": site.id})
+    iface = await crud.create_item(session, models.DeviceInterface, {
+        "owner_device_type": "network-devices",
+        "owner_device_id": nd.id,
+        "port_number": 1,
+    })
+    mem = await crud.create_item(session, models.InterfaceVlanMembership, {
+        "interface_id": iface.id,
+        "vlan_id": vlan.id,
+        "tagged": True,
+    })
+    nodes = await get_nodes(session, edge_kinds=[EDGE_KIND_VLAN])
+    # Ensure VLAN node is present
+    vlan_node = next((n for n in nodes if n["type"] == "vlans"), None)
+    assert vlan_node is not None
+    edges = await get_edges(session, nodes, [EDGE_KIND_VLAN])
+    assert len(edges) == 1
+    edge = edges[0]
+    assert edge["kind"] == EDGE_KIND_VLAN
+    assert edge["source"] == f"network-devices-{nd.id}"
+    assert edge["target"] == vlan_node["id"]
+    assert edge["label"] == "tagged"
+
+
+@pytest.mark.asyncio
+async def test_filters(session):
+    """Site and rack filters restrict nodes and edges."""
+    site1 = await crud.create_item(session, models.Site, {"simple_name": "S1"})
+    site2 = await crud.create_item(session, models.Site, {"simple_name": "S2"})
+    rack1 = await crud.create_item(session, models.Rack, {"site_id": site1.id, "total_units": 42})
+    rack2 = await crud.create_item(session, models.Rack, {"site_id": site2.id, "total_units": 42})
+    nd1 = await crud.create_item(session, models.NetworkDevice, {
+        "vf_long_name": "SW1",
+        "site_id": site1.id,
+        "rack_id": rack1.id,
+    })
+    nd2 = await crud.create_item(session, models.NetworkDevice, {
+        "vf_long_name": "SW2",
+        "site_id": site2.id,
+        "rack_id": rack2.id,
+    })
+    # Create a cable between them (cross‑site) – should be excluded when filtering by site1
+    port1 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd1.id,
+        "port_name": "eth0",
+        "port_kind": "rj45",
+    })
+    port2 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd2.id,
+        "port_name": "eth0",
+        "port_kind": "rj45",
+    })
+    cable = await crud.create_item(session, models.Cable, {
+        "a_port_id": port1.id,
+        "b_port_id": port2.id,
+    })
+    # Filter by site1
+    nodes = await get_nodes(session, site_id=site1.id)
+    node_ids = {n["id"] for n in nodes}
+    assert f"network-devices-{nd1.id}" in node_ids
+    assert f"network-devices-{nd2.id}" not in node_ids
+    edges = await get_edges(session, nodes, [EDGE_KIND_CABLE])
+    # Edge should be excluded because one endpoint missing from node set
+    assert len(edges) == 0

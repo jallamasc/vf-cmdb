@@ -379,6 +379,29 @@ async function handle(res: Response) {
   return res.json();
 }
 
+export interface TopologyNode {
+  id: string;
+  type: string;
+  label: string;
+  site_id: number | null;
+  rack_id: number | null;
+  rack_unit: number | null;
+  device_type: string;
+}
+
+export interface TopologyEdge {
+  id: string;
+  kind: string;
+  source: string;
+  target: string;
+  label: string | null;
+}
+
+export interface TopologyGraph {
+  nodes: TopologyNode[];
+  edges: TopologyEdge[];
+}
+
 export const api = {
   list: (resource: string): Promise<Row[]> =>
     fetch(`${BASE}/${resource}?limit=5000`).then(handle),
@@ -811,4 +834,13 @@ export const api = {
   /** Backup status — last backup timestamp and outcome. */
   backupStatus: (): Promise<BackupStatus> =>
     fetch(`${BASE}/meta/backup-status`).then(handle),
+  /** Topology diagram graph data. */
+  topology: (params?: { site_id?: number; rack_id?: number; device_type?: string; edge_kind?: string[] }): Promise<TopologyGraph> => {
+    const qs = new URLSearchParams();
+    if (params?.site_id != null) qs.set('site_id', String(params.site_id));
+    if (params?.rack_id != null) qs.set('rack_id', String(params.rack_id));
+    if (params?.device_type) qs.set('device_type', params.device_type);
+    if (params?.edge_kind) params.edge_kind.forEach(k => qs.append('edge_kind', k));
+    return fetch(`${BASE}/topology?${qs.toString()}`).then(handle);
+  },
 };

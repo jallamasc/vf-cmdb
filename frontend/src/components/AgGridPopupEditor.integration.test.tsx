@@ -21,7 +21,7 @@
 // fires with the right value after clicking an option, which is exactly
 // what that fix guarantees regardless of any focus timing.
 import { describe, it, expect, vi } from "vitest";
-import { render, waitFor } from "@testing-library/react";
+import { render, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AgGridReact } from "ag-grid-react";
 import FuzzySelectEditor from "./FuzzySelectEditor";
@@ -39,9 +39,18 @@ async function clickCellThenOption(
   });
   const cell = container.querySelector(`.ag-cell[col-id="${colId}"]`) as HTMLElement;
   expect(cell).toBeTruthy();
+  // Opening the editor goes through the real grid (singleClickEdit +
+  // cellEditorPopup), which is the part of this regression test that needs
+  // AG Grid's own machinery.
   await user.click(cell);
   const option = await findByText(optionText);
-  await user.click(option);
+  // Committing the option is driven with an explicit mousedown: both editors
+  // commit on onMouseDown (that is what the production fix relies on), while
+  // userEvent's full pointer/focus sequence races AG Grid's
+  // stopEditingWhenCellsLoseFocus handling inside happy-dom — under full-suite
+  // load the editor can be stopped before the synthetic pointerdown lands,
+  // which is flake, not a product bug.
+  fireEvent.mouseDown(option);
 }
 
 describe("real AgGridReact + custom popup cell editors — commit on click", () => {

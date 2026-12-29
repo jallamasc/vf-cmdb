@@ -24,9 +24,12 @@ function wrap() {
 }
 
 describe("Layout — navigation icons (Req 6.1)", () => {
+  const sidebarLinks = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll("aside a[href]"));
+
   it("renders an svg icon inside every nav link", () => {
-    wrap();
-    const links = screen.getAllByRole("link");
+    const { container } = wrap();
+    const links = sidebarLinks(container);
     expect(links.length).toBeGreaterThan(0);
     links.forEach((link) => {
       expect(link.querySelector("svg")).toBeTruthy();
@@ -37,5 +40,23 @@ describe("Layout — navigation icons (Req 6.1)", () => {
     wrap();
     expect(screen.getByText("Reference / Admin").querySelector("svg")).toBeTruthy();
     expect(screen.getByText("Network & IPAM").querySelector("svg")).toBeTruthy();
+  });
+});
+
+describe("Layout — accessibility foundation (issue #27)", () => {
+  it("exposes a skip link that targets the main landmark", () => {
+    const { container } = wrap();
+    const skip = screen.getByText("Skip to main content") as HTMLAnchorElement;
+    expect(skip.getAttribute("href")).toBe("#main");
+    expect(container.querySelector("main#main")).toBeTruthy();
+  });
+
+  it("lists every navigation destination exactly once", () => {
+    const { container } = wrap();
+    const hrefs = Array.from(container.querySelectorAll("aside a[href]")).map((link) =>
+      link.getAttribute("href")
+    ) as string[];
+    const duplicates = hrefs.filter((href, i) => hrefs.indexOf(href) !== i);
+    expect(duplicates).toEqual([]);
   });
 });

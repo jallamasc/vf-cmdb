@@ -290,16 +290,76 @@ async def test_slack_failure_recorded(session, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_secret_not_leaked(session, monkeypatch):
+async def test_secret_not_leaked(session, monkeypatch, caplog):
     """Secrets (SMTP password, webhook URL) must not appear in logs or error summaries."""
-    # We'll capture log output; but easier: check error_summary after a failure
-    # Use the same failure tests above already assert that.
-    # This test is a placeholder to document the requirement.
-    pass
-
+    # Set up fake secrets
+    smtp_password = "supersecretpass123"
+    webhook_url = "https://hooks.slack.com/services/abc/def/ghi"
+    monkeypatch.setattr(settings, "smtp_password", smtp_password)
+    monkeypatch.setattr(settings, "slack_webhook_url", webhook_url)
+    # Also need other SMTP settings to make channel considered configured
+    monkeypatch.setattr(settings, "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(settings, "smtp_user", "user")
+    monkeypatch.setattr(settings, "alert_email_to", "recipient@example.com")
+    
+    # Create a rule that matches any change
+    rule = models.AlertRule(
+        name="Test rule",
+        entity_types=["device_interfaces"],
+        change_actions=["update"],
+        channels=["email", "slack"],
+        enabled=True,
+    )
+    session.add(rule)
+    await session.flush()
+    
+    change_log = models.ChangeLog(
+        table_name="device_interfaces",
+        record_id=1,
+        field_name="description",
+        old_value="old",
+        new_value="new",
+        change_source="test",
+    )
+    session.add(change_log)
+    await session.flush()
+    
+    # Mock _send_email and _send_slack to raise an exception that includes the secret
+    from unittest.mock import patch
+    with patch("app.alerting._send_email", side_effect=Exception(f"Failed to connect: {smtp_password}")), \
+         patch("app.alerting._send_slack", side_effect=Exception(f"Failed to post: {webhook_url}")):
+        # Clear caplog before the call
+        caplog.clear()
+        # This will cause delivery attempts for both channels
+        await alerting.evaluate_and_deliver(session, change_log)
+    
+    # Fetch delivery rows
+    from sqlalchemy import select
+    result = await session.execute(select(models.AlertDelivery).order_by(models.AlertDelivery.channel))
+    deliveries = result.scalars().all()
+    assert len(deliveries) == 2
+    
+    # Check each delivery row for secret leakage
+    for delivery in deliveries:
+        # delivery row columns: rule_id, change_log_id, channel, success, error_summary
+        assert delivery.success is False
+        if delivery.error_summary:
+            assert smtp_password not in delivery.error_summary
+            assert webhook_url not in delivery.error_summary
+            # Also check that redaction replaced with *** (optional)
+            assert "***" in delivery.error_summary  # at least something redacted
+    
+    # Check captured log records
+    for record in caplog.records:
+        msg = record.getMessage()
+        assert smtp_password not in msg
+        assert webhook_url not in msg
+    
+    # Also test URL-encoded variants (redaction should handle them)
+    # We could also test that encoded secrets are not present, but we trust redaction.
 
 @pytest.mark.asyncio
-async def test_test_dispatch_endpoint(session):
+async def test_test_dispatch_endpoint(session, monkeypatch):
     """Test the /alert-rules/{id}/test-dispatch endpoint."""
     from unittest.mock import AsyncMock, patch
     # Create a rule
@@ -313,6 +373,9 @@ async def test_test_dispatch_endpoint(session):
     session.add(rule)
     await session.flush()
     rule_id = rule.id
+    # Set secrets to ensure they are not leaked in response
+    monkeypatch.setattr(settings, "smtp_password", "supersecretpass123")
+    monkeypatch.setattr(settings, "slack_webhook_url", "https://hooks.slack.com/services/abc/def/ghi")
 
     # Mock dispatch_alerts to avoid background task
     with patch("app.routers.alerts.dispatch_alerts", new_callable=AsyncMock) as mock_dispatch:
@@ -322,6 +385,11 @@ async def test_test_dispatch_endpoint(session):
         # Should return 202 with message and change_log_id
         assert response["message"] == "Test alert dispatched"
         assert "change_log_id" in response
+        # Ensure secrets not leaked in response
+        import json
+        response_str = json.dumps(response)
+        assert "supersecretpass123" not in response_str
+        assert "hooks.slack.com/services/abc/def/ghi" not in response_str
         # Verify dispatch_alerts was called with the change_log_id
         mock_dispatch.assert_called_once()
         call_args = mock_dispatch.call_args[0]
@@ -336,6 +404,87 @@ async def test_test_dispatch_endpoint(session):
 
 
 @pytest.mark.asyncio
+
+@pytest.mark.asyncio
+async def test_alert_dispatch_after_commit(session, monkeypatch):
+    """Test that alerts are dispatched after commit, not after rollback."""
+    # Configure SMTP so email channel is considered configured
+    monkeypatch.setattr(settings, "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(settings, "smtp_user", "user")
+    monkeypatch.setattr(settings, "smtp_password", "pass")
+    monkeypatch.setattr(settings, "alert_email_to", "recipient@example.com")
+    
+    # Create a rule that matches any change
+    rule = models.AlertRule(
+        name="Test rule",
+        entity_types=["device_interfaces"],
+        change_actions=["update"],
+        channels=["email"],
+        enabled=True,
+    )
+    session.add(rule)
+    await session.flush()
+    
+    # Mock dispatch_alerts to capture calls
+    from unittest.mock import AsyncMock, patch
+    with patch("app.alerting.dispatch_alerts", new_callable=AsyncMock) as mock_dispatch:
+        # Start a transaction (session already in transaction)
+        # Create a change_log via crud._log (this will add pending alert)
+        await crud._log(
+            session,
+            table="device_interfaces",
+            record_id=99,
+            field="description",
+            old="old",
+            new="new",
+            source="test",
+        )
+        # At this point, pending alert added, but dispatch not scheduled
+        # because transaction not yet committed.
+        # debug
+        print('pending_alerts:', session.sync_session.info.get('pending_alerts'))
+        mock_dispatch.assert_not_called()
+        
+        # Commit the transaction — after_commit listener should schedule dispatch
+        await session.commit()
+        # Wait a tiny bit for asyncio task to be created (since schedule is fire-and-forget)
+        await asyncio.sleep(0.01)
+        # Verify dispatch_alerts was called exactly once
+        print('call_count:', mock_dispatch.call_count)
+        assert mock_dispatch.call_count == 1
+        change_log_id = mock_dispatch.call_args[0][0]
+        # Verify the change_log exists (it should)
+        change_log = await session.get(models.ChangeLog, change_log_id)
+        assert change_log is not None
+        
+        # Now test rollback scenario: start a new transaction
+        # (session is already committed, start new transaction via begin)
+        # We'll need to start a new transaction; session is in committed state, 
+        # but SQLAlchemy async session requires explicit begin.
+        await session.begin()
+        # Reset mock
+        mock_dispatch.reset_mock()
+        # Create another change_log
+        await crud._log(
+            session,
+            table="device_interfaces",
+            record_id=100,
+            field="description",
+            old="old2",
+            new="new2",
+            source="test",
+        )
+        # Rollback the transaction
+        await session.rollback()
+        # Wait a tiny bit
+        await asyncio.sleep(0.01)
+        # dispatch_alerts should NOT have been called
+        mock_dispatch.assert_not_called()
+        # Also verify that the change_log does NOT exist (rolled back)
+        # We can't fetch because rollback removed it, but we can query
+        # Since rollback removed the change_log row, there should be no row with that ID?
+        # Actually the row was never persisted because rollback.
+        # We'll just ensure no new change_log rows appeared (optional).
 async def test_migration_0039_applies():
     """Migration 0039_alert_rules can be applied on an existing 0038 database."""
     # This test requires a separate database; we can run alembic upgrade head

@@ -1000,7 +1000,7 @@ async def _log(
     session.add(change_log)
     await session.flush([change_log])
     try:
-        alerting.schedule_alert_dispatch(change_log.id)
+        alerting._add_pending_alert(session, change_log.id)
     except Exception:
         # Alert scheduling must never break the write
         pass

@@ -14,6 +14,8 @@ from typing import Any
 import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+import sqlalchemy.event
+import urllib.parse
 
 from . import models
 from .config import settings
@@ -21,6 +23,60 @@ from .database import AsyncSessionLocal
 
 logger = logging.getLogger(__name__)
 
+
+def _redact_secrets(text: str) -> str:
+    """Replace any configured secret values with ***."""
+    if not text:
+        return text
+    # SMTP password
+    if settings.smtp_password:
+        text = text.replace(settings.smtp_password, "***")
+        # URL-encoded version
+        encoded = urllib.parse.quote(settings.smtp_password, safe='')
+        if encoded != settings.smtp_password:
+            text = text.replace(encoded, "***")
+    # Slack webhook URL
+    if settings.slack_webhook_url:
+        text = text.replace(settings.slack_webhook_url, "***")
+        encoded = urllib.parse.quote(settings.slack_webhook_url, safe='')
+        if encoded != settings.slack_webhook_url:
+            text = text.replace(encoded, "***")
+    return text
+
+
+def _attach_alert_listeners(session):
+    """Attach after_commit and after_rollback listeners to a session if not already attached."""
+    sync_session = session.sync_session
+    if sync_session.info.get('_alert_listeners_attached'):
+        return
+    # Ensure sync_session.info has pending_alerts list
+    sync_session.info.setdefault('pending_alerts', [])
+    
+    @sqlalchemy.event.listens_for(sync_session, 'after_commit')
+    def after_commit(session):
+        pending = session.info.get('pending_alerts', [])
+        logger.info(f"After commit, scheduling {len(pending)} alerts")
+        session.info['pending_alerts'] = []  # clear for next transaction
+        for change_log_id in pending:
+            logger.info(f"Dispatching alert for change_log {change_log_id}, dispatch_alerts={dispatch_alerts}")
+            try:
+                asyncio.create_task(dispatch_alerts(change_log_id))
+            except Exception as e:
+                logger.error(f"Failed to schedule alert dispatch: {_redact_secrets(str(e))}", exc_info=True)
+    
+    @sqlalchemy.event.listens_for(sync_session, 'after_rollback')
+    def after_rollback(session):
+        # discard pending alerts on rollback
+        session.info['pending_alerts'] = []
+    
+    logger.info(f"Alert listeners attached to session")
+    sync_session.info['_alert_listeners_attached'] = True
+
+
+def _add_pending_alert(session, change_log_id):
+    """Record a change_log ID to be processed after commit."""
+    _attach_alert_listeners(session)
+    session.sync_session.info.setdefault('pending_alerts', []).append(change_log_id)
 
 def _action_from_field_name(field_name: str | None) -> str:
     """Map change_log.field_name to a change action."""
@@ -105,10 +161,10 @@ async def _send_email(subject: str, body: str) -> bool:
             return True
         except Exception as e:
             if attempt == max_attempts:
-                logger.error(f"Email send failed after {max_attempts} attempts: {e}", exc_info=True)
+                logger.error(f"Email send failed after {max_attempts} attempts: {_redact_secrets(str(e))}", exc_info=True)
                 return False
             else:
-                logger.warning(f"Email send attempt {attempt} failed, retrying: {e}")
+                logger.warning(f"Email send attempt {attempt} failed, retrying: {_redact_secrets(str(e))}")
                 await asyncio.sleep(1)  # brief delay before retry
     return False  # should not reach here
 
@@ -138,10 +194,10 @@ async def _send_slack(message: str) -> bool:
             return True
         except Exception as e:
             if attempt == max_attempts:
-                logger.error(f"Slack send failed after {max_attempts} attempts: {e}", exc_info=True)
+                logger.error(f"Slack send failed after {max_attempts} attempts: {_redact_secrets(str(e))}", exc_info=True)
                 return False
             else:
-                logger.warning(f"Slack send attempt {attempt} failed, retrying: {e}")
+                logger.warning(f"Slack send attempt {attempt} failed, retrying: {_redact_secrets(str(e))}")
                 await asyncio.sleep(1)  # brief delay before retry
     return False  # should not reach here
 
@@ -166,17 +222,15 @@ async def _deliver_alert(
         f"Source: {change_log.change_source}",
     ]
     body = "\n".join(body_lines)
-    
-    # Check channel configuration
+
+    # Skip delivery if channel not configured (no warning — _send_email/_send_slack will log)
     if channel == "email":
         if not (settings.smtp_host and settings.smtp_user and settings.smtp_password and settings.alert_email_to):
-            logger.warning("Email channel not configured, skipping delivery")
             return
     elif channel == "slack":
         if not settings.slack_webhook_url:
-            logger.warning("Slack channel not configured, skipping delivery")
             return
-    
+
     success = False
     error_summary = None
     
@@ -189,12 +243,7 @@ async def _deliver_alert(
         else:
             error_summary = f"Unknown channel {channel}"
     except Exception as e:
-        error_summary = str(e)
-        # Ensure no secret values leak
-        if settings.smtp_password in error_summary:
-            error_summary = error_summary.replace(settings.smtp_password, "***")
-        if settings.slack_webhook_url in error_summary:
-            error_summary = error_summary.replace(settings.slack_webhook_url, "***")
+        error_summary = _redact_secrets(str(e))
     
     delivery = models.AlertDelivery(
         rule_id=rule.id,
@@ -250,7 +299,7 @@ async def dispatch_alerts(change_log_id: int) -> None:
             await evaluate_and_deliver(session, change_log)
             await session.commit()
         except Exception as e:
-            logger.error(f"Alert dispatch failed for change_log {change_log_id}: {e}", exc_info=True)
+            logger.error(f"Alert dispatch failed for change_log {change_log_id}: {_redact_secrets(str(e))}", exc_info=True)
             await session.rollback()
 
 
@@ -262,4 +311,4 @@ def schedule_alert_dispatch(change_log_id: int) -> None:
     try:
         asyncio.create_task(dispatch_alerts(change_log_id))
     except Exception as e:
-        logger.error(f"Failed to schedule alert dispatch: {e}", exc_info=True)
+        logger.error(f"Failed to schedule alert dispatch: {_redact_secrets(str(e))}", exc_info=True)

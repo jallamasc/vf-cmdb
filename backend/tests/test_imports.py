@@ -427,6 +427,178 @@ async def test_in_file_duplicate_unique_value_still_rejected(session):
         assert len(orgs) == 0
 
 
+async def test_parent_scoped_name_repeats_allowed_across_parents(session):
+    """Issue #54 — the same ``name`` under DIFFERENT parents is legitimate.
+
+    Datacenter.name uniqueness is scoped by ``site_id``
+    (crud.UNIQUE_NAME_FIELDS), so a file with ``DC Alpha`` under site 1 and
+    under site 2 must preview valid and import both rows.
+    """
+    site1 = await crud.create_item(session, models.Site, {"simple_name": "Site One"})
+    site2 = await crud.create_item(session, models.Site, {"simple_name": "Site Two"})
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["name", "site_id"],
+            [
+                ["DC Alpha", site1.id],
+                ["DC Alpha", site2.id],
+            ]
+        )
+        resp = await client.post(
+            "/api/v1/imports/datacenters/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 2
+        assert body["errors"] == []
+
+        resp2 = await client.post(
+            "/api/v1/imports/datacenters/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 200
+        assert resp2.json()["imported"] == 2
+        dcs = await crud.list_items(session, models.Datacenter, limit=10)
+        assert len(dcs) == 2
+        assert {d.site_id for d in dcs} == {site1.id, site2.id}
+
+
+async def test_parent_scoped_name_repeat_under_same_parent_still_rejected(session):
+    """Issue #54 — a true same-parent duplicate of a scoped name is caught."""
+    site = await crud.create_item(session, models.Site, {"simple_name": "Site One"})
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["name", "site_id"],
+            [
+                ["DC Alpha", site.id],
+                ["DC Alpha", site.id],  # same name, same parent
+            ]
+        )
+        resp = await client.post(
+            "/api/v1/imports/datacenters/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 1
+        assert len(body["errors"]) == 1
+        assert body["errors"][0]["field"] == "name"
+        assert "Duplicate value for column 'name' within this file" in body["errors"][0]["message"]
+
+        resp2 = await client.post(
+            "/api/v1/imports/datacenters/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 422
+        assert "Duplicate value for column 'name' within this file" in resp2.json()["detail"]
+
+
+async def test_in_file_duplicate_vlan_id_flagged_in_preview_and_apply(session):
+    """Issue #53 — preview and apply must agree on within-file repeats.
+
+    ``Vlan.vlan_id`` is DB-unique per site (uq_vlan_site_vlanid, app-enforced
+    by ``crud._validate_vlan_unique``). The chosen contract: these DB-unique
+    columns are flagged in preview with the SAME message apply raises, so an
+    operator is never told a file is fine and then refused.
+    """
+    site = await crud.create_item(session, models.Site, {"simple_name": "Site One"})
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["name", "vlan_id", "site_id"],
+            [
+                ["Prod", "100", site.id],
+                ["Mgmt", "100", site.id],  # same vlan_id, same site
+            ]
+        )
+        resp = await client.post(
+            "/api/v1/imports/vlans/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 1
+        assert len(body["errors"]) == 1
+        assert body["errors"][0]["field"] == "vlan_id"
+        assert "Duplicate value for column 'vlan_id' within this file" in body["errors"][0]["message"]
+
+        resp2 = await client.post(
+            "/api/v1/imports/vlans/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        # Apply fails with the SAME message preview showed (not a bare 409).
+        assert resp2.status_code == 422
+        assert "Duplicate value for column 'vlan_id' within this file" in resp2.json()["detail"]
+        vlans = await crud.list_items(session, models.Vlan, limit=10)
+        assert len(vlans) == 0
+
+
+async def test_same_vlan_id_under_different_sites_is_allowed(session):
+    """Issue #53/#54 — vlan_id uniqueness is per site; the in-file check
+    mirrors that scope, so the same VLAN number on two sites imports."""
+    site1 = await crud.create_item(session, models.Site, {"simple_name": "Site One"})
+    site2 = await crud.create_item(session, models.Site, {"simple_name": "Site Two"})
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["name", "vlan_id", "site_id"],
+            [
+                ["Prod", "100", site1.id],
+                ["Prod", "100", site2.id],
+            ]
+        )
+        resp = await client.post(
+            "/api/v1/imports/vlans/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 2
+        assert body["errors"] == []
+
+        resp2 = await client.post(
+            "/api/v1/imports/vlans/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 200
+        assert resp2.json()["imported"] == 2
+
+
+async def test_in_file_duplicate_entity_type_slug_flagged_in_preview_and_apply(session):
+    """Issue #53 — EntityTypeDef.slug is DB-unique (uq_entity_type_defs_slug);
+    a within-file repeat is flagged in preview and rejected by apply with the
+    same message instead of a raw IntegrityError."""
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["label", "slug"],
+            [
+                ["Monitor", "monitor"],
+                ["Screen", "monitor"],  # duplicate slug
+            ]
+        )
+        resp = await client.post(
+            "/api/v1/imports/entity-type-defs/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 1
+        assert len(body["errors"]) == 1
+        assert body["errors"][0]["field"] == "slug"
+        assert "Duplicate value for column 'slug' within this file" in body["errors"][0]["message"]
+
+        resp2 = await client.post(
+            "/api/v1/imports/entity-type-defs/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 422
+        assert "Duplicate value for column 'slug' within this file" in resp2.json()["detail"]
+
+
 async def test_secret_value_not_leaked(session, caplog):
     """Secret values must not appear in error messages or logs."""
     secret = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"

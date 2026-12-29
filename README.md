@@ -319,7 +319,13 @@ column). The filters are applied in Python *after*
 `crud.list_items(limit=5000)`, so `q` is NOT the grid's subsequence-fuzzy
 client search — the two can disagree on edge cases. The listing toolbar's
 "Export CSV / Export XLSX" buttons hit this endpoint with the grid's current
-search text and site/rack scope. CSV is streamed row by row; XLSX is built
+search text plus the site/rack scope a page passes as `listParams` (the
+site-filtered listing pages do). Grids driven by a `dataSource` — the
+device-dashboard relation tabs — show a filtered slice this endpoint cannot
+express, so those tabs have the export buttons **disabled** rather than
+silently downloading the whole table; whole-table exports live on the
+entity's own listing page (slice-aware export is a planned follow-up).
+CSV is streamed row by row; XLSX is built
 up in memory before the download starts (bounded by the same 5000-row cap).
 The response carries
 `Content-Disposition: attachment; filename="<slug>-<date>.<ext>"`. PDF

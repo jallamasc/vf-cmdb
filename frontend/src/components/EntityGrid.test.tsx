@@ -293,6 +293,33 @@ describe("EntityGrid — Export control (issue #29)", () => {
     );
   });
 
+  // Issue #55 — a dataSource-driven tab shows a server-side (or client-side)
+  // filtered slice the export endpoint cannot express; the buttons must not
+  // silently download the whole table behind the operator's back.
+  it("disables the export buttons on a dataSource-driven slice tab", async () => {
+    (api.list as any).mockResolvedValue([]);
+
+    wrap(
+      <EntityGrid
+        resource="device-interfaces"
+        title="Interfaces"
+        columns={COLUMNS}
+        dataSource={{
+          queryKey: ["device", 1, "interfaces"],
+          fetch: async () => [{ id: 1 }],
+        }}
+      />
+    );
+    await waitFor(() => expect(latestGridProps?.rowData?.length).toBe(1));
+
+    const csvBtn = screen.getByRole("button", { name: "Export CSV" }) as HTMLButtonElement;
+    const xlsxBtn = screen.getByRole("button", { name: "Export XLSX" }) as HTMLButtonElement;
+    expect(csvBtn.disabled).toBe(true);
+    expect(xlsxBtn.disabled).toBe(true);
+    expect(csvBtn.title).toMatch(/whole table, not the slice shown/);
+    expect(api.downloadExport).not.toHaveBeenCalled();
+  });
+
   it("exposes the two choices inside one accessible group", async () => {
     (api.list as any).mockResolvedValue([]);
     wrap(<EntityGrid resource="brands" title="Brands" columns={COLUMNS} />);

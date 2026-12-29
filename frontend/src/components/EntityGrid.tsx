@@ -89,6 +89,13 @@ interface Props {
    * search box.
    */
   externalFilter?: (row: Row) => boolean;
+  /**
+   * Issue #29 — the server-side slice this grid is scoped to (the same
+   * `site_id`/`rack_id` filters a listing page already applies). Forwarded
+   * to the export buttons alongside the current search text, so the
+   * downloaded file matches what the grid shows instead of the whole table.
+   */
+  listParams?: { site_id?: number; rack_id?: number };
 }
 
 type ToastKind = "error" | "info";
@@ -192,6 +199,7 @@ export default function EntityGrid({
   resource,
   title,
   columns,
+  listParams,
   newRowDefaults = {},
   description,
   toolbarExtra,
@@ -505,6 +513,30 @@ export default function EntityGrid({
             className="px-3 py-1.5 border border-slate-300 rounded text-sm w-48 focus:outline-none focus:ring-2 focus:ring-blue-400"
           />
           {toolbarExtra}
+          {/* Issue #29 — inventory export from the listing toolbar. The export
+              carries the grid's active filters so the downloaded file matches
+              what is on screen: `q` is the current search text (the backend
+              applies it as a substring, close but not identical to the grid's
+              subsequence-fuzzy match), and site/rack scoping comes from
+              `listParams` when a page supplies it. */}
+          <div role="group" aria-label="Export this table" className="flex gap-2">
+            <button
+              onClick={() =>
+                api.downloadExport(resource, "csv", { q: search, ...listParams })
+              }
+              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400"
+            >
+              Export CSV
+            </button>
+            <button
+              onClick={() =>
+                api.downloadExport(resource, "xlsx", { q: search, ...listParams })
+              }
+              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400"
+            >
+              Export XLSX
+            </button>
+          </div>
           <button
             onClick={handleAutoFit}
             title="Resize every column to fit its widest value"

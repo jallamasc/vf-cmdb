@@ -39,6 +39,8 @@ vi.mock("../api", async (orig) => {
       list: vi.fn(),
       update: vi.fn(),
       create: vi.fn(),
+      // Issue #29 — inventory export; asserted in the export-control tests.
+      downloadExport: vi.fn(),
     },
   };
 });
@@ -220,6 +222,83 @@ describe("EntityGrid — auto-select a freshly created row", () => {
     await waitFor(() => expect(latestGridProps?.rowData?.length).toBeGreaterThan(0));
 
     expect(() => fireEvent.click(screen.getByText("+ Add row"))).not.toThrow();
+  });
+});
+
+describe("EntityGrid — Export control (issue #29)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    latestGridProps = null;
+  });
+
+  it("routes the export buttons through the API download helper", async () => {
+    (api.list as any).mockResolvedValue([
+      { id: 1, rack_id: null, panel_id_label: null },
+    ]);
+
+    wrap(<EntityGrid resource="patch-panels" title="Patch Panels" columns={COLUMNS} />);
+    await waitFor(() => expect(latestGridProps?.rowData).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(api.downloadExport).toHaveBeenCalledWith("patch-panels", "csv", { q: "" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Export XLSX" }));
+    expect(api.downloadExport).toHaveBeenCalledWith("patch-panels", "xlsx", { q: "" });
+  });
+
+  // Issue #29 review — filter parity: the export must carry the grid's
+  // active search text, not just the unfiltered table.
+  it("passes the current search text to the export helper", async () => {
+    (api.list as any).mockResolvedValue([
+      { id: 1, rack_id: "A", panel_id_label: "p1" },
+    ]);
+
+    wrap(<EntityGrid resource="patch-panels" title="Patch Panels" columns={COLUMNS} />);
+    await waitFor(() => expect(latestGridProps?.rowData).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText("Fuzzy search this table"), {
+      target: { value: "del" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(api.downloadExport).toHaveBeenCalledWith(
+      "patch-panels",
+      "csv",
+      { q: "del" }
+    );
+  });
+
+  // Issue #29 review — a page scoped to one site/rack forwards that context,
+  // so the export matches the slice on screen.
+  it("passes site_id/rack_id from listParams through to the export helper", async () => {
+    (api.list as any).mockResolvedValue([
+      { id: 1, rack_id: "A", panel_id_label: "p1" },
+    ]);
+
+    wrap(
+      <EntityGrid
+        resource="patch-panels"
+        title="Patch Panels"
+        columns={COLUMNS}
+        listParams={{ site_id: 3, rack_id: 7 }}
+      />
+    );
+    await waitFor(() => expect(latestGridProps?.rowData).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: "Export XLSX" }));
+    expect(api.downloadExport).toHaveBeenCalledWith(
+      "patch-panels",
+      "xlsx",
+      { q: "", site_id: 3, rack_id: 7 }
+    );
+  });
+
+  it("exposes the two choices inside one accessible group", async () => {
+    (api.list as any).mockResolvedValue([]);
+    wrap(<EntityGrid resource="brands" title="Brands" columns={COLUMNS} />);
+    expect(
+      screen.getByRole("group", { name: "Export this table" })
+    ).toBeTruthy();
   });
 });
 

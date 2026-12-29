@@ -59,6 +59,33 @@ link the backlog line, and promote it to its own spec if it is more than a one-l
 - Before ending a session: update `SESSION_STATE.md` (and `MEMORY_BANK.md` if a rule
   changed), run `./cbindex build`, commit, push. Progress goes in an issue comment.
 
+## Agent cost policy (crews)
+
+A fan-out is billed per child **and per API call**, so the model tier and the brief shape decide the bill.
+The full policy (measured numbers, escalation ladder, brief template) lives in the Hermes skill
+`cost-tiered-crew-orchestration`; the rules that apply to every crew brief in this repo:
+
+1. **One expensive seat only.** The orchestrator (the session talking to the owner) plans, writes the
+   brief, resolves conflicts and merges. Every child — implementer *and* reviewer — runs on the pinned
+   cheap delegation model (`z-ai/glm-5.3-flash` as of 2026-12-29; escalate a branch, not the fleet,
+   when a gate fails twice).
+2. **The gate is the contract.** Children run only the tests they touched plus the build; the full
+   backend/frontend suites are run by **CI** on the PR (`.github/workflows/ci.yml`). A crew that runs
+   the whole suite locally is wasting 3–5 minutes of tokens for evidence CI already produces.
+3. **Brief shape beats model choice.** `GOAL / WORKTREE / DO (3–6 file-level steps) / DO NOT /
+   GATE (exact commands) / BUDGET (~N tool calls, report ≤ 25 lines)`. A precise brief is what makes a
+   cheap model reliable; a vague brief is what makes you pay for a retry.
+4. **Point, don't re-read.** Name the one file (or paste the 10 lines) that matters — never "read
+   README + MEMORY_BANK + the ADR + the spec" in every brief.
+5. **One writer per branch, one retry max.** A second writer in the same worktree conflicts with the
+   first; a second retry on the same tier costs the same to fail again. Escalate the branch a tier.
+6. **Scouts are free.** Mechanical work (listing files, grepping, summarising a log, the goal judge)
+   runs on local Ollama, not on paid tokens.
+7. **Watch the relay.** `estimated_cost_usd` is `0.0`/`unknown` behind the relay; the provider's own
+   running total (its 402 error) is the only real number. Probe a new model id with
+   `hermes -z "Reply with exactly: OK" --model <id> --usage-file /tmp/probe.json` before a fan-out —
+   a trivial child still costs ~18k input tokens of harness overhead.
+
 ## Where things live
 
 `backend/` FastAPI + SQLAlchemy + Alembic · `frontend/` React + Vite + TanStack Query ·

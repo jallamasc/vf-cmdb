@@ -31,6 +31,211 @@ body {
 }
 
 /* ---------------------------------------------------------------------------
+   #69 — AG Grid follows the app theme.
+
+   The app tokens in styles/tokens.css are theme-aware: they flip to dark
+   values under `[data-theme="dark"]` and under `prefers-color-scheme: dark`.
+   Mapping AG Grid's variables onto them once means a grid renders like every
+   other surface in light AND dark — no more white cells on a dark page, and
+   no token-colour surprises inside cells (the 1.9:1 error-text case from #64).
+
+   The light mapping lives on the grid theme class below; the dark blocks
+   repeat it under the dark theme selectors (`[data-theme="dark"]` for the
+   manual toggle, `prefers-color-scheme: dark` for the OS default, mirroring
+   how tokens.css declares its two dark mechanisms). They resolve to the same
+   computed values via the flipped tokens — they exist as belt-and-braces so
+   the grid stays dark even if the light block is ever hard-coded. Keep them
+   in sync.
+
+   The `html` prefix on the light block (and the doubled dark selectors) raise
+   specificity above ag-grid's own `.ag-theme-quartz` defaults, which the
+   bundler emits AFTER this file (EntityGrid imports the theme CSS later than
+   main.tsx imports index.css) and which would otherwise win the cascade.
+--------------------------------------------------------------------------- */
+html .ag-theme-quartz {
+  /* Surfaces & text */
+  --ag-background-color: var(--color-surface);
+  --ag-foreground-color: var(--color-text);
+  --ag-data-color: var(--color-text);
+  --ag-secondary-foreground-color: var(--color-text-secondary);
+  --ag-header-foreground-color: var(--color-text-secondary);
+  --ag-icon-font-color: var(--color-text-secondary);
+  --ag-disabled-foreground-color: var(--color-text-muted);
+  --ag-active-color: var(--color-primary-500);
+  /* Panels, menus, popups, tooltips */
+  --ag-header-background-color: var(--color-surface-raised);
+  --ag-subheader-background-color: var(--color-surface-raised);
+  --ag-control-panel-background-color: var(--color-surface-raised);
+  --ag-panel-background-color: var(--color-surface);
+  --ag-menu-background-color: var(--color-surface-overlay);
+  --ag-tooltip-background-color: var(--color-surface-overlay);
+  --ag-side-button-selected-background-color: var(--color-surface-raised);
+  --ag-chip-background-color: color-mix(in srgb, var(--color-text) 7%, transparent);
+  /* Rows */
+  --ag-odd-row-background-color: var(--color-surface-raised);
+  --ag-row-hover-color: color-mix(in srgb, var(--color-primary-500) 8%, var(--color-surface));
+  --ag-selected-row-background-color: color-mix(in srgb, var(--color-primary-500) 12%, var(--color-surface));
+  --ag-column-hover-color: color-mix(in srgb, var(--color-primary-500) 4%, transparent);
+  --ag-range-selection-background-color: color-mix(in srgb, var(--color-primary-500) 12%, transparent);
+  --ag-range-selection-border-color: var(--color-primary-500);
+  /* Borders */
+  --ag-border-color: var(--color-border);
+  --ag-secondary-border-color: var(--color-border);
+  --ag-row-border-color: var(--color-border);
+  --ag-menu-border-color: var(--color-border);
+  --ag-panel-border-color: var(--color-border);
+  --ag-header-column-separator-color: var(--color-border);
+  --ag-header-column-resize-handle-color: var(--color-border);
+  /* Inputs, editors, validation */
+  --ag-input-border-color: var(--color-border);
+  --ag-input-focus-border-color: var(--color-focus-ring);
+  --ag-input-border-color-invalid: var(--color-error);
+  --ag-invalid-color: var(--color-error);
+  --ag-input-disabled-background-color: var(--color-surface-raised);
+  --ag-input-disabled-border-color: var(--color-border);
+  /* Checkbox */
+  --ag-checkbox-background-color: var(--color-surface);
+  --ag-checkbox-checked-color: var(--color-primary-500);
+  --ag-checkbox-unchecked-color: var(--color-text-muted);
+  /* Loading overlay & skeletons (overlay is what veils the grid while rows load) */
+  --ag-modal-overlay-background-color: color-mix(in srgb, var(--color-background) 70%, transparent);
+  --ag-row-loading-skeleton-effect-color: color-mix(in srgb, var(--color-text) 20%, transparent);
+  /* Shadows, type, shape — keep the grid looking like the app around it */
+  --ag-popup-shadow: var(--shadow-lg);
+  --ag-card-shadow: var(--shadow-lg);
+  --ag-font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ag-font-size: var(--text-sm);
+  --ag-border-radius: var(--radius-md);
+  --ag-wrapper-border-radius: var(--radius-lg);
+}
+
+/* Dark: manual theme attribute (same mechanism as tokens.css [data-theme="dark"]). */
+[data-theme="dark"] .ag-theme-quartz {
+  color-scheme: dark;
+  --ag-background-color: var(--color-surface);
+  --ag-foreground-color: var(--color-text);
+  --ag-data-color: var(--color-text);
+  --ag-secondary-foreground-color: var(--color-text-secondary);
+  --ag-header-foreground-color: var(--color-text-secondary);
+  --ag-icon-font-color: var(--color-text-secondary);
+  --ag-disabled-foreground-color: var(--color-text-muted);
+  --ag-active-color: var(--color-primary-500);
+  --ag-header-background-color: var(--color-surface-raised);
+  --ag-subheader-background-color: var(--color-surface-raised);
+  --ag-control-panel-background-color: var(--color-surface-raised);
+  --ag-panel-background-color: var(--color-surface);
+  --ag-menu-background-color: var(--color-surface-overlay);
+  --ag-tooltip-background-color: var(--color-surface-overlay);
+  --ag-side-button-selected-background-color: var(--color-surface-raised);
+  --ag-chip-background-color: color-mix(in srgb, var(--color-text) 7%, transparent);
+  /* Odd rows: a half-step of surface-raised — full raised (#334155) would drop
+     muted in-cell text below 4.5:1 on striped rows. */
+  --ag-odd-row-background-color: color-mix(in srgb, var(--color-surface-raised) 50%, var(--color-surface));
+  --ag-row-hover-color: color-mix(in srgb, var(--color-primary-500) 8%, var(--color-surface));
+  --ag-selected-row-background-color: color-mix(in srgb, var(--color-primary-500) 10%, var(--color-surface));
+  --ag-column-hover-color: color-mix(in srgb, var(--color-primary-500) 4%, transparent);
+  --ag-range-selection-background-color: color-mix(in srgb, var(--color-primary-500) 10%, transparent);
+  --ag-range-selection-border-color: var(--color-primary-500);
+  --ag-border-color: var(--color-border);
+  --ag-secondary-border-color: var(--color-border);
+  --ag-row-border-color: var(--color-border);
+  --ag-menu-border-color: var(--color-border);
+  --ag-panel-border-color: var(--color-border);
+  --ag-header-column-separator-color: var(--color-border);
+  --ag-header-column-resize-handle-color: var(--color-border);
+  --ag-input-border-color: var(--color-border);
+  --ag-input-focus-border-color: var(--color-focus-ring);
+  --ag-input-border-color-invalid: var(--color-error);
+  --ag-invalid-color: var(--color-error);
+  --ag-input-disabled-background-color: var(--color-surface-raised);
+  --ag-input-disabled-border-color: var(--color-border);
+  --ag-checkbox-background-color: var(--color-surface);
+  --ag-checkbox-checked-color: var(--color-primary-500);
+  --ag-checkbox-unchecked-color: var(--color-text-muted);
+  --ag-modal-overlay-background-color: color-mix(in srgb, var(--color-background) 70%, transparent);
+  --ag-row-loading-skeleton-effect-color: color-mix(in srgb, var(--color-text) 20%, transparent);
+  /* Dark surfaces swallow the app's soft shadows; lean harder on depth. */
+  --ag-popup-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --ag-card-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --ag-font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ag-font-size: var(--text-sm);
+  --ag-border-radius: var(--radius-md);
+  --ag-wrapper-border-radius: var(--radius-lg);
+}
+
+/* Dark: OS preference, unless a light theme is forced explicitly on :root
+   (same guard the tokens.css media block implies). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ag-theme-quartz {
+    color-scheme: dark;
+    --ag-background-color: var(--color-surface);
+    --ag-foreground-color: var(--color-text);
+    --ag-data-color: var(--color-text);
+    --ag-secondary-foreground-color: var(--color-text-secondary);
+    --ag-header-foreground-color: var(--color-text-secondary);
+    --ag-icon-font-color: var(--color-text-secondary);
+    --ag-disabled-foreground-color: var(--color-text-muted);
+    --ag-active-color: var(--color-primary-500);
+    --ag-header-background-color: var(--color-surface-raised);
+    --ag-subheader-background-color: var(--color-surface-raised);
+    --ag-control-panel-background-color: var(--color-surface-raised);
+    --ag-panel-background-color: var(--color-surface);
+    --ag-menu-background-color: var(--color-surface-overlay);
+    --ag-tooltip-background-color: var(--color-surface-overlay);
+    --ag-side-button-selected-background-color: var(--color-surface-raised);
+    --ag-chip-background-color: color-mix(in srgb, var(--color-text) 7%, transparent);
+    --ag-odd-row-background-color: color-mix(in srgb, var(--color-surface-raised) 50%, var(--color-surface));
+    --ag-row-hover-color: color-mix(in srgb, var(--color-primary-500) 8%, var(--color-surface));
+    --ag-selected-row-background-color: color-mix(in srgb, var(--color-primary-500) 10%, var(--color-surface));
+    --ag-column-hover-color: color-mix(in srgb, var(--color-primary-500) 4%, transparent);
+    --ag-range-selection-background-color: color-mix(in srgb, var(--color-primary-500) 10%, transparent);
+    --ag-range-selection-border-color: var(--color-primary-500);
+    --ag-border-color: var(--color-border);
+    --ag-secondary-border-color: var(--color-border);
+    --ag-row-border-color: var(--color-border);
+    --ag-menu-border-color: var(--color-border);
+    --ag-panel-border-color: var(--color-border);
+    --ag-header-column-separator-color: var(--color-border);
+    --ag-header-column-resize-handle-color: var(--color-border);
+    --ag-input-border-color: var(--color-border);
+    --ag-input-focus-border-color: var(--color-focus-ring);
+    --ag-input-border-color-invalid: var(--color-error);
+    --ag-invalid-color: var(--color-error);
+    --ag-input-disabled-background-color: var(--color-surface-raised);
+    --ag-input-disabled-border-color: var(--color-border);
+    --ag-checkbox-background-color: var(--color-surface);
+    --ag-checkbox-checked-color: var(--color-primary-500);
+    --ag-checkbox-unchecked-color: var(--color-text-muted);
+    --ag-modal-overlay-background-color: color-mix(in srgb, var(--color-background) 70%, transparent);
+    --ag-row-loading-skeleton-effect-color: color-mix(in srgb, var(--color-text) 20%, transparent);
+    --ag-popup-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    --ag-card-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    --ag-font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --ag-font-size: var(--text-sm);
+    --ag-border-radius: var(--radius-md);
+    --ag-wrapper-border-radius: var(--radius-lg);
+  }
+}
+
+/* In-cell text colours that arrive as utility classes on columns (cellClass)
+   must survive both themes: the legacy `text-slate-500` read-only style is
+   4.34:1 on white and 4.15:1 on odd rows in light mode — below AA — so inside
+   grid cells it is remapped to the AA-safe muted token (5.4:1 white /
+   5.7:1 dark cell). */
+.ag-theme-quartz .text-slate-500 {
+  color: var(--color-text-muted);
+}
+
+/* Same treatment for error text inside cells: --color-error (#ef4444) measures
+   3.76:1 on white (fine for the 3:1 UI bars/borders it normally paints, not
+   for text), so grid-scoped error text resolves to the AA-safe token instead.
+   No cell in the current tree paints .text-error — this is the guarded path
+   for when one does (cf. #64). */
+.ag-theme-quartz .text-error {
+  color: var(--color-error-text);
+}
+
+/* ---------------------------------------------------------------------------
    UX-2 — dropdown affordance for fkCol / selectCol cells.
 --------------------------------------------------------------------------- */
 .vf-dd-cell {
@@ -79,10 +284,9 @@ body {
   animation: none;
 }
 
-/* Zone cell colours come from tokens.css (--zone-*-bg/--zone-*-fg). They are
-   grid-internal (cellClassRules): quartz cells keep a #ffffff background in
-   dark mode too, so the light values stay in both modes — see the grid-theme
-   note on --color-error-text-grid. */
+/* Zone cell colours come from tokens.css (--zone-*-bg/--zone-*-fg), which hold
+   the light-theme values; the dark grid rules below override them inside grid
+   cells (they are applied through cellClassRules). */
 .zone-management { background:var(--zone-management-bg); color:var(--zone-management-fg); }
 .zone-servers    { background:var(--zone-servers-bg);    color:var(--zone-servers-fg); }
 .zone-storage    { background:var(--zone-storage-bg);    color:var(--zone-storage-fg); }
@@ -95,13 +299,34 @@ body {
 .zone-public     { background:var(--zone-public-bg);     color:var(--zone-public-fg); }
 .zone-private    { background:var(--zone-private-bg);    color:var(--zone-private-fg); }
 
-/* Issue #64: text-error-text flips to #fca5a5 in dark mode (right on dark page
-   surfaces, 1.9:1 on the grid's white cells) — but any error text INSIDE an
-   .ag-theme-quartz cell sits on the grid's light-only background, so it must
-   keep the non-flipping --color-error-text-grid (6.47:1 on #ffffff). Remove
-   this override when the grid theme itself follows dark mode. */
-.ag-theme-quartz .text-error-text {
-  color: var(--color-error-text-grid);
+/* #69 — the zone tints above are the light-theme values (only zone-management
+   is token-based, so it flips on its own). Inside grid cells in dark mode a
+   light chip on a dark row would glare; they instead become a dark tint of the
+   same hue with a light ink, keeping the chip readable (all pairs ≥ 4.5:1 —
+   asserted in src/styles/gridTheme.test.ts). Kept for both dark mechanisms,
+   exactly like the grid variable blocks above. */
+[data-theme="dark"] .ag-theme-quartz .zone-servers   { background: color-mix(in srgb, #166534 22%, var(--color-surface)); color:#86efac; }
+[data-theme="dark"] .ag-theme-quartz .zone-storage   { background: color-mix(in srgb, #854d0e 22%, var(--color-surface)); color:#fcd34d; }
+[data-theme="dark"] .ag-theme-quartz .zone-services  { background: color-mix(in srgb, #6b21a8 22%, var(--color-surface)); color:#d8b4fe; }
+[data-theme="dark"] .ag-theme-quartz .zone-cluster   { background: color-mix(in srgb, #155e75 22%, var(--color-surface)); color:#67e8f9; }
+[data-theme="dark"] .ag-theme-quartz .zone-dmz       { background: color-mix(in srgb, #9a3412 22%, var(--color-surface)); color:#fdba74; }
+[data-theme="dark"] .ag-theme-quartz .zone-lan       { background: color-mix(in srgb, #3730a3 22%, var(--color-surface)); color:#a5b4fc; }
+[data-theme="dark"] .ag-theme-quartz .zone-wlan      { background: color-mix(in srgb, #9d174d 22%, var(--color-surface)); color:#f9a8d4; }
+[data-theme="dark"] .ag-theme-quartz .zone-vpn       { background: color-mix(in srgb, #334155 22%, var(--color-surface)); color:#cbd5e1; }
+[data-theme="dark"] .ag-theme-quartz .zone-public    { background: color-mix(in srgb, #991b1b 22%, var(--color-surface)); color:#fca5a5; }
+[data-theme="dark"] .ag-theme-quartz .zone-private   { background: color-mix(in srgb, #065f46 22%, var(--color-surface)); color:#6ee7b7; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ag-theme-quartz .zone-servers   { background: color-mix(in srgb, #166534 22%, var(--color-surface)); color:#86efac; }
+  :root:not([data-theme="light"]) .ag-theme-quartz .zone-storage   { background: color-mix(in srgb, #854d0e 22%, var(--color-surface)); color:#fcd34d; }
+  :root:not([data-theme="light"]) .ag-theme-quartz .zone-services  { background: color-mix(in srgb, #6b21a8 22%, var(--color-surface)); color:#d8b4fe; }
+  :root:not([data-theme="light"]) .ag-theme-quartz .zone-cluster   { background: color-mix(in srgb, #155e75 22%, var(--color-surface)); color:#67e8f9; }
+  :root:not([data-theme="light"]) .ag-theme-quartz .zone-dmz       { background: color-mix(in srgb, #9a3412 22%, var(--color-surface)); color:#fdba74; }
+  :root:not([data-theme="light"]) .ag-theme-quartz .zone-lan       { background: color-mix(in srgb, #3730a3 22%, var(--color-surface)); color:#a5b4fc; }
+  :root:not([data-theme="light"]) .ag-theme-quartz .zone-wlan      { background: color-mix(in srgb, #9d174d 22%, var(--color-surface)); color:#f9a8d4; }
+  :root:not([data-theme="light"]) .ag-theme-quartz .zone-vpn       { background: color-mix(in srgb, #334155 22%, var(--color-surface)); color:#cbd5e1; }
+  :root:not([data-theme="light"]) .ag-theme-quartz .zone-public    { background: color-mix(in srgb, #991b1b 22%, var(--color-surface)); color:#fca5a5; }
+  :root:not([data-theme="light"]) .ag-theme-quartz .zone-private   { background: color-mix(in srgb, #065f46 22%, var(--color-surface)); color:#6ee7b7; }
 }
 
 /* ---------------------------------------------------------------------------

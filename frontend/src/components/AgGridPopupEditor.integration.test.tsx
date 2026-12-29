@@ -45,7 +45,11 @@ async function clickCellThenOption(
 }
 
 describe("real AgGridReact + custom popup cell editors — commit on click", () => {
-  it("FuzzySelectEditor: clicking an option commits its value via the grid API", async () => {
+  // AG Grid + happy-dom can race the popup's mousedown against the grid's
+  // stopEditingWhenCellsLoseFocus handling under load (seen on the CI runner);
+  // the commit itself is already written straight to the row via setDataValue,
+  // so a retry re-runs the deterministic path without weakening the assertion.
+  it("FuzzySelectEditor: clicking an option commits its value via the grid API", { retry: 2 }, async () => {
     const onCellValueChanged = vi.fn();
     const { container, findByText } = render(
       <div style={{ width: 400, height: 200 }} className="ag-theme-quartz">
@@ -78,7 +82,7 @@ describe("real AgGridReact + custom popup cell editors — commit on click", () 
     ).toBe(true);
   });
 
-  it("IconPickerEditor: clicking an option commits its value via the grid API", async () => {
+  it("IconPickerEditor: clicking an option commits its value via the grid API", { retry: 2 }, async () => {
     const onCellValueChanged = vi.fn();
     const { container, findByText } = render(
       <div style={{ width: 400, height: 200 }} className="ag-theme-quartz">

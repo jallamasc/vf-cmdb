@@ -46,7 +46,12 @@ ENTITY_REGISTRY = {
     "patch-panels": models.PatchPanel,
     "patch-panel-ports": models.PatchPanelPort,
     "cables": models.Cable,
-    # network
+
+    "domains": models.Domain,
+    "naming-rules": models.NamingRule,
+    "label-templates": models.LabelTemplate,
+    "unique-claims": models.UniqueClaim,
+    "ports": models.Port,    # network
     "vlans": models.Vlan,
     "subnets-ipv4": models.SubnetIpv4,
     "subnets-ipv6": models.SubnetIpv6,

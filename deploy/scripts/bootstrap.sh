@@ -66,7 +66,7 @@ log "Setting docker.io as default search registry ($REGISTRIES_DROPIN) ..."
 sudo mkdir -p /etc/containers/registries.conf.d
 echo 'unqualified-search-registries = ["docker.io"]' | sudo tee "$REGISTRIES_DROPIN" >/dev/null
 # Verify Podman now sees docker.io as a search registry.
-if podman info --format '{{.Registries.Search}}' 2>/dev/null | grep -q docker.io; then
+if podman info --format '{{.Registries.Search}}' 2>/dev/null | grep docker.io > /dev/null; then
     log "Confirmed: docker.io is now a search registry."
 else
     log "WARN: docker.io not yet visible to podman info — continuing anyway."

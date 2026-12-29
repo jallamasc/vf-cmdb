@@ -73,6 +73,7 @@ write_status() {
                 verified: $verified
             }' > "$STATE_DIR/last-backup.json.tmp" && \
             mv "$STATE_DIR/last-backup.json.tmp" "$STATE_DIR/last-backup.json"
+        chmod 600 "$STATE_DIR/last-backup.json" 2>/dev/null || true
     else
         cat > "$STATE_DIR/last-backup.json.tmp" <<EOF
 {
@@ -85,6 +86,7 @@ write_status() {
 }
 EOF
         mv "$STATE_DIR/last-backup.json.tmp" "$STATE_DIR/last-backup.json"
+        chmod 600 "$STATE_DIR/last-backup.json" 2>/dev/null || true
     fi
     log "Status written to $STATE_DIR/last-backup.json"
 }

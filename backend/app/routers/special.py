@@ -700,6 +700,45 @@ async def naming_site_code(
 
 
 # ---------------------------------------------------------------------------
+# ADR‑002: naming‑rules dry‑run
+# ---------------------------------------------------------------------------
+@router.get("/naming-rules/{item_id}/dry-run")
+async def dry_run_naming_rule(
+    item_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Render a naming rule's template with placeholder values, without persisting."""
+    rule = await session.get(models.NamingRule, item_id)
+    if rule is None:
+        raise HTTPException(status_code=404, detail="Naming rule not found")
+    # Placeholder values for demonstration
+    placeholders = {
+        "class": "rk",
+        "brand": "hpe",
+        "sequence": 1,
+        "domain": "HQ",
+        "site": "vfhm",
+        "rack": "A01",
+        "unit": "U42",
+    }
+    try:
+        rendered = rule.template.format(**placeholders)
+    except KeyError as e:
+        rendered = f"[Missing placeholder {e}]"
+    return {
+        "id": rule.id,
+        "entity_type": rule.entity_type,
+        "rule_kind": rule.rule_kind,
+        "template": rule.template,
+        "separator": rule.separator,
+        "max_length": rule.max_length,
+        "enabled": rule.enabled,
+        "rendered_example": rendered,
+        "placeholders_used": list(placeholders.keys()),
+    }
+
+
+# ---------------------------------------------------------------------------
 # FEAT-3: themed fun names
 # ---------------------------------------------------------------------------
 @router.get("/naming/theme-names")

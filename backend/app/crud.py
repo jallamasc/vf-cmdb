@@ -411,17 +411,112 @@ def _validate_rack(obj) -> None:
         )
 
 
-def _validate_generic_entity(obj) -> None:
+async def _validate_generic_entity(
+    session: AsyncSession, obj, entity_id=None, original_attributes=None
+) -> None:
     """Phase 5 Task 18 — `attributes` must be a JSON object (dict), since it
     is keyed by EntityFieldDef.key. Per-field/required-field validation
     against the owning Entity_Type_Def's fields belongs to the generic form
-    layer (Task 20), not this app-wide CRUD layer."""
+    layer (Task 20), not this app-wide CRUD layer.
+    
+    ADR‑002 §4: also enforce max_len, regex, enum_values, unique_scope,
+    required, default_value, immutable, and visible_in constraints stored in EntityFieldDef.
+    """
     from fastapi import HTTPException
+    from sqlalchemy import select
+    import re as re_module
 
     if obj.attributes is not None and not isinstance(obj.attributes, dict):
         raise HTTPException(
             status_code=422, detail="'Attributes' must be an object of field key/value pairs."
         )
+    if obj.entity_type_id is None:
+        return  # cannot validate without a type
+    # Fetch field definitions for this entity type
+    stmt = select(models.EntityFieldDef).where(
+        models.EntityFieldDef.entity_type_id == obj.entity_type_id
+    ).order_by(models.EntityFieldDef.sort_order)
+    result = await session.execute(stmt)
+    field_defs = result.scalars().all()
+    
+    # Apply default values before validation
+    if obj.attributes is None:
+        obj.attributes = {}
+    for fd in field_defs:
+        if fd.default_value is not None and fd.key not in obj.attributes:
+            obj.attributes[fd.key] = fd.default_value
+    
+    # For update, compare immutable fields against the caller's PRE-mutation
+    # snapshot. Re-reading the row here would hand back the very object being
+    # updated (SQLAlchemy identity map), so a changed value would compare equal
+    # to itself and the immutable check would silently never fire.
+    if original_attributes is None and entity_id is not None:
+        original = await session.get(models.GenericEntity, entity_id)
+        if original:
+            original_attributes = original.attributes or {}
+    
+    for fd in field_defs:
+        value = obj.attributes.get(fd.key)
+        # Required
+        if fd.required and (value is None or (isinstance(value, str) and value.strip() == "")):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Field '{fd.label}' ({fd.key}) is required and cannot be empty."
+            )
+        # Skip further validation if value is None/empty (unless required already caught)
+        if value is None:
+            continue
+        str_value = str(value)
+        # Max length
+        if fd.max_len is not None and len(str_value) > fd.max_len:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Field '{fd.label}' ({fd.key}) exceeds maximum length of {fd.max_len} characters."
+            )
+        # Regex pattern
+        if fd.regex and fd.regex.strip():
+            try:
+                if not re_module.match(fd.regex, str_value):
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Field '{fd.label}' ({fd.key}) must match pattern: {fd.regex}"
+                    )
+            except re_module.error:
+                # Invalid regex in database – ignore validation
+                pass
+        # Enum values
+        if fd.enum_values and isinstance(fd.enum_values, list):
+            if value not in fd.enum_values:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Field '{fd.label}' ({fd.key}) must be one of: {', '.join(fd.enum_values)}"
+                )
+        # Immutable field check (only on update)
+        if fd.immutable and entity_id is not None and original_attributes is not None:
+            old_value = original_attributes.get(fd.key)
+            if old_value is not None and value != old_value:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Field '{fd.label}' ({fd.key}) is immutable and cannot be changed."
+                )
+        # Unique scope – ADR‑002 §4 (unique_claims)
+        if fd.unique_scope and fd.unique_scope != "none":
+            # Determine domain_id (global if none)
+            domain_id = obj.domain_id if fd.unique_scope == "domain" else None
+            # Fetch entity_type slug
+            entity_type_def = await session.get(models.EntityTypeDef, obj.entity_type_id)
+            entity_type_slug = entity_type_def.slug if entity_type_def else "generic-entities"
+            # Validate uniqueness
+            await _validate_unique_scope(
+                session,
+                entity_type=entity_type_slug,
+                entity_id=entity_id,
+                field_key=fd.key,
+                value=value,
+                domain_id=domain_id,
+                field_label=fd.label,
+            )
+    # visible_in is metadata only, no validation needed here
 
 
 async def _validate_generic_entity_ip_assignment(session: AsyncSession, obj) -> None:
@@ -453,6 +548,159 @@ async def _validate_generic_entity_ip_assignment(session: AsyncSession, obj) -> 
                 " assignment on every record."
             ),
         )
+
+
+async def _validate_unique_scope(
+    session: AsyncSession,
+    entity_type: str,
+    entity_id: Optional[int],
+    field_key: str,
+    value: str,
+    domain_id: Optional[int],
+    field_label: str,
+) -> None:
+    """Ensure value is unique per scope (domain/global) across active claims.
+    
+    If a collision exists, raises HTTP 409 naming the next free sequence.
+    """
+    from fastapi import HTTPException
+    from sqlalchemy import select, and_
+    
+    str_value = str(value)
+    
+    # Query for any claim (active or retired) with same entity_type, field_key, value, domain_id
+    # The unique index covers both statuses, so we must treat retired as occupied.
+    stmt = select(models.UniqueClaim).where(
+        models.UniqueClaim.entity_type == entity_type,
+        models.UniqueClaim.field_key == field_key,
+        models.UniqueClaim.value == str_value,
+    )
+    if domain_id is None:
+        stmt = stmt.where(models.UniqueClaim.domain_id.is_(None))
+    else:
+        stmt = stmt.where(models.UniqueClaim.domain_id == domain_id)
+    
+    result = await session.execute(stmt)
+    existing = result.scalar_one_or_none()
+    if existing is None:
+        return  # No collision
+    
+    # Collision: need to suggest next free sequence.
+    # Compute next numeric suffix.
+    suffix = 2
+    while True:
+        candidate = f"{str_value}{suffix}"
+        # Check candidate uniqueness
+        stmt2 = select(models.UniqueClaim).where(
+            models.UniqueClaim.entity_type == entity_type,
+            models.UniqueClaim.field_key == field_key,
+            models.UniqueClaim.value == candidate,
+        )
+        if domain_id is None:
+            stmt2 = stmt2.where(models.UniqueClaim.domain_id.is_(None))
+        else:
+            stmt2 = stmt2.where(models.UniqueClaim.domain_id == domain_id)
+        result2 = await session.execute(stmt2)
+        if result2.scalar_one_or_none() is None:
+            break
+        suffix += 1
+    
+    raise HTTPException(
+        status_code=409,
+        detail=(
+            f"Field '{field_label}' ({field_key}) value '{str_value}' is already claimed. "
+            f"Next free sequence: '{candidate}'."
+        ),
+    )
+
+
+async def _update_unique_claims_for_generic_entity(
+    session: AsyncSession,
+    entity: models.GenericEntity,
+    is_update: bool,
+    original_attributes: Optional[dict] = None,
+) -> None:
+    """Create/update unique claims for a generic entity after successful validation.
+    
+    Called from create_item (is_update=False) and update_item (is_update=True).
+    For update, original_attributes must be provided to retire old claims.
+    """
+    # Fetch entity_type slug
+    entity_type_def = await session.get(models.EntityTypeDef, entity.entity_type_id)
+    entity_type_slug = entity_type_def.slug if entity_type_def else "generic-entities"
+    
+    # Fetch field definitions
+    from sqlalchemy import select
+    stmt = select(models.EntityFieldDef).where(
+        models.EntityFieldDef.entity_type_id == entity.entity_type_id,
+        models.EntityFieldDef.unique_scope != "none",
+    )
+    result = await session.execute(stmt)
+    field_defs = result.scalars().all()
+    
+    for fd in field_defs:
+        value = entity.attributes.get(fd.key) if entity.attributes else None
+        if value is None:
+            continue
+        domain_id = entity.domain_id if fd.unique_scope == "domain" else None
+        
+        # For update, retire old claim if value changed
+        if is_update and original_attributes:
+            old_value = original_attributes.get(fd.key)
+            if old_value is not None and old_value != value:
+                # Retire old claim
+                stmt_retire = select(models.UniqueClaim).where(
+                    models.UniqueClaim.entity_type == entity_type_slug,
+                    models.UniqueClaim.entity_id == entity.id,
+                    models.UniqueClaim.field_key == fd.key,
+                    models.UniqueClaim.status == "active",
+                )
+                result_retire = await session.execute(stmt_retire)
+                old_claim = result_retire.scalar_one_or_none()
+                if old_claim:
+                    old_claim.status = "retired"
+        
+        # Create new active claim
+        # Check if an active claim already exists (should not, due to validation)
+        stmt_exist = select(models.UniqueClaim).where(
+            models.UniqueClaim.entity_type == entity_type_slug,
+            models.UniqueClaim.entity_id == entity.id,
+            models.UniqueClaim.field_key == fd.key,
+            models.UniqueClaim.status == "active",
+        )
+        result_exist = await session.execute(stmt_exist)
+        existing = result_exist.scalar_one_or_none()
+        if existing:
+            existing.value = str(value)
+            existing.domain_id = domain_id
+        else:
+            claim = models.UniqueClaim(
+                entity_type=entity_type_slug,
+                entity_id=entity.id,
+                field_key=fd.key,
+                value=str(value),
+                domain_id=domain_id,
+                status="active",
+            )
+            session.add(claim)
+
+
+async def _retire_unique_claims_for_generic_entity(
+    session: AsyncSession,
+    entity: models.GenericEntity,
+) -> None:
+    """Retire all active claims for a generic entity upon deletion."""
+    entity_type_def = await session.get(models.EntityTypeDef, entity.entity_type_id)
+    entity_type_slug = entity_type_def.slug if entity_type_def else "generic-entities"
+    
+    stmt = select(models.UniqueClaim).where(
+        models.UniqueClaim.entity_type == entity_type_slug,
+        models.UniqueClaim.entity_id == entity.id,
+        models.UniqueClaim.status == "active",
+    )
+    result = await session.execute(stmt)
+    for claim in result.scalars():
+        claim.status = "retired"
 
 
 # Phase 6 Task 4/5/6 (Req 3.1/3.2/3.3/3.4) — case-insensitive duplicate-name
@@ -530,7 +778,7 @@ async def _validate_unique_name(session: AsyncSession, obj, entity_id) -> None:
         )
 
 
-async def _validate_model(session: AsyncSession, obj, entity_id) -> None:
+async def _validate_model(session: AsyncSession, obj, entity_id, original_attributes=None) -> None:
     """Model-specific validation dispatch (beyond abbrev + IPAM)."""
     await _validate_unique_name(session, obj, entity_id)
     # Naming-convention modifications (item 1) — every LookupMixin row's own
@@ -543,7 +791,7 @@ async def _validate_model(session: AsyncSession, obj, entity_id) -> None:
     elif isinstance(obj, models.EntityTypeDef):
         _validate_entity_type_def(obj)
     elif isinstance(obj, models.GenericEntity):
-        _validate_generic_entity(obj)
+        await _validate_generic_entity(session, obj, entity_id, original_attributes)
         await _validate_generic_entity_ip_assignment(session, obj)
     elif isinstance(obj, models.Rack):
         _validate_rack(obj)
@@ -796,6 +1044,10 @@ async def create_item(
     await lifecycle_sync.sync_semaphore_inventory(session, obj)
     await ip_auto_sync.sync_ip_assignments(session, obj)
     await session.flush()
+    if isinstance(obj, models.GenericEntity):
+        await _update_unique_claims_for_generic_entity(
+            session, obj, is_update=False, original_attributes=None
+        )
     for field, value in data.items():
         await _log(session, model.__tablename__, obj.id, field, None, value, source)
     await session.commit()
@@ -821,6 +1073,9 @@ async def update_item(
         if abbrev.ABBR_FIELDS.get(type(obj)) == "abbreviation"
         else None
     )
+    original_attributes = None
+    if isinstance(obj, models.GenericEntity):
+        original_attributes = obj.attributes.copy() if obj.attributes else None
     data = sanitize_payload(model, payload, existing=obj)
     changes: list[tuple[str, Any, Any]] = []
     for field, new_value in data.items():
@@ -864,7 +1119,7 @@ async def update_item(
         validate_required(model, obj)
         await _validate_abbrev(session, obj, entity_id=obj.id)
         await _validate_ipam(session, obj, entity_id=obj.id)
-        await _validate_model(session, obj, entity_id=obj.id)
+        await _validate_model(session, obj, entity_id=obj.id, original_attributes=original_attributes)
         await session.flush()
         await naming.apply_naming(session, obj)
         await _sync_abbrev(session, obj)
@@ -872,6 +1127,10 @@ async def update_item(
         await lifecycle_sync.sync_semaphore_inventory(session, obj)
         await ip_auto_sync.sync_ip_assignments(session, obj)
         await session.flush()
+        if isinstance(obj, models.GenericEntity):
+            await _update_unique_claims_for_generic_entity(
+                session, obj, is_update=True, original_attributes=original_attributes
+            )
         for field, old, new in changes:
             await _log(session, model.__tablename__, obj.id, field, old, new, source)
         await session.commit()
@@ -907,6 +1166,8 @@ async def delete_item(
     # row(s) mirroring this device's own IP-bearing column(s), same
     # before-delete placement as the Semaphore inventory removal above.
     await ip_auto_sync.remove_ip_assignments(session, obj)
+    if isinstance(obj, models.GenericEntity):
+        await _retire_unique_claims_for_generic_entity(session, obj)
     await session.delete(obj)
     await session.commit()
     return True

@@ -1,12 +1,13 @@
 """SQLAlchemy ORM models for the Virtualfactor IT CMDB."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, date
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
-    DateTime,
+    DateTime, Date,
     Enum,
     Float,
     ForeignKey,
@@ -718,6 +719,9 @@ class PowerOutlet(Base):
     # of its own before this (`label` is a plain free-text field).
     theme_name: Mapped[str | None] = mapped_column(String(120))
     theme_category: Mapped[str | None] = mapped_column(String(40))
+
+    load_type: Mapped[str | None] = mapped_column(String(60))
+    load_id: Mapped[int | None] = mapped_column(Integer)
     notes: Mapped[str | None] = mapped_column(Text)
 
 
@@ -785,6 +789,116 @@ class Cable(Base):
         Boolean, nullable=False, default=False, server_default=text("false")
     )
     notes: Mapped[str | None] = mapped_column(Text)
+    # ADR-002 §4 / TIA-606-D — a cable's own record fields. The legacy
+    # port_a_*/port_b_* columns above stay (deprecated) for existing rows.
+    code: Mapped[str | None] = mapped_column(String(20), unique=True)
+    media: Mapped[str | None] = mapped_column(String(40))
+    a_port_id: Mapped[int | None] = mapped_column(ForeignKey("ports.id"))
+    b_port_id: Mapped[int | None] = mapped_column(ForeignKey("ports.id"))
+    media_category: Mapped[str | None] = mapped_column(String(60))
+    pair_or_fiber_count: Mapped[int | None] = mapped_column(Integer)
+    fiber_color: Mapped[str | None] = mapped_column(String(30))
+    termination_hardware: Mapped[str | None] = mapped_column(String(60))
+    pathway: Mapped[str | None] = mapped_column(String(120))
+    service_status: Mapped[str | None] = mapped_column(String(30))
+    test_reference: Mapped[str | None] = mapped_column(String(120))
+    install_date: Mapped[date | None] = mapped_column(Date)
+    work_order: Mapped[str | None] = mapped_column(String(60))
+    bundle_id: Mapped[str | None] = mapped_column(String(60))
+    label_printed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    reprint_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+
+
+class Domain(Base):
+    __tablename__ = "domains"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    region: Mapped[str | None] = mapped_column(String(60))
+    account_id: Mapped[str | None] = mapped_column(String(60))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id"))
+    deprecated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    replaced_by_id: Mapped[int | None] = mapped_column(ForeignKey("domains.id"))
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('premises', 'cloud', 'cloud_account', 'onprem')", name="ck_domains_kind"),
+    )
+
+
+class NamingRule(Base):
+    __tablename__ = "naming_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(60), nullable=False)
+    rule_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    template: Mapped[str] = mapped_column(Text, nullable=False)
+    separator: Mapped[str] = mapped_column(String(10), default="")
+    max_length: Mapped[int | None] = mapped_column(Integer)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    __table_args__ = (
+        CheckConstraint("rule_kind IN ('short_name', 'long_name', 'tia_path', 'label')", name="ck_naming_rules_rule_kind"),
+        UniqueConstraint("entity_type", "rule_kind", name="uq_naming_rules_entity_type_rule_kind"),
+    )
+
+
+class LabelTemplate(Base):
+    __tablename__ = "label_templates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    media_code: Mapped[str] = mapped_column(String(20), nullable=False)
+    object_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    lines: Mapped[list] = mapped_column(JSONB, nullable=False)
+    qr_field: Mapped[str | None] = mapped_column(String(60))
+    max_lines: Mapped[int | None] = mapped_column(Integer)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+    __table_args__ = (
+        CheckConstraint("media_code IN ('tze-18', 'tze-fx-12', 'dymo-25x54', 'hse')", name="ck_label_templates_media_code"),
+        CheckConstraint("object_kind IN ('device', 'port', 'cable', 'asset')", name="ck_label_templates_object_kind"),
+        UniqueConstraint("media_code", "object_kind", name="uq_label_templates_media_object"),
+    )
+
+
+class UniqueClaim(Base):
+    __tablename__ = "unique_claims"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(60), nullable=False)
+    entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    field_key: Mapped[str] = mapped_column(String(60), nullable=False)
+    value: Mapped[str] = mapped_column(String(200), nullable=False)
+    domain_id: Mapped[int | None] = mapped_column(ForeignKey("domains.id"))
+    status: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'retired')", name="ck_unique_claims_status"),
+        Index("ix_unique_claims_entity_type_field_key_value_coalesce_domain", "entity_type", "field_key", "value", text("COALESCE(domain_id, 0)"), unique=True),
+    )
+
+
+class Port(Base):
+    __tablename__ = "ports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    owner_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    port_name: Mapped[str] = mapped_column(String(40), nullable=False)
+    port_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    label: Mapped[str | None] = mapped_column(String(120))
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    __table_args__ = (
+        CheckConstraint("port_kind IN ('rj45', 'sfp', 'hdmi', 'dp', 'usbc', 'tb', 'power', 'other')", name="ck_ports_port_kind"),
+        UniqueConstraint("owner_type", "owner_id", "port_name", name="uq_ports_owner_port"),
+    )
+
 
 
 class StencilAnchor(Base):
@@ -1365,6 +1479,13 @@ class EntityFieldDef(Base):
         Integer, nullable=False, default=0, server_default="0"
     )
     reference_target_type: Mapped[str | None] = mapped_column(String(60))
+    max_len: Mapped[int | None] = mapped_column(Integer)
+    regex: Mapped[str | None] = mapped_column(String(300))
+    enum_values: Mapped[list | None] = mapped_column(JSONB)
+    default_value: Mapped[Any | None] = mapped_column(JSONB)
+    unique_scope: Mapped[str] = mapped_column(String(10), nullable=False, default="none", server_default="none")
+    visible_in: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    immutable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
 
 class FieldVisibilityOverride(Base):
@@ -1452,6 +1573,7 @@ class GenericEntity(Base):
     entity_type_id: Mapped[int] = mapped_column(
         ForeignKey("entity_type_defs.id"), nullable=False
     )
+    domain_id: Mapped[int | None] = mapped_column(ForeignKey("domains.id"))
     attributes: Mapped[dict] = mapped_column(
         JSONB, nullable=False, default=dict, server_default="{}"
     )

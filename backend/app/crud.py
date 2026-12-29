@@ -410,7 +410,9 @@ def _validate_rack(obj) -> None:
         )
 
 
-async def _validate_generic_entity(session: AsyncSession, obj, entity_id=None) -> None:
+async def _validate_generic_entity(
+    session: AsyncSession, obj, entity_id=None, original_attributes=None
+) -> None:
     """Phase 5 Task 18 — `attributes` must be a JSON object (dict), since it
     is keyed by EntityFieldDef.key. Per-field/required-field validation
     against the owning Entity_Type_Def's fields belongs to the generic form
@@ -443,9 +445,11 @@ async def _validate_generic_entity(session: AsyncSession, obj, entity_id=None) -
         if fd.default_value is not None and fd.key not in obj.attributes:
             obj.attributes[fd.key] = fd.default_value
     
-    # For update, fetch original record to compare immutable fields
-    original_attributes = None
-    if entity_id is not None:
+    # For update, compare immutable fields against the caller's PRE-mutation
+    # snapshot. Re-reading the row here would hand back the very object being
+    # updated (SQLAlchemy identity map), so a changed value would compare equal
+    # to itself and the immutable check would silently never fire.
+    if original_attributes is None and entity_id is not None:
         original = await session.get(models.GenericEntity, entity_id)
         if original:
             original_attributes = original.attributes or {}
@@ -773,7 +777,7 @@ async def _validate_unique_name(session: AsyncSession, obj, entity_id) -> None:
         )
 
 
-async def _validate_model(session: AsyncSession, obj, entity_id) -> None:
+async def _validate_model(session: AsyncSession, obj, entity_id, original_attributes=None) -> None:
     """Model-specific validation dispatch (beyond abbrev + IPAM)."""
     await _validate_unique_name(session, obj, entity_id)
     # Naming-convention modifications (item 1) — every LookupMixin row's own
@@ -786,7 +790,7 @@ async def _validate_model(session: AsyncSession, obj, entity_id) -> None:
     elif isinstance(obj, models.EntityTypeDef):
         _validate_entity_type_def(obj)
     elif isinstance(obj, models.GenericEntity):
-        await _validate_generic_entity(session, obj, entity_id)
+        await _validate_generic_entity(session, obj, entity_id, original_attributes)
         await _validate_generic_entity_ip_assignment(session, obj)
     elif isinstance(obj, models.Rack):
         _validate_rack(obj)
@@ -1114,7 +1118,7 @@ async def update_item(
         validate_required(model, obj)
         await _validate_abbrev(session, obj, entity_id=obj.id)
         await _validate_ipam(session, obj, entity_id=obj.id)
-        await _validate_model(session, obj, entity_id=obj.id)
+        await _validate_model(session, obj, entity_id=obj.id, original_attributes=original_attributes)
         await session.flush()
         await naming.apply_naming(session, obj)
         await _sync_abbrev(session, obj)

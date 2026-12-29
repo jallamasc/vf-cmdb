@@ -545,6 +545,7 @@ async def generate_section(session: AsyncSession, section: models.Section) -> No
 
 
 # Dispatch table: model class -> generator coroutine
+# ADR‑002 §3 freeze: no new generators may be added; new entity types must use generic layer.
 GENERATORS = {
     models.Site: generate_site,
     models.Datacenter: generate_datacenter,

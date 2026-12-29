@@ -47,6 +47,12 @@ ENTITY_REGISTRY = {
     "patch-panel-ports": models.PatchPanelPort,
     "cables": models.Cable,
 
+    # ADR-002 §3 (migration 0038) — the kernel resources. FREEZE RULE for every
+    # change after 0038: do NOT add columns to the typed asset tables above and
+    # do NOT add new typed tables; new asset kinds are generic (Entity_Type_Def
+    # + GenericEntity) and new kernel services register here as generic-CRUD
+    # resources. `naming.GENERATORS` is frozen for the same reason — a new asset
+    # kind gets a NamingRule row, not a new generator coroutine.
     "domains": models.Domain,
     "naming-rules": models.NamingRule,
     "label-templates": models.LabelTemplate,

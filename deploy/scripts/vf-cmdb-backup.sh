@@ -99,7 +99,10 @@ verify_failed() {
 
 # --- 1. Database dump (custom format = compressed + selective restore) -----
 log "Dumping database '$POSTGRES_DB' from container '$DB_CONTAINER'..."
-if ! podman ps --format '{{.Names}}' | grep -qx "$DB_CONTAINER"; then
+# `grep -x` (NOT `-q`): with `set -o pipefail`, `grep -q` exits at the first match and
+# SIGPIPEs `podman ps` mid-write, so the pipeline reports failure and this check would
+# wrongly abort a perfectly healthy backup on a busy host.
+if ! podman ps --format '{{.Names}}' | grep -x "$DB_CONTAINER" > /dev/null; then
     log "ERROR: database container '$DB_CONTAINER' is not running. Aborting."
     exit 1
 fi

@@ -77,7 +77,7 @@ fi
 POSTGRES_USER="${POSTGRES_USER:-vfcmdb}"
 POSTGRES_DB="${POSTGRES_DB:-vfcmdb}"
 
-podman ps --format '{{.Names}}' | grep -qx "$DB_CONTAINER" || \
+podman ps --format '{{.Names}}' | grep -x "$DB_CONTAINER" > /dev/null || \
     die "Database container '$DB_CONTAINER' is not running. Deploy the stack first."
 
 if [[ -f "$SRC/database.dump" ]]; then

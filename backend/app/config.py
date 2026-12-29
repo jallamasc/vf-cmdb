@@ -22,6 +22,14 @@ class Settings(BaseSettings):
     import_max_file_bytes: int = 10_485_760  # 10 MiB
     import_max_rows: int = 10_000
 
+    # Hard cap on ANY request body (issue #40). Enforced by ASGI middleware in
+    # main.py before the request reaches any route: oversized uploads are
+    # rejected with 413 instead of being read fully into memory. The import
+    # endpoints' own `import_max_file_bytes` check stays as a friendlier 413
+    # with row limits; this is the outer backstop. Override with
+    # MAX_REQUEST_BODY_BYTES (bytes; 10485760 = 10 MiB).
+    max_request_body_bytes: int = 10_485_760
+
     # Bitwarden Secrets Manager (Phase 5 Task 33, Req 27.1) — an
     # administrator's existing Organization/Project + a machine account
     # Access Token. Empty by default: vf-cmdb runs fine without Bitwarden

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import re
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
+from starlette.datastructures import Headers
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .config import settings
 from .crud import humanize_field
@@ -48,6 +51,130 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 app.add_middleware(SecurityHeadersMiddleware)
+
+# Issue #40 — RequestBodySizeLimitMiddleware is added (outermost) right after
+# its class definition below.
+
+
+class RequestBodySizeLimitMiddleware:
+    """Reject request bodies larger than ``settings.max_request_body_bytes``.
+
+    Issue #40 — pure ASGI middleware (no BaseHTTPMiddleware): it must be able
+    to abort *before* the body is ever read into memory, which a dispatch-style
+    middleware cannot do safely (consuming the stream there would starve the
+    downstream handler).
+
+    - Bodies announcing a Content-Length over the cap get an immediate 413 —
+      nothing is read at all.
+    - Bodies without Content-Length (chunked transfer) are buffered and
+      counted as they arrive; as soon as the cap is exceeded the request is
+      aborted with 413 and the buffered body is never handed to the app.
+    - GET/HEAD/OPTIONS have no body and pass straight through, so CORS
+      preflights and ordinary reads are untouched. Nothing is exempt: any
+      request type with an oversized body is rejected.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    @property
+    def max_bytes(self) -> int:
+        # Read per-request (not cached in __init__): the stack is built once at
+        # startup, but settings can change (env reload in tests, operators
+        # tuning MAX_REQUEST_BODY_BYTES without restarts).
+        return settings.max_request_body_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = Headers(scope=scope)
+        content_length = headers.get("content-length")
+
+        if content_length is not None:
+            try:
+                if int(content_length) > self.max_bytes:
+                    await self._reject(send, content_length)
+                    return
+            except ValueError:
+                pass  # malformed header — let the app/framework deal with it
+            await self.app(scope, receive, send)
+            return
+
+        # No Content-Length: only buffer-stream requests that can actually
+        # carry a body. Empty-bodied methods skip the buffering entirely.
+        if scope["method"] in ("GET", "HEAD", "OPTIONS"):
+            await self.app(scope, receive, send)
+            return
+
+        buffered = b""
+        too_large = False
+        while True:
+            message = await receive()
+            if message["type"] == "http.request":
+                buffered += message.get("body", b"")
+                if len(buffered) > self.max_bytes:
+                    too_large = True
+                    break
+                if not message.get("more_body"):
+                    break
+            elif message["type"] == "http.disconnect":
+                return
+
+        if too_large:
+            await self._reject(send)
+            # Drain whatever is left so the client isn't left mid-upload on a
+            # reset connection, then stop. The buffered bytes are discarded.
+            while True:
+                message = await receive()
+                if message["type"] != "http.request" or not message.get("more_body"):
+                    break
+            return
+
+        # Replay the fully-read body downstream; it already fits under the cap.
+        replayed = False
+
+        async def replay_receive() -> Message:
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": buffered, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
+
+    async def _reject(self, send: Send, content_length: str | None = None) -> None:
+        body = json.dumps(
+            {
+                "detail": (
+                    f"Request body too large — the limit is {self.max_bytes} bytes "
+                    "(MAX_REQUEST_BODY_BYTES)."
+                )
+            }
+        ).encode("utf-8")
+        headers = [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode("ascii")),
+        ]
+        if content_length is not None:
+            # Explicitly close the connection: the client is mid-upload of a
+            # body we are refusing to read.
+            headers.append((b"connection", b"close"))
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": headers,
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+
+# Issue #40 — outermost (added last = runs first): oversized bodies are
+# rejected before CORS or any route ever reads them. Preflights and empty-
+# bodied methods pass straight through, so CORS behaviour is unchanged.
+app.add_middleware(RequestBodySizeLimitMiddleware)
 
 
 

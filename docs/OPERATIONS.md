@@ -254,6 +254,26 @@ packages are public). Do not expose the UI, API, or pgAdmin to the public
 internet, and do not add auth unless explicitly required — it is an intentional
 design decision, not an oversight.
 
+**Rate limiting is intentionally NOT implemented** (issue #40). Rate limiting
+defends anonymous, internet-reachable endpoints from abuse; this API is
+unauthenticated *and* single-user/private-LAN, so there is no adversarial
+traffic to throttle — a limiter would only add configuration and false
+positives (bulk imports legitimately push large bodies). The attack surface is
+otherwise bounded: request bodies are hard-capped by
+`MAX_REQUEST_BODY_BYTES` (10 MiB default, answered 413) and imports enforce
+their own file/row limits. **If exposure ever changes** (port forward, reverse
+proxy to a shared network, deployment with auth removed from the trust
+assumption), put the limiter at the edge — e.g. nginx `limit_req` in the
+already-shipped `frontend/nginx.conf`, or an equivalent Cloudflare/proxy rule —
+rather than in the app, so it can be tuned per-route without code changes.
+
+**Frontend dependency advisories**: as of issue #40, `npm audit --omit=dev` in
+`frontend/` reports no `d3-color` advisory — the lockfile pins `d3-color`
+1.0.1 (transitive via `d3-selection`/`d3-transition`), which sits *below* the
+affected range (>= 1.0.2, < 3.1.0) of the d3-color ReDoS advisory
+GHSA-36jr-mh4h-2g58, so the pin is correct and must not be bumped above 1.0.2
+casually.
+
 ---
 
 ## 8. Bitwarden CLI credential resolution

@@ -72,12 +72,18 @@ interface Props {
   /** FEAT-7 — read a filtered slice instead of the whole table. */
   dataSource?: GridDataSource;
   /**
-   * Issue #33 — extra query params for the default `api.list` fetch, e.g.
-   * `{ site_id: 2 }` to scope the listing to one site. Ignored when a
-   * `dataSource` is supplied (that fetch brings its own params). Changes
-   * re-fetch and re-key the query.
+   * Issue #33 (scoping) + Issue #29 (export) — extra query params for the
+   * default `api.list` fetch, e.g. `{ site_id: 2 }` to scope the listing to
+   * one site. Ignored when a `dataSource` is supplied (that fetch brings its
+   * own params); changes re-fetch and re-key the query. The same object is
+   * forwarded to the export buttons, so a download matches the slice the
+   * grid shows instead of the whole table.
    */
-  listParams?: Record<string, string | number | undefined>;
+  listParams?: {
+    site_id?: number;
+    rack_id?: number;
+    [key: string]: string | number | undefined;
+  };
   /** FEAT-7 — hide "+ Add row" for relations this device cannot own. */
   allowAdd?: boolean;
   /** FEAT-7 — hide "Delete selected" for read-only relations. */
@@ -96,13 +102,6 @@ interface Props {
    * search box.
    */
   externalFilter?: (row: Row) => boolean;
-  /**
-   * Issue #29 — the server-side slice this grid is scoped to (the same
-   * `site_id`/`rack_id` filters a listing page already applies). Forwarded
-   * to the export buttons alongside the current search text, so the
-   * downloaded file matches what the grid shows instead of the whole table.
-   */
-  listParams?: { site_id?: number; rack_id?: number };
 }
 
 type ToastKind = "error" | "info";
@@ -214,7 +213,6 @@ export default function EntityGrid({
   requiredFields = [],
   onSelectionChanged,
   dataSource,
-  listParams,
   allowAdd = true,
   allowDelete = true,
   minHeight = 480,

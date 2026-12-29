@@ -370,11 +370,40 @@ def test_schedule_dispatch_without_event_loop_warns(caplog):
     """A commit outside a running loop must log the dropped alert, never raise."""
     import logging as _logging
 
-    with caplog.at_level(_logging.WARNING):
-        alerting._schedule_dispatch(4242)  # sync context: no running event loop
+    # Alerting has to look configured, otherwise the call returns before it
+    # ever reaches the loop check (covered by its own test below).
+    from app.config import settings as _settings
+
+    with patch.object(_settings, "smtp_host", "smtp.example.com"), patch.object(
+        _settings, "smtp_password", "x"
+    ), patch.object(_settings, "alert_email_to", "ops@example.com"):
+        with caplog.at_level(_logging.WARNING):
+            alerting._schedule_dispatch(4242)  # sync context: no running event loop
 
     messages = [r.getMessage() for r in caplog.records]
     assert any("No running event loop" in m and "4242" in m for m in messages), messages
+
+
+def test_schedule_dispatch_is_skipped_when_alerting_unconfigured(caplog, monkeypatch):
+    """No channel configured → nothing is scheduled at all.
+
+    Regression guard: scheduling a task per change on an unconfigured
+    deployment (the test suite writes thousands of change-log rows) opened a
+    database session per change and exhausted Postgres' connection slots.
+    """
+    monkeypatch.setattr(settings, "smtp_host", "")
+    monkeypatch.setattr(settings, "smtp_password", "")
+    monkeypatch.setattr(settings, "alert_email_to", "")
+    monkeypatch.setattr(settings, "slack_webhook_url", "")
+    assert alerting.alerts_enabled() is False
+
+    import logging as _logging
+
+    with caplog.at_level(_logging.DEBUG):
+        alerting._schedule_dispatch(99)
+
+    assert alerting._inflight_dispatches == 0
+    assert any("not configured" in r.getMessage() for r in caplog.records)
 
 
 @pytest.mark.asyncio

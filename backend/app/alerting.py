@@ -55,6 +55,34 @@ def _redact_field_value(field_name: str, value: Any) -> str:
     return str(value) if value is not None else ''
 
 
+def alerts_enabled() -> bool:
+    """True when at least one delivery channel is configured.
+
+    Nothing else can ever be delivered, so an unconfigured deployment must not
+    even *schedule* work: on a busy host (and in the test suite, which writes
+    thousands of change-log rows) a task per change would open a database
+    session per change and exhaust Postgres' connection slots.
+    """
+    email_ready = bool(settings.smtp_host and settings.smtp_password and settings.alert_email_to)
+    return email_ready or bool(settings.slack_webhook_url)
+
+
+# Bounded in-flight dispatch: a ceiling on concurrent `dispatch_alerts` tasks,
+# each of which holds its own session. Past the cap a change is dropped with a
+# loud warning instead of piling up connections.
+_MAX_INFLIGHT_DISPATCHES = 8
+_inflight_dispatches = 0
+
+
+async def _dispatch_with_slot(change_log_id: int) -> None:
+    """Run one dispatch while holding one of the bounded in-flight slots."""
+    global _inflight_dispatches
+    try:
+        await dispatch_alerts(change_log_id)
+    finally:
+        _inflight_dispatches -= 1
+
+
 def _schedule_dispatch(change_log_id: int) -> None:
     """Schedule one alert dispatch on the running event loop. Never raises.
 
@@ -63,6 +91,22 @@ def _schedule_dispatch(change_log_id: int) -> None:
     `asyncio.create_task` raises RuntimeError: that must not take the writer
     down, but the dropped alert has to be visible in the log — never silent.
     """
+    global _inflight_dispatches
+
+    if not alerts_enabled():
+        logger.debug(
+            "Alerting is not configured; skipping dispatch for change_log %s", change_log_id
+        )
+        return
+
+    if _inflight_dispatches >= _MAX_INFLIGHT_DISPATCHES:
+        logger.warning(
+            "Alert dispatch queue is full (%s in flight); dropping alert for change_log %s",
+            _inflight_dispatches,
+            change_log_id,
+        )
+        return
+
     try:
         asyncio.get_running_loop()
     except RuntimeError:
@@ -73,8 +117,10 @@ def _schedule_dispatch(change_log_id: int) -> None:
         )
         return
     try:
-        asyncio.create_task(dispatch_alerts(change_log_id))
+        _inflight_dispatches += 1
+        asyncio.create_task(_dispatch_with_slot(change_log_id))
     except Exception as e:  # pragma: no cover - defensive
+        _inflight_dispatches -= 1
         logger.error(
             "Failed to schedule alert dispatch: %s", _redact_secrets(str(e)), exc_info=True
         )

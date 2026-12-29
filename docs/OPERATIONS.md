@@ -256,7 +256,28 @@ design decision, not an oversight.
 
 ---
 
-## 8. What to check monthly
+## 8. Bitwarden CLI credential resolution
+
+Credentials stored as `bitwarden_collection_ref` references (Physical Servers,
+Network Devices, Workstations, etc.) can be fetched on demand via the
+`bw` command‑line tool.
+
+**Prerequisites**:
+- `bw` CLI installed and logged in (`bw login`)
+- Vault unlocked (or `BW_SESSION` environment variable set)
+- `BW_SESSION` can be set in `.env` (optional)
+
+**Usage**:
+- The UI can call `/api/v1/bitwarden‑ref/{resource}/{id}/resolve` to retrieve
+  username/password for a record that has a `bitwarden_collection_ref`.
+- The endpoint returns 503 if `bw` is missing, not logged in, or the vault is locked.
+- No secret is ever stored or logged by vf‑cmdb.
+
+**Configuration**:
+Add `BW_SESSION=` to `.env` (optional; the CLI can also be unlocked interactively).
+See `.env.example` for details.
+
+## 9. What to check monthly
 
 - [ ] `systemctl --user list-timers 'vf-cmdb-*'` — the daily update timer scheduled
 - [ ] `systemctl --user is-active vf-cmdb-update.path` — one-click watcher active

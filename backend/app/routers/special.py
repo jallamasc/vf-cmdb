@@ -19,6 +19,8 @@ from .. import (
     abbrev,
     airports,
     bitwarden_client,
+    bitwarden_cli_client,
+    bitwarden_resolver,
     crud,
     devices,
     endoflife_client,
@@ -1365,6 +1367,61 @@ async def regenerate_credential(
 
 
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Phase 5 Task 34 — Bitwarden CLI credential refs (Requirement 28+).
+# ---------------------------------------------------------------------------
+def _bitwarden_ref_model(resource: str):
+    model = ENTITY_REGISTRY.get(resource)
+    if model is None:
+        raise HTTPException(status_code=404, detail=f"Unknown resource '{resource}'.")
+    if not hasattr(model, "bitwarden_collection_ref"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"'{resource}' records do not carry a Bitwarden collection reference.",
+        )
+    return model
+
+
+async def _bitwarden_ref_row(session: AsyncSession, resource: str, item_id: int):
+    model = _bitwarden_ref_model(resource)
+    row = await session.get(model, item_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"'{resource}' #{item_id} not found.")
+    if not row.bitwarden_collection_ref:
+        raise HTTPException(status_code=404, detail="No Bitwarden collection reference for this record.")
+    return row
+
+
+@router.get("/bitwarden-ref/{resource}/{item_id}/resolve")
+async def resolve_bitwarden_ref(
+    resource: str, item_id: int, session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    """Fetch a record's referenced Bitwarden credential on demand.
+
+    The record must have a `bitwarden_collection_ref` field. The referenced
+    collection is looked up via the `bw` CLI, and the first login item inside
+    it is returned. Never stores or logs the secret.
+    """
+    row = await _bitwarden_ref_row(session, resource, item_id)
+    try:
+        credential = await bitwarden_resolver.fetch_credential(session, row)
+    except bitwarden_resolver.BitwardenResolverNotConfigured:
+        raise HTTPException(status_code=400, detail="Record has no usable Bitwarden reference.")
+    except bitwarden_client.BitwardenNotConfigured:
+        raise HTTPException(status_code=503, detail="Bitwarden Secrets Manager is not configured.")
+    except bitwarden_cli_client.BitwardenCLINotConfigured:
+        raise HTTPException(status_code=503, detail="Bitwarden CLI is not installed or not logged in.")
+    except bitwarden_cli_client.BitwardenVaultLocked:
+        raise HTTPException(status_code=503, detail="Bitwarden vault is locked.")
+    except bitwarden_cli_client.BitwardenItemNotFound:
+        raise HTTPException(status_code=404, detail="Referenced Bitwarden item or collection not found.")
+    except bitwarden_cli_client.BitwardenCLIError as exc:
+        # Never surface raw `bw` stderr (paths, arguments) to the client.
+        raise HTTPException(
+            status_code=500, detail="Bitwarden CLI operation failed."
+        ) from exc
+    return {"username": credential["username"], "password": credential["password"]}
+
 # Phase 5 Task 39 — Automation_Tab proxy endpoints (Requirement 31).
 #
 # Resource-agnostic (ENTITY_REGISTRY-driven), same `hasattr` idiom as

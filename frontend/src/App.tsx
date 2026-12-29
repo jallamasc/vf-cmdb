@@ -20,6 +20,12 @@ import NetworkDevices from "./pages/NetworkDevices";
 import PortConfig from "./pages/PortConfig";
 import Naming from "./pages/Naming";
 import ReferenceData from "./pages/ReferenceData";
+// Issue #60 — ADR-002 kernel resources get first-class UI surfaces.
+import Domains from "./pages/Domains";
+import NamingRules from "./pages/NamingRules";
+import LabelTemplates from "./pages/LabelTemplates";
+import UniqueClaims from "./pages/UniqueClaims";
+import Ports from "./pages/Ports";
 import EntityTypeBuilder from "./pages/EntityTypeBuilder";
 import GenericEntityView from "./pages/GenericEntityView";
 import Ansible from "./pages/Ansible";
@@ -72,6 +78,13 @@ export default function App() {
         <Route path="topology" element={<Topology />} />
         <Route path="naming" element={<Naming />} />
         <Route path="reference-data" element={<ReferenceData />} />
+        {/* Issue #60 — ADR-002 kernel resources, next to the reference-data
+            surfaces they extend (every route has a nav entry in Layout). */}
+        <Route path="domains" element={<Domains />} />
+        <Route path="naming-rules" element={<NamingRules />} />
+        <Route path="label-templates" element={<LabelTemplates />} />
+        <Route path="unique-claims" element={<UniqueClaims />} />
+        <Route path="ports" element={<Ports />} />
         <Route path="entity-types" element={<EntityTypeBuilder />} />
         <Route path="entities/:typeSlug" element={<GenericEntityView />} />
         <Route path="ansible" element={<Ansible />} />

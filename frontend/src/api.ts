@@ -410,6 +410,22 @@ export interface TopologyGraph {
   edges: TopologyEdge[];
 }
 
+/**
+ * Issue #60 — result of GET /naming-rules/{id}/dry-run (ADR-002 §3). The
+ * template rendered server-side with placeholder values, never persisted.
+ */
+export interface NamingRuleDryRun {
+  id: number;
+  entity_type: string;
+  rule_kind: string;
+  template: string;
+  separator: string | null;
+  max_length: number | null;
+  enabled: boolean;
+  rendered_example: string;
+  placeholders_used: string[];
+}
+
 // Issue #70 — PDF joins CSV/XLSX as an export format.
 export type ExportFormat = "csv" | "pdf" | "xlsx";
 
@@ -914,4 +930,15 @@ export const api = {
     if (params?.edge_kind) params.edge_kind.forEach(k => qs.append('edge_kind', k));
     return fetch(`${BASE}/topology?${qs.toString()}`).then(handle);
   },
+  /**
+   * Issue #60 — ADR-002 naming-rule dry-run: GET /naming-rules/{id}/dry-run
+   * (backend/app/routers/special.py). The endpoint takes NO payload — it
+   * renders the rule's template server-side against a fixed placeholder
+   * palette (class/brand/sequence/domain/site/rack/unit) and returns the
+   * result plus `placeholders_used`, without persisting anything. The
+   * optional {name} token (the one palette member resolved from free text)
+   * is substituted client-side by the caller that also takes a sample value.
+   */
+  dryRunNamingRule: (id: number): Promise<NamingRuleDryRun> =>
+    fetch(`${BASE}/naming-rules/${id}/dry-run`).then(handle),
 };

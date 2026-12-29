@@ -24,7 +24,7 @@ from sqlalchemy.exc import StatementError
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException
 
-from . import crud, models
+from . import abbrev, crud, models
 from .config import settings
 from .registry import ENTITY_REGISTRY
 
@@ -251,6 +251,32 @@ def parse_file(content: bytes, filename: str) -> tuple[list[dict[str, Any]], lis
 # ------------------------------------------------------------------------------
 
 
+def unique_scoped_fields(model) -> set[str]:
+    """Column keys whose values the app layer actually enforces as unique.
+
+    Only these columns are intra-file duplicate-checked; every other column
+    may repeat freely across rows (issue #48 — e.g. a lookup table where
+    every row carries the same ``case_enforcement`` is legitimate). The set
+    reuses the predicates the unique-validation paths themselves use — no
+    new rule is invented here:
+      * ``crud.UNIQUE_NAME_FIELDS`` — the unique-name validation path
+        (case-insensitive duplicate-name rejection).
+      * ``abbrev.ABBR_FIELDS`` — the global abbreviation-registry path.
+      * ``EntityFieldDef.unique_scope != "none"`` — the unique-claims path
+        (ADR-002 §4, ``crud._validate_generic_entity``). It only ever names
+        GenericEntity attribute keys, which are never import columns, so it
+        contributes no entries to this column-keyed set.
+    """
+    keys: set[str] = set()
+    name_entry = crud.UNIQUE_NAME_FIELDS.get(model)
+    if name_entry is not None:
+        keys.add(name_entry[0])
+    abbr_field = abbrev.ABBR_FIELDS.get(model)
+    if abbr_field is not None:
+        keys.add(abbr_field)
+    return keys
+
+
 class RowError(TypedDict):
     row: int  # 1-indexed row number in the original file
     field: str | None
@@ -346,9 +372,11 @@ async def validate_row(
     if errors:
         return errors
     
-    # Check intra-batch duplicates
+    # Check intra-batch duplicates — unique-scoped fields only (#48):
+    # non-unique columns legitimately repeat across rows.
+    unique_keys = unique_scoped_fields(model)
     for key, value in payload.items():
-        if value is None:
+        if value is None or key not in unique_keys:
             continue
         if key not in seen_unique:
             seen_unique[key] = set()
@@ -537,6 +565,9 @@ async def apply_import(
     imported = 0
     errors = []
     seen_unique = {}
+    # Intra-file duplicate checking is restricted to unique-scoped fields
+    # (#48) — non-unique columns legitimately repeat across rows.
+    unique_keys = unique_scoped_fields(model)
     # We'll run within a transaction; caller should have started one.
     for i, raw in enumerate(raw_rows):
         row_num = i + 1
@@ -564,9 +595,9 @@ async def apply_import(
                 payload[key] = converted
             else:
                 payload[key] = None
-        # Check intra-batch duplicates
+        # Check intra-batch duplicates — unique-scoped fields only (#48).
         for key, value in payload.items():
-            if value is None:
+            if value is None or key not in unique_keys:
                 continue
             if key not in seen_unique:
                 seen_unique[key] = set()

@@ -68,7 +68,7 @@ function UtilizationCell(p: ICellRendererParams) {
   if (!hasCidr) return <span className="text-xs text-text-muted" >no CIDR</span>;
   if (!util)
     return isError ? (
-      <span className="text-xs text-error" role="alert" >
+      <span className="text-xs text-error-text" role="alert" >
         utilisation unavailable
       </span>
     ) : (

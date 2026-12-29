@@ -283,7 +283,7 @@ function ReservationManager({
       </form>
       <div aria-live="assertive">
         {err && (
-          <p className="mt-2 text-xs text-error" role="alert" >
+          <p className="mt-2 text-xs text-error-text" role="alert" >
             {err}
           </p>
         )}
@@ -594,7 +594,7 @@ function VlansTab({ siteId }: { siteId: number | null }) {
             </p>
           )}
           {err && (
-            <p className="mt-2 text-xs text-error" role="alert" >
+            <p className="mt-2 text-xs text-error-text" role="alert" >
               {err}
             </p>
           )}

@@ -30,7 +30,7 @@ function useList(slug: string) {
 
 const inputCls =
   "border border-border bg-surface rounded-md px-2 py-1.5 text-sm text-text w-full " +
-  "focus:outline-none focus:ring-2 focus:ring-primary-500/40 focus:border-primary-500 " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:border-primary-500 " +
   "disabled:bg-surface-raised focus-visible:outline-none";
 
 /**
@@ -688,7 +688,7 @@ function NamePreviewCard({
       </div>
 
       {error && (
-        <p role="alert" className="text-xs text-error font-medium">
+        <p role="alert" className="text-xs text-error-text font-medium">
           Preview unavailable: {error}
         </p>
       )}

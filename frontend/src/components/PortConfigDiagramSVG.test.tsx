@@ -97,7 +97,7 @@ describe("PortConfigDiagramSVG", () => {
     );
     const circles = Array.from(container.querySelectorAll("circle"));
     const solid = circles.filter(
-      (c) => c.getAttribute("fill") !== "#ffffff" && c.getAttribute("fill") !== "none"
+      (c) => c.getAttribute("fill") !== "var(--color-surface)" && c.getAttribute("fill") !== "none"
     );
     expect(solid.length).toBe(1);
   });

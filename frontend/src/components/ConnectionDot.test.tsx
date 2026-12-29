@@ -12,14 +12,15 @@ function renderDot(ui: React.ReactElement) {
 }
 
 describe("ConnectionDot", () => {
-  it("renders hollow (white fill, thick coloured stroke) when unconnected", () => {
+  it("renders hollow (surface fill, thick coloured stroke) when unconnected", () => {
     const { container } = renderDot(
       <ConnectionDot cx={10} cy={10} portType="copper" connected={false} />
     );
     const circle = container.querySelector("circle");
     expect(circle).toBeTruthy();
-    expect(circle!.getAttribute("fill")).toBe("#ffffff");
     expect(circle!.getAttribute("stroke")).toBe(PORT_TYPE_HEX.copper);
+    // Issue #64 — the hollow fill is the surface token, not a raw hex.
+    expect(circle!.getAttribute("fill")).toBe("var(--color-surface)");
     // Only one circle — no halo ring when unconnected.
     expect(container.querySelectorAll("circle").length).toBe(1);
   });

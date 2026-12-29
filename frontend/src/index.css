@@ -298,19 +298,6 @@ body {
   text-align: center;
 }
 
-/* Error banner.
-   The text used to render in --color-error (#ef4444) on the subtle error
-   background (#fef2f2) = 3.44:1, below WCAG 2.2 AA (4.5:1) for normal text.
-   It now uses --color-error-text (#b91c1c) = 5.91:1 on the same background —
-   AA-safe. The dot/icon still take --color-error: graphics only need 3:1. */
-.vf-error-banner {
-  background: var(--color-error-subtle);
-  border: 1px solid var(--color-error);
-  color: var(--color-error-text);
-  padding: var(--spacing-4);
-  border-radius: var(--radius-md);
-}
-
 /* Rack legend swatches (issue #64). RackView derives these class names from
    RackDiagramSVG's palette keys (`vf-rack-swatch vf-rack-swatch-<type>`), so
    the legend and the diagram colour from the same --rack-* tokens. */

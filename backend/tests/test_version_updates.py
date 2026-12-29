@@ -329,3 +329,63 @@ async def test_get_status_idle_before_any_file(monkeypatch, tmp_path):
         r = await client.get("/api/v1/admin/update/status")
     assert r.status_code == 200
     assert r.json()["state"] == "idle"
+
+
+# ---------------------------------------------------------------------------
+# GET /meta/backup-status — reads host-written last-backup.json
+# ---------------------------------------------------------------------------
+async def test_backup_status_absent_returns_unknown(monkeypatch, tmp_path):
+    monkeypatch.setattr(updates, "BACKUP_STATUS", tmp_path / "last-backup.json")
+    async with await _client() as client:
+        r = await client.get("/api/v1/meta/backup-status")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["state"] == "unknown"
+    assert body["message"] == ""
+    assert body["timestamp"] is None
+    assert body["archive"] is None
+    assert body["size"] == 0
+    assert body["verified"] is False
+
+
+async def test_backup_status_reads_host_file(monkeypatch, tmp_path):
+    status = tmp_path / "last-backup.json"
+    status.write_text(
+        json.dumps(
+            {
+                "state": "succeeded",
+                "message": "Backup completed successfully",
+                "timestamp": "2026-01-10T04:00:00Z",
+                "archive": "/path/to/backup.tar.gz",
+                "size": 123456,
+                "verified": True,
+            }
+        )
+    )
+    monkeypatch.setattr(updates, "BACKUP_STATUS", status)
+    async with await _client() as client:
+        r = await client.get("/api/v1/meta/backup-status")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["state"] == "succeeded"
+    assert body["message"] == "Backup completed successfully"
+    assert body["timestamp"] == "2026-01-10T04:00:00Z"
+    assert body["archive"] == "/path/to/backup.tar.gz"
+    assert body["size"] == 123456
+    assert body["verified"] is True
+
+
+async def test_backup_status_garbage_json_returns_unknown(monkeypatch, tmp_path):
+    status = tmp_path / "last-backup.json"
+    status.write_text("}{ not json")
+    monkeypatch.setattr(updates, "BACKUP_STATUS", status)
+    async with await _client() as client:
+        r = await client.get("/api/v1/meta/backup-status")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["state"] == "unknown"
+    assert body["message"] == ""
+    assert body["timestamp"] is None
+    assert body["archive"] is None
+    assert body["size"] == 0
+    assert body["verified"] is False

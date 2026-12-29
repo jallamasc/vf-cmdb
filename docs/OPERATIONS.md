@@ -281,7 +281,7 @@ See `.env.example` for details.
 
 - [ ] `systemctl --user list-timers 'vf-cmdb-*'` — the daily update timer scheduled
 - [ ] `systemctl --user is-active vf-cmdb-update.path` — one-click watcher active
-- [ ] Latest backup exists: `ls -lt ~/vf-cmdb-backups | head`
+- [ ] Latest backup exists and status is green: `ls -lt ~/vf-cmdb-backups | head`; verify via UI footer or `curl -s http://localhost:8000/api/v1/meta/backup-status | jq .state`
 - [ ] Review & merge Dependabot PRs (green CI)
 - [ ] Skim the GitHub **Security** tab (CodeQL/Trivy findings)
 - [ ] Confirm a test restore works (see `docs/DISASTER_RECOVERY.md` §5)

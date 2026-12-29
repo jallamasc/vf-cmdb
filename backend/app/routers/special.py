@@ -84,6 +84,10 @@ async def meta_version() -> dict[str, Any]:
         "updateAvailable": update_available,
     }
 
+@router.get("/meta/backup-status")
+async def backup_status() -> dict[str, Any]:
+    """Return the last backup status, or unknown if no status file exists."""
+    return updates._read_backup_status()
 
 @router.post("/admin/update")
 async def request_update() -> dict[str, Any]:

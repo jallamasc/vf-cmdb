@@ -14,9 +14,10 @@ Revision ID: 0013_field_type_defs
 Revises: 0012_device_type_icons
 Create Date: 2026-09-06
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0013_field_type_defs"
 down_revision = "0012_device_type_icons"

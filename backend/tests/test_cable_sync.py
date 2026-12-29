@@ -21,7 +21,7 @@ async def _topology(session):
 async def test_create_on_set(session):
     """20.1 — setting connected-* fields on CREATE auto-creates a Cable."""
     nd, ps = await _topology(session)
-    iface = await crud.create_item(
+    await crud.create_item(
         session,
         models.DeviceInterface,
         {

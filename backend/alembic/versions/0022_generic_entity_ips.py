@@ -14,9 +14,10 @@ Revision ID: 0022_generic_entity_ips
 Revises: 0021_naming_mode
 Create Date: 2026-09-06
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0022_generic_entity_ips"
 down_revision = "0021_naming_mode"

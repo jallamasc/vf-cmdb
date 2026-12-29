@@ -13,9 +13,10 @@ Revision ID: 0008_network_device_theme
 Revises: 0007_region_cleanup
 Create Date: 2026-09-05
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0008_network_device_theme"
 down_revision = "0007_region_cleanup"

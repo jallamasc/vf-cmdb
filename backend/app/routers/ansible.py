@@ -119,7 +119,6 @@ async def ansible_inventory(session: AsyncSession = Depends(get_session)) -> dic
 
     # Assemble final inventory
     inventory: dict[str, Any] = {"_meta": {"hostvars": meta_hostvars}}
-    all_hosts = sorted(meta_hostvars.keys())
     inventory["all"] = {"children": sorted(groups.keys())}
     for name, data in groups.items():
         inventory[name] = data

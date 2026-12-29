@@ -5,14 +5,14 @@ from __future__ import annotations
 import ipaddress
 import shutil
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import (
@@ -100,7 +100,7 @@ async def request_update() -> dict[str, Any]:
         raise HTTPException(
             status_code=503,
             detail="Update directory not writable; is /var/lib/vf-cmdb mounted?",
-        )
+        ) from None
     return updates._read_status(default_state="requested")
 
 
@@ -197,7 +197,7 @@ async def dashboard_summary(session: AsyncSession = Depends(get_session)) -> dic
 
     # Req 2.1: a small per-type breakdown so a Dashboard card is more than a
     # bare count. Kept intentionally cheap (a handful of grouped counts).
-    since_24h = datetime.now(timezone.utc) - timedelta(hours=24)
+    since_24h = datetime.now(UTC) - timedelta(hours=24)
     changes_24h = await session.execute(
         select(func.count())
         .select_from(models.ChangeLog)
@@ -226,9 +226,9 @@ async def dashboard_summary(session: AsyncSession = Depends(get_session)) -> dic
 # ---------------------------------------------------------------------------
 @router.get("/changelog")
 async def changelog(
-    table_name: Optional[str] = None,
-    record_id: Optional[int] = None,
-    change_source: Optional[str] = None,
+    table_name: str | None = None,
+    record_id: int | None = None,
+    change_source: str | None = None,
     limit: int = Query(500, le=5000),
     offset: int = 0,
     session: AsyncSession = Depends(get_session),
@@ -278,8 +278,8 @@ async def next_ip(
         raise HTTPException(status_code=404, detail="Subnet not found or has no CIDR")
     try:
         net = ipaddress.ip_network(str(subnet.network_cidr), strict=False)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid subnet CIDR")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid subnet CIDR") from exc
 
     used = await _used_ipv4(session)
     range_from = (
@@ -440,8 +440,8 @@ async def create_reservation(
                     status_code=422,
                     detail=f"{addr} is the network/broadcast address",
                 )
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid CIDR/address")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid CIDR/address") from exc
 
     existing = (
         (await session.execute(select(models.SubnetRoleAssignment).where(id_col == subnet_id)))
@@ -539,8 +539,8 @@ async def next_reserved_ip(
         raise HTTPException(status_code=404, detail="Subnet not found or has no CIDR")
     try:
         net = ipaddress.ip_network(str(subnet.network_cidr), strict=False)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid subnet CIDR")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid subnet CIDR") from exc
 
     if fam == "ipv4":
         used = await _used_ipv4(session)
@@ -620,14 +620,14 @@ async def naming_generate(
         }
         try:
             return await naming.preview_names(session, entity_type, values)
-        except KeyError:
+        except KeyError as exc:
             raise HTTPException(
                 status_code=400,
                 detail=(
                     f"Unknown entity_type '{entity_type}'. Known values: "
                     + ", ".join(sorted(naming.PREVIEW_MODELS))
                 ),
-            )
+            ) from exc
 
     site_long = "".join([organization, cloud, region, campus, building, floor_section]).upper()
     short = "".join([device_type, brand, role, os_family, consecutive]).lower()
@@ -645,13 +645,13 @@ async def naming_generate(
 # ---------------------------------------------------------------------------
 @router.get("/naming/site-code")
 async def naming_site_code(
-    org_id: Optional[int] = None,
-    campus_id: Optional[int] = None,
-    region_id: Optional[int] = None,
-    site_id: Optional[int] = None,
-    cloud_id: Optional[int] = None,
-    building_id: Optional[int] = None,
-    floor_section_id: Optional[int] = None,
+    org_id: int | None = None,
+    campus_id: int | None = None,
+    region_id: int | None = None,
+    site_id: int | None = None,
+    cloud_id: int | None = None,
+    building_id: int | None = None,
+    floor_section_id: int | None = None,
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     """Derive the automatic ``simple_name`` for a site (e.g. ``vfhmcc1``).
@@ -795,11 +795,11 @@ async def naming_preview(
 @router.get("/naming/suggest-abbreviation")
 async def naming_suggest_abbreviation(
     full_name: str,
-    max_length: Optional[int] = None,
+    max_length: int | None = None,
     trim_mode: str = "consonants",
     case_enforcement: str = "lowercase",
     entity_type: str = "",
-    entity_id: Optional[int] = None,
+    entity_id: int | None = None,
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     """Naming-convention modifications (item 2/3) — a guaranteed-available
@@ -823,7 +823,7 @@ async def naming_suggest_abbreviation(
 async def naming_check_abbreviation(
     value: str,
     entity_type: str = "",
-    entity_id: Optional[int] = None,
+    entity_id: int | None = None,
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     """Return whether *value* is available across the global namespace."""
@@ -1007,10 +1007,16 @@ STENCIL_RESOURCES = {
     "racks": models.Rack,
 }
 
-_SVG_HEADERS = {"Cache-Control": "public, max-age=86400"}
+_SVG_HEADERS = {
+    "Cache-Control": "public, max-age=86400",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-XSS-Protection": "1; mode=block",
+}
 
 
-def _parse_owner_slug(model_slug: str) -> Optional[tuple[str, int]]:
+def _parse_owner_slug(model_slug: str) -> tuple[str, int] | None:
     """Split ``{resource}-{id}`` into (resource, id) when resource is a known
     STENCIL_RESOURCES key. Returns None for a bare resource slug (no id) or an
     unrecognised resource."""
@@ -1025,7 +1031,7 @@ def _parse_owner_slug(model_slug: str) -> Optional[tuple[str, int]]:
 
 async def _stencil_url_for_slug(
     session: AsyncSession, model_slug: str, face: str = "front"
-) -> Optional[str]:
+) -> str | None:
     """The configured stencil URL for a device-type identified by slug.
 
     ``model_slug`` is ``{resource}-{id}`` naming a specific device-type row.
@@ -1063,7 +1069,7 @@ async def get_stencil(
     try:
         slug = stencils.validate_slug(model_slug)
     except stencils.InvalidSlug as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from None
 
     if stencils.is_cached(slug, face):
         data = stencils.cache_path(slug, face).read_bytes()
@@ -1097,13 +1103,13 @@ async def upload_stencil(
     try:
         slug = stencils.validate_slug(model_slug)
     except stencils.InvalidSlug as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from None
 
     data = await file.read()
     try:
         stencils.store_bytes(slug, data, file.content_type, face)
     except stencils.InvalidStencil as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from None
     path = f"{settings.api_prefix}/stencils/{slug}?face={face}"
     # Bug fix (post-Phase-6 QA) — `store_bytes` only wrote the disk cache;
     # it never persisted anything to the owning row's own
@@ -1131,7 +1137,7 @@ async def upload_stencil(
 @router.get("/stencils/{model_slug}/anchors")
 async def list_stencil_anchors(
     model_slug: str,
-    face: Optional[str] = Query(None, pattern="^(front|back)$"),
+    face: str | None = Query(None, pattern="^(front|back)$"),
     session: AsyncSession = Depends(get_session),
 ) -> list[dict[str, Any]]:
     """Phase 4 Req 19.3/19.4 — anchors mapped for a stencil owner.
@@ -1170,7 +1176,13 @@ _PHOTO_MEDIA_TYPES = {
     "gif": "image/gif",
     "webp": "image/webp",
 }
-_PHOTO_HEADERS = {"Cache-Control": "public, max-age=86400"}
+_PHOTO_HEADERS = {
+    "Cache-Control": "public, max-age=86400",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-XSS-Protection": "1; mode=block",
+}
 
 
 def _photo_model(resource: str):
@@ -1192,7 +1204,7 @@ async def get_photo(slug: str) -> Response:
     try:
         clean_slug = photos.validate_slug(slug)
     except photos.InvalidSlug as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from None
     path = photos.existing_path(clean_slug)
     if path is None:
         raise HTTPException(status_code=404, detail="No photo uploaded for this record.")
@@ -1220,7 +1232,7 @@ async def upload_photo(
     try:
         photos.store_bytes(slug, data, file.content_type)
     except photos.InvalidPhoto as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from None
 
     photo_url = f"{settings.api_prefix}/photos/{slug}"
     row.photo_url = photo_url
@@ -1254,7 +1266,7 @@ async def get_blueprint(slug: str) -> Response:
     try:
         clean_slug = photos.validate_slug(slug)
     except photos.InvalidSlug as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from None
     path = photos.existing_path(clean_slug, base_dir=photos.BLUEPRINT_DIR)
     if path is None:
         raise HTTPException(status_code=404, detail="No blueprint uploaded for this record.")
@@ -1281,7 +1293,7 @@ async def upload_blueprint(
     try:
         photos.store_bytes(slug, data, file.content_type, base_dir=photos.BLUEPRINT_DIR)
     except photos.InvalidPhoto as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from None
 
     blueprint_url = f"{settings.api_prefix}/blueprints/{slug}"
     row.blueprint_url = blueprint_url
@@ -1330,8 +1342,8 @@ async def reveal_credential(
     row = await _credential_row(session, resource, item_id)
     try:
         secret = bitwarden_client.get_secrets_client().get_secret(row.bw_secret_id)
-    except bitwarden_client.BitwardenNotConfigured:
-        raise HTTPException(status_code=503, detail="Bitwarden is not configured.")
+    except bitwarden_client.BitwardenNotConfigured as exc:
+        raise HTTPException(status_code=503, detail="Bitwarden is not configured.") from exc
     return {"username": row.admin_username, "password": secret["value"]}
 
 
@@ -1347,8 +1359,8 @@ async def regenerate_credential(
         client = bitwarden_client.get_secrets_client()
         new_value = bitwarden_client.generate_password()
         secret = client.regenerate_secret(row.bw_secret_id, new_value)
-    except bitwarden_client.BitwardenNotConfigured:
-        raise HTTPException(status_code=503, detail="Bitwarden is not configured.")
+    except bitwarden_client.BitwardenNotConfigured as exc:
+        raise HTTPException(status_code=503, detail="Bitwarden is not configured.") from exc
     return {"username": row.admin_username, "password": secret["value"]}
 
 
@@ -1386,7 +1398,7 @@ async def _automation_row(session: AsyncSession, resource: str, item_id: int):
     return row
 
 
-def _automation_project_id() -> Optional[int]:
+def _automation_project_id() -> int | None:
     return settings.semaphore_project_id or None
 
 
@@ -1420,8 +1432,8 @@ async def automation_templates(
         raise HTTPException(status_code=503, detail="Semaphore project is not configured.")
     try:
         client = semaphore_client.get_semaphore_client()
-    except semaphore_client.SemaphoreNotConfigured:
-        raise HTTPException(status_code=503, detail="Semaphore is not configured.")
+    except semaphore_client.SemaphoreNotConfigured as exc:
+        raise HTTPException(status_code=503, detail="Semaphore is not configured.") from exc
     return await client.list_templates(project_id)
 
 
@@ -1448,8 +1460,8 @@ async def automation_launch(
         raise HTTPException(status_code=503, detail="Semaphore project is not configured.")
     try:
         client = semaphore_client.get_semaphore_client()
-    except semaphore_client.SemaphoreNotConfigured:
-        raise HTTPException(status_code=503, detail="Semaphore is not configured.")
+    except semaphore_client.SemaphoreNotConfigured as exc:
+        raise HTTPException(status_code=503, detail="Semaphore is not configured.") from exc
     return await client.launch_task(
         project_id, int(template_id), inventory_id=int(row.semaphore_host_id)
     )
@@ -1466,8 +1478,8 @@ async def automation_task_status(
         raise HTTPException(status_code=503, detail="Semaphore project is not configured.")
     try:
         client = semaphore_client.get_semaphore_client()
-    except semaphore_client.SemaphoreNotConfigured:
-        raise HTTPException(status_code=503, detail="Semaphore is not configured.")
+    except semaphore_client.SemaphoreNotConfigured as exc:
+        raise HTTPException(status_code=503, detail="Semaphore is not configured.") from exc
     return await client.get_task(project_id, task_id)
 
 
@@ -1482,8 +1494,8 @@ async def automation_task_output(
         raise HTTPException(status_code=503, detail="Semaphore project is not configured.")
     try:
         client = semaphore_client.get_semaphore_client()
-    except semaphore_client.SemaphoreNotConfigured:
-        raise HTTPException(status_code=503, detail="Semaphore is not configured.")
+    except semaphore_client.SemaphoreNotConfigured as exc:
+        raise HTTPException(status_code=503, detail="Semaphore is not configured.") from exc
     return await client.get_task_output(project_id, task_id)
 
 
@@ -1501,9 +1513,9 @@ async def stencil_library_categories(
     try:
         return stencil_sources.list_categories(source)
     except stencil_sources.UnknownSource as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from None
     except stencil_sources.SourceUnavailable as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=str(exc)) from None
 
 
 @router.get("/stencil-library/categories/{category}/files")
@@ -1515,11 +1527,11 @@ async def stencil_library_files(
     try:
         files = stencil_sources.list_files(source, category)
     except stencil_sources.UnknownSource as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from None
     except stencil_sources.UnknownCategory as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from None
     except stencil_sources.SourceUnavailable as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=str(exc)) from None
     return [{"name": f.name, "size": f.size} for f in files]
 
 
@@ -1532,9 +1544,9 @@ def _convert_and_save_previews(raw_path: Path) -> tuple[str, list[dict[str, str]
     try:
         shapes = stencil_library.convert_stencil(raw_path)
     except stencil_library.ConversionUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=str(exc)) from None
     except stencil_library.ConversionFailed as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
     token = stencil_library.new_preview_token()
     try:
@@ -1566,14 +1578,10 @@ async def stencil_library_fetch(
     """
     try:
         entry = stencil_sources.resolve_file(source, category, file)
-    except (
-        stencil_sources.UnknownSource,
-        stencil_sources.UnknownCategory,
-        FileNotFoundError,
-    ) as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    except (stencil_sources.UnknownSource, stencil_sources.UnknownCategory, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except stencil_sources.SourceUnavailable as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=str(exc)) from None
 
     download_dir = Path(tempfile.mkdtemp(prefix="stencil_fetch_"))
     try:
@@ -1583,7 +1591,7 @@ async def stencil_library_fetch(
             )
             resp.raise_for_status()
         except httpx.HTTPError as exc:
-            raise HTTPException(status_code=502, detail=f"Could not download '{entry.name}': {exc}")
+            raise HTTPException(status_code=502, detail=f"Could not download '{entry.name}': {exc}") from None
         raw_path = download_dir / Path(entry.name).name
         raw_path.write_bytes(resp.content)
 
@@ -1618,7 +1626,7 @@ async def stencil_library_vendor_product_lines(vendor: str) -> list[dict[str, st
     try:
         return vendor_stencils.list_product_lines(vendor)
     except vendor_stencils.UnknownVendor as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from None
 
 
 @router.post("/stencil-library/vendors/{vendor}/product-lines/{product_line}/files")
@@ -1629,9 +1637,9 @@ async def stencil_library_vendor_files(vendor: str, product_line: str) -> list[s
     try:
         return vendor_stencils.fetch_and_extract(vendor, product_line)
     except (vendor_stencils.UnknownVendor, vendor_stencils.UnknownProductLine) as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from None
     except vendor_stencils.DownloadFailed as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=str(exc)) from None
 
 
 @router.post("/stencil-library/vendors/{vendor}/product-lines/{product_line}/convert")
@@ -1647,7 +1655,7 @@ async def stencil_library_vendor_convert(
     try:
         raw_path = vendor_stencils.resolve_extracted_file(vendor, product_line, file)
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     token, shapes_out = _convert_and_save_previews(raw_path)
     return {
@@ -1668,7 +1676,7 @@ async def stencil_library_preview(token: str, filename: str) -> Response:
     try:
         path = stencil_library.preview_path(token, filename)
     except stencil_library.InvalidPreviewRef as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from None
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Preview not found")
     return Response(content=path.read_bytes(), media_type="image/svg+xml", headers=_SVG_HEADERS)
@@ -1696,7 +1704,7 @@ async def port_candidates(
             session, source_type, source_id, source_port_kind, source_port_id
         )
     except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -1717,7 +1725,7 @@ PROMOTED_FACT_KEYS = {"cpu_cores", "memory_mb", "os_distribution"}
 
 
 def build_facts_payload(
-    existing_ansible_facts: Optional[dict], facts: dict[str, Any]
+    existing_ansible_facts: dict | None, facts: dict[str, Any]
 ) -> dict[str, Any]:
     """Requirement 21.1/21.2/21.3 — split an incoming facts payload into the
     update dict `ingest_facts` hands to `crud.update_item`.
@@ -1735,7 +1743,7 @@ def build_facts_payload(
     merged_blob.update(facts)
     payload: dict[str, Any] = {k: v for k, v in facts.items() if k in PROMOTED_FACT_KEYS}
     payload["ansible_facts"] = merged_blob
-    payload["last_fact_sync_at"] = datetime.now(timezone.utc)
+    payload["last_fact_sync_at"] = datetime.now(UTC)
     return payload
 
 
@@ -1813,7 +1821,7 @@ async def ingest_generic_entity_facts(
 # ---------------------------------------------------------------------------
 @router.post("/os-data/sync")
 async def sync_os_data(
-    products: Optional[list[str]] = Body(None, embed=True),
+    products: list[str] | None = Body(None, embed=True),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     """Populate OsFamily/OsVersion from endoflife.date. ``products`` lets an

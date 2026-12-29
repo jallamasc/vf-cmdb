@@ -7,9 +7,8 @@ Goes through the public `crud.create_item`/`update_item`/`delete_item` path
 (not the module directly) since that's how the hook is actually reached in
 production, and it also exercises the changelog ("auto_sync" source).
 """
-from sqlalchemy import select
-
 import pytest
+from sqlalchemy import select
 
 from app import crud, models
 

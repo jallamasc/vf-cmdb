@@ -16,7 +16,6 @@ at all, rather than being exposed-but-unused-by-convention.
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Optional
 
 from app.config import settings
 
@@ -50,9 +49,9 @@ class SecretsClient:
 
     def __init__(
         self,
-        organization_id: Optional[str] = None,
-        access_token: Optional[str] = None,
-        project_id: Optional[str] = None,
+        organization_id: str | None = None,
+        access_token: str | None = None,
+        project_id: str | None = None,
         sdk_client=None,
     ):
         self.organization_id = organization_id or settings.bw_organization_id

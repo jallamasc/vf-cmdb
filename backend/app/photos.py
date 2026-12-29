@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Optional
 
 # Storage directory: backend/static/photos/. Resolved relative to this file
 # so it is stable regardless of the process working directory.
@@ -69,7 +68,7 @@ class InvalidPhoto(ValueError):
     large."""
 
 
-def ensure_photo_dir(base_dir: Optional[Path] = None) -> None:
+def ensure_photo_dir(base_dir: Path | None = None) -> None:
     # NOTE: default is resolved here (not as `base_dir: Path = PHOTO_DIR`)
     # so tests that monkeypatch the module-level PHOTO_DIR/BLUEPRINT_DIR
     # constants are honored — a bound default parameter value would freeze
@@ -87,7 +86,7 @@ def validate_slug(slug: str) -> str:
     return cleaned
 
 
-def _detect_extension(data: bytes, content_type: Optional[str]) -> Optional[str]:
+def _detect_extension(data: bytes, content_type: str | None) -> str | None:
     if content_type:
         ext = _EXT_BY_CONTENT_TYPE.get(content_type.lower())
         if ext:
@@ -98,7 +97,7 @@ def _detect_extension(data: bytes, content_type: Optional[str]) -> Optional[str]
     return None
 
 
-def existing_path(slug: str, base_dir: Optional[Path] = None) -> Optional[Path]:
+def existing_path(slug: str, base_dir: Path | None = None) -> Path | None:
     """The on-disk file for a slug, whichever extension it was stored with."""
     slug = validate_slug(slug)
     base_dir = base_dir or PHOTO_DIR
@@ -111,8 +110,8 @@ def existing_path(slug: str, base_dir: Optional[Path] = None) -> Optional[Path]:
 def store_bytes(
     slug: str,
     data: bytes,
-    content_type: Optional[str] = None,
-    base_dir: Optional[Path] = None,
+    content_type: str | None = None,
+    base_dir: Path | None = None,
 ) -> Path:
     """Validate + write an uploaded photo, overwriting any previous copy
     (including one saved under a different extension)."""

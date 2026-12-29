@@ -11,9 +11,10 @@ Revision ID: 0019_room_blueprints
 Revises: 0018_field_visibility_overrides
 Create Date: 2026-09-06
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0019_room_blueprints"
 down_revision = "0018_field_visibility_overrides"

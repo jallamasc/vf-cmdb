@@ -15,9 +15,10 @@ Revision ID: 0033_datacenter_theme_name
 Revises: 0032_ip_assignment_flag
 Create Date: 2026-09-08
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0033_datacenter_theme_name"
 down_revision = "0032_ip_assignment_flag"

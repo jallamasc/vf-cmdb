@@ -38,7 +38,7 @@ async def _topology(session):
     )
     session.add_all([src, ifB, ifC])
     await session.commit()
-    return dict(nd=nd.id, src=src.id, ifB=ifB.id, ifC=ifC.id)
+    return {"nd": nd.id, "src": src.id, "ifB": ifB.id, "ifC": ifC.id}
 
 
 @pytest.mark.asyncio

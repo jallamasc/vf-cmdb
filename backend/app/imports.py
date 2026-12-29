@@ -6,6 +6,12 @@ unknown column, naming/unique conflicts, type errors), then a transactional
 apply that goes through `crud.create_item` so the naming engine, unique claims,
 IP auto-sync and the audit changelog all behave exactly as a UI create.
 A failed apply must write NOTHING (single transaction, rollback on error).
+
+Preview/apply contract (#53): the intra-file duplicate check covers every
+column apply itself would refuse a repeat of — unique-name fields (scoped by
+their parent FK where the model has one, #54), abbreviations and the
+DB-unique columns in ``DB_UNIQUE_SCOPED`` — so a file that previews clean
+also applies clean.
 """
 
 from __future__ import annotations
@@ -251,6 +257,20 @@ def parse_file(content: bytes, filename: str) -> tuple[list[dict[str, Any]], lis
 # ------------------------------------------------------------------------------
 
 
+# Columns whose uniqueness the DB (or an app-layer check) enforces but that
+# ``crud.UNIQUE_NAME_FIELDS`` / ``abbrev.ABBR_FIELDS`` do not already cover.
+# Included in the intra-file duplicate check so preview and apply agree
+# (issue #53): without them, a file repeating a DB-unique value previews as
+# valid and then dies on apply with a different message (409 / IntegrityError).
+# The value is the *scope* — the parent-FK column the uniqueness is scoped by,
+# or None for table-wide. No DB constraint is touched here (issue #53 scope).
+DB_UNIQUE_SCOPED: dict[type, dict[str, str | None]] = {
+    models.Vlan: {"vlan_id": "site_id"},  # uq_vlan_site_vlanid + crud._validate_vlan_unique
+    models.EntityTypeDef: {"slug": None},  # uq_entity_type_defs_slug
+    models.FieldTypeDef: {"slug": None},  # uq_field_type_defs_slug
+}
+
+
 def unique_scoped_fields(model) -> dict[str, str | None]:
     """Column keys whose values the app layer actually enforces as unique.
 
@@ -266,6 +286,8 @@ def unique_scoped_fields(model) -> dict[str, str | None]:
         the same ``name`` under different parents are legitimate).
       * ``abbrev.ABBR_FIELDS`` — the global abbreviation-registry path
         (always table-wide).
+      * ``DB_UNIQUE_SCOPED`` above — DB-unique columns so preview and apply
+        agree (issue #53).
       * ``EntityFieldDef.unique_scope != "none"`` — the unique-claims path
         (ADR-002 §4, ``crud._validate_generic_entity``). It only ever names
         GenericEntity attribute keys, which are never import columns, so it
@@ -280,6 +302,7 @@ def unique_scoped_fields(model) -> dict[str, str | None]:
     abbr_field = abbrev.ABBR_FIELDS.get(model)
     if abbr_field is not None:
         scoped.setdefault(abbr_field, None)
+    scoped.update(DB_UNIQUE_SCOPED.get(model, {}))
     return scoped
 
 
@@ -586,8 +609,9 @@ async def apply_import(
     errors = []
     seen_unique = {}
     # Intra-file duplicate checking is restricted to unique-scoped fields
-    # (#48) — non-unique columns legitimately repeat across rows. Parent
-    # awareness (#54): a parent-scoped column is not file-wide unique.
+    # (#48) — non-unique columns legitimately repeat across rows. The map
+    # also covers DB-unique columns (#53, so apply's rejection message is
+    # the same one preview showed) and is parent-aware (#54).
     unique_scopes = unique_scoped_fields(model)
     # We'll run within a transaction; caller should have started one.
     for i, raw in enumerate(raw_rows):
@@ -617,7 +641,7 @@ async def apply_import(
             else:
                 payload[key] = None
         # Check intra-batch duplicates — unique-scoped fields only (#48),
-        # parent-aware (#54).
+        # parent-aware (#54), covering DB-unique columns (#53).
         for key, value in payload.items():
             if value is None or key not in unique_scopes:
                 continue

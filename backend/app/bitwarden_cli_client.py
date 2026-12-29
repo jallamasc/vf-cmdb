@@ -69,8 +69,8 @@ def _run_bw(args: list[str], input_data: Optional[str] = None) -> str:
                 "Bitwarden vault is locked. Unlock it with `bw unlock` or set BW_SESSION."
             )
         if "Not found" in stderr or "No such" in stderr:
-            raise BitwardenItemNotFound(f"Item not found: {stderr}")
-        raise BitwardenCLIError(f"`bw` command failed: {stderr}")
+            raise BitwardenItemNotFound("Item not found.")
+        raise BitwardenCLIError("`bw` command failed.")
 
 
 class BitwardenCLIClient:

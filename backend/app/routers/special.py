@@ -1404,7 +1404,10 @@ async def resolve_bitwarden_ref(
     except bitwarden_cli_client.BitwardenItemNotFound:
         raise HTTPException(status_code=404, detail="Referenced Bitwarden item or collection not found.")
     except bitwarden_cli_client.BitwardenCLIError as exc:
-        raise HTTPException(status_code=500, detail=f"Bitwarden CLI error: {exc}")
+        # Never surface raw `bw` stderr (paths, arguments) to the client.
+        raise HTTPException(
+            status_code=500, detail="Bitwarden CLI operation failed."
+        ) from exc
     return {"username": credential["username"], "password": credential["password"]}
 
 # Phase 5 Task 39 — Automation_Tab proxy endpoints (Requirement 31).

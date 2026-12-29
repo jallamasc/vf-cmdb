@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, date
-from typing import Optional
+from typing import Optional, Any
 
 from sqlalchemy import (
     Boolean,
@@ -1477,6 +1477,13 @@ class EntityFieldDef(Base):
         Integer, nullable=False, default=0, server_default="0"
     )
     reference_target_type: Mapped[Optional[str]] = mapped_column(String(60))
+    max_len: Mapped[Optional[int]] = mapped_column(Integer)
+    regex: Mapped[Optional[str]] = mapped_column(String(300))
+    enum_values: Mapped[Optional[list]] = mapped_column(JSONB)
+    default_value: Mapped[Optional[Any]] = mapped_column(JSONB)
+    unique_scope: Mapped[str] = mapped_column(String(10), nullable=False, default="none", server_default="none")
+    visible_in: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    immutable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
 
 class FieldVisibilityOverride(Base):

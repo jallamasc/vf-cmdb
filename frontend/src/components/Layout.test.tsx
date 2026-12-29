@@ -35,7 +35,7 @@ describe("Layout — navigation icons (Req 6.1)", () => {
 
   it("renders an icon next to every section header", () => {
     wrap();
-    expect(screen.getByText("Reference").querySelector("svg")).toBeTruthy();
-    expect(screen.getByText("Networking & IPAM").querySelector("svg")).toBeTruthy();
+    expect(screen.getByText("Reference / Admin").querySelector("svg")).toBeTruthy();
+    expect(screen.getByText("Network & IPAM").querySelector("svg")).toBeTruthy();
   });
 });

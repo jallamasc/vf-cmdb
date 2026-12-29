@@ -1,11 +1,41 @@
 # Virtualfactor IT CMDB - Session State
 ## Living Document - Read on Every Interaction
 
-**Last Updated**: 2026-09-10 (Current session)
-**Project Phase**: Phase 6 ("Data Quality & Hardware Intelligence") COMPLETE. The `deploy-and-auto-update` feature (deploy-anywhere from pre-built ghcr.io images + in-app version awareness + one-click/notify-and-apply update) is COMPLETE — FEAT-002..005 all shipped.
-**Status**: ✅ Phases 1-5 shipped and stable. Phase 6 fully implemented, tested, and verified. `deploy-and-auto-update` shipped (backend version/update endpoints, frontend version footer + update badge, pull-not-build host script + systemd `.path`/`.timer`, CI build/release workflows → ghcr.io, Quadlet repoint, and docs). HEAD on `master` after this round is `0b7b9d0` (the FEAT-005 docs commit; working tree otherwise carries only pre-existing unrelated changes, not pushed — this checkout has no configured push target; see "Everything below this section" for the full Phase 1-5 history, which is stale in its specifics — e.g. paths/ports — but the architecture/decisions remain valid). Open work tracked in the backlog spec `.kiro/specs/backlog/tasks.md`.
+**Last Updated**: 2026-12-29 (wave 1 of the parallel-delivery program)
+**Project Phase**: Post-Phase-6. Wave 1 of the ticket-per-branch delivery program landed — see the 2026-12-29 section immediately below.
+**Status**: ✅ Phases 1-5 shipped and stable. Phase 6 fully implemented, tested, and verified. `deploy-and-auto-update` shipped.
 
 **Work organization (2026-12-28)**: how work is filed is now written down in `docs/WORKFLOW.md` — Project (Hermes `vf-cmdb` + kanban board `vf-cmdb`) → Ticket (GitHub issue `#N`) → Spec/ADR → Branch `feature/<N>-<slug>` → Worktree `.worktrees/<N>-<slug>` → Thread `vf-cmdb: #<N> <slug>`. Open tickets: **#23** ADR-002 migration 0038, **#24** PXE/UEFI provisioning. Stale feature branches archived under `archive/*`; `main` archived as `archive/main-initial`. The backlog registry below (`.kiro/specs/backlog/tasks.md`) is unchanged — open an issue when an item is picked up.
+
+---
+
+## 🆕 (2026-12-29): Wave 1 of the ticket-per-branch delivery program — 6 PRs merged
+
+Five work packets were built in parallel in isolated worktrees (`.worktrees/<N>-<slug>`),
+each with its own test database, then triple-checked by independent reviewers
+(spec conformance · fresh test/build re-run · security/quality) before merging.
+`master` HEAD after the wave is `2f72dcc`.
+
+| PR | Issue | What landed |
+|----|-------|-------------|
+| #36 | #25 | **CI test workflow** (`.github/workflows/ci.yml`): backend pytest on postgres:16 + `alembic upgrade head` smoke, frontend `npm run build` + vitest, on every PR and master push. |
+| #39 | #38 | **Flaky-test fix**: the AG Grid popup-editor integration test raced `stopEditingWhenCellsLoseFocus`; retry added and the option commit is now driven deterministically. |
+| #41 | #27 | **UI redesign foundation**: design tokens (light+dark), new app shell, grouped navigation covering every spec area (placeholder routes), state primitives, a11y fixes (skip link, `aria-hidden`, focus-visible rings, AA muted token `#5f6b7d`). |
+| #42 | #26 | **Security & quality hardening**: `SecurityHeadersMiddleware` + static-response headers, ruff clean (55 → 0), CORS credentials off, lockfile audit (20 → 2 advisories), precise `IntegrityError` assertions. Accepted risks + follow-ups tracked in #40. |
+| #37 | #34 | **Bitwarden CLI credential refs**: on-demand `bw` resolution for `bitwarden_collection_ref`, never persisted or logged, 503 when missing/locked, mocked-transport tests, docs. |
+| #43 | #23 | **ADR-002 migration 0038**: `domains`, `naming_rules`, `label_templates`, `unique_claims`, polymorphic `ports`; `entity_field_defs` constraint columns; cable TIA-606-D columns; `generic_entities.domain_id`; `power_outlets` load link; ENTITY_REGISTRY + generic-CRUD enforcement (422s), `unique_claims` 409 with next-free-sequence, retired values stay blocked, naming-rule dry-run; freeze rule documented. Fixed a real bug: the immutable check compared the row against itself via the identity map. |
+
+**Verification**: full backend suite 443 passed / 1 skipped; frontend suite 411 passed; migration
+`0037 → 0038` clean on an existing database; every PR green on GitHub Actions before squash-merge.
+
+**Next (wave 2, tickets already open)**: #29 reports export · #30 bulk CSV/XLSX import ·
+#31 network topology diagram · #32 change alerts · #33 multi-site · #35 backup automation ·
+#28 per-screen UI redesign · #40 hardening follow-ups. #24 (PXE/UEFI provisioning) stays
+parked until the wave-2 wishlist lands.
+
+> Blocker hit at the end of wave 1: the delegation inference key hit its budget cap
+> (`HTTP 429 — Budget has been exceeded`), so the remaining crews could not be dispatched
+> and the last two fix rounds had to be finished by the coordinator in-conversation.
 
 ---
 

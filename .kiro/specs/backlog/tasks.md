@@ -71,17 +71,25 @@ yet, and why*. See `design.md` for the section conventions.
 
 ## Future enhancements (wishlist)
 
-1. Bitwarden CLI (`bw`) auto-fetch of credentials from stored `bitwarden_ref`
-   references (never store the secret itself in the DB).
+> Every wishlist item below is now filed as a GitHub issue (the live registry) — wave 2:
+> #29 reports export · #30 bulk CSV/XLSX import · #31 network topology diagram ·
+> #32 change alerts · #33 multi-site · #35 backup automation. RBAC stays deliberately
+> unfiled (hard rule: no auth unless explicitly requested). UI follow-up: #28 per-screen
+> redesign; hardening follow-ups: #40.
+
+1. ~~Bitwarden CLI (`bw`) auto-fetch of credentials from stored `bitwarden_ref`
+   references (never store the secret itself in the DB).~~ **SHIPPED 2026-12-29** —
+   issue #34 / PR #37 (`bitwarden_cli_client.py` + `bitwarden_resolver.py`,
+   `GET /api/v1/bitwarden-ref/{resource}/{id}/resolve`; secrets are never persisted or logged).
 2. Multi-site expansion beyond the single "Home" site (the schema is already
-   multi-site capable).
-3. Custom reports — PDF / Excel export of inventory.
+   multi-site capable). → **#33**
+3. Custom reports — PDF / Excel export of inventory. → **#29**
 4. Role-Based Access Control (read-only vs. admin). Note the hard rule: no auth
-   is added unless explicitly requested.
-5. Network topology diagram — visual map of connections.
-6. Alert system — email / Slack notifications on changes.
-7. Backup automation — scheduled database backups.
-8. Bulk CSV / Excel import.
+   is added unless explicitly requested. — **deliberately unfiled**
+5. Network topology diagram — visual map of connections. → **#31**
+6. Alert system — email / Slack notifications on changes. → **#32**
+7. Backup automation — scheduled database backups. → **#35**
+8. Bulk CSV / Excel import. → **#30**
 
 ## Archived (uncommitted work preserved, not in the repo's chain)
 
@@ -103,6 +111,10 @@ yet, and why*. See `design.md` for the section conventions.
 
 ## Shipped but was untracked
 
+- **Wave 1 of the ticket-per-branch program SHIPPED (2026-12-29).** #25 CI test workflow
+  (PR #36) · #38 flaky AG Grid popup-editor test (PR #39) · #27 UI redesign foundation
+  (PR #41) · #26 security & quality hardening (PR #42) · #34 Bitwarden CLI credential refs
+  (PR #37) · #23 ADR-002 migration 0038 (PR #43). See `SESSION_STATE.md`'s 2026-12-29 section.
 - **`rack-back-and-cabling` (FEAT-6) SHIPPED.** All implementation tasks are
   done and verified (dual-face rack view, Visio Café stencil library
   cache-first + manual upload, port-to-port cabling with polymorphic port

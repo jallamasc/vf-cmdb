@@ -333,8 +333,19 @@ export default function Topology() {
                       <g
                         key={node.id}
                         transform={`translate(${pos.x},${pos.y})`}
-                        className="cursor-pointer hover:opacity-90"
+                        className="cursor-pointer hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                        role="link"
+                        tabIndex={0}
+                        aria-label={`${node.type}: ${node.label}`}
                         onClick={() => handleNodeClick(node)}
+                        onKeyDown={(e) => {
+                          // Keyboard equivalent of the click: Enter/Space opens the
+                          // same device detail route (WCAG 2.2 AA keyboard access).
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleNodeClick(node);
+                          }
+                        }}
                         data-testid={`node-${node.id}`}
                       >
                         <circle

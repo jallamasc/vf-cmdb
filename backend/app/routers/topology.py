@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..database import get_session
 from ..registry import ENTITY_REGISTRY
+from ..ports import _alias_set
 
 router = APIRouter(tags=["topology"])
 
@@ -32,6 +33,11 @@ EDGE_KIND_CABLE = "cable"
 EDGE_KIND_INTERFACE = "interface"
 EDGE_KIND_VM_HOST = "vm_host"
 EDGE_KIND_VLAN = "vlan"
+
+# Hard cap on the rows any single edge query may materialise. Edge derivation is
+# bounded by the node set actually returned, and this is the belt-and-braces
+# ceiling on top of it (the node cap cannot exceed 10 000).
+_EDGE_ROW_CAP = 10000
 
 # Mapping slug -> model
 DEVICE_MODELS = {slug: ENTITY_REGISTRY[slug] for slug in DEVICE_SLUGS if slug in ENTITY_REGISTRY}
@@ -348,11 +354,46 @@ async def _interface_edges(
     node_key_to_id: dict[tuple[str, int], str],
 ) -> list[dict[str, Any]]:
     """Return edges derived from DeviceInterface connected_* fields."""
-    edges = []
-    stmt = select(models.DeviceInterface)
+    if not node_key_to_id:
+        return []
+
+    # Group node keys by slug
+    ids_by_slug: dict[str, set[int]] = {}
+    for slug, id_ in node_key_to_id.keys():
+        ids_by_slug.setdefault(slug, set()).add(id_)
+
+    # Build list of (type_string, id) tuples for all possible type spellings
+    type_id_tuples = []
+    network_ids = ids_by_slug.get("network-devices", set())
+    for slug, ids in ids_by_slug.items():
+        aliases = _alias_set(slug)
+        for alias in aliases:
+            for id_ in ids:
+                type_id_tuples.append((alias, id_))
+
+    # Build WHERE condition
+    from sqlalchemy import or_, tuple_
+    condition = or_(
+        tuple_(models.DeviceInterface.owner_device_type, models.DeviceInterface.owner_device_id).in_(type_id_tuples),
+        tuple_(models.DeviceInterface.connected_device_type, models.DeviceInterface.connected_device_id).in_(type_id_tuples),
+    )
+    # Include legacy network_device_id fallback
+    if network_ids:
+        condition = or_(
+            condition,
+            models.DeviceInterface.owner_device_type.is_(None) & models.DeviceInterface.network_device_id.in_(network_ids),
+        )
+
+    stmt = (
+        select(models.DeviceInterface)
+        .where(condition)
+        .order_by(models.DeviceInterface.id)
+        .limit(_EDGE_ROW_CAP)
+    )
     result = await session.execute(stmt)
     ifaces = result.scalars().all()
-    
+
+    edges = []
     for iface in ifaces:
         # Determine owner
         from ..ports import interface_owner
@@ -366,7 +407,7 @@ async def _interface_edges(
         if owner_key not in node_key_to_id:
             continue
         src_id = node_key_to_id[owner_key]
-        
+
         # Connected device
         if iface.connected_device_type and iface.connected_device_id:
             target_slug = _canonical_slug(iface.connected_device_type)
@@ -374,6 +415,9 @@ async def _interface_edges(
                 target_key = (target_slug, iface.connected_device_id)
                 if target_key in node_key_to_id:
                     tgt_id = node_key_to_id[target_key]
+                    # Filter self-loop edges
+                    if src_id == tgt_id:
+                        continue
                     edges.append({
                         "id": f"interface-{iface.id}",
                         "kind": EDGE_KIND_INTERFACE,
@@ -389,11 +433,31 @@ async def _vm_host_edges(
     node_key_to_id: dict[tuple[str, int], str],
 ) -> list[dict[str, Any]]:
     """Return edges from VirtualMachine to host PhysicalServer."""
-    edges = []
-    stmt = select(models.VirtualMachine)
+    if not node_key_to_id:
+        return []
+
+    # Bound the query to the node set actually being returned: only VMs that are
+    # in the graph AND whose host is too can ever produce an edge, so the scan is
+    # capped by the node limit instead of walking the whole table (a request with
+    # limit=1 used to read every VM row).
+    vm_ids = {i for slug, i in node_key_to_id if slug == "virtual-machines"}
+    host_ids = {i for slug, i in node_key_to_id if slug == "physical-servers"}
+    if not vm_ids or not host_ids:
+        return []
+
+    stmt = (
+        select(models.VirtualMachine)
+        .where(
+            models.VirtualMachine.id.in_(vm_ids),
+            models.VirtualMachine.host_server_id.in_(host_ids),
+        )
+        .order_by(models.VirtualMachine.id)
+        .limit(_EDGE_ROW_CAP)
+    )
     result = await session.execute(stmt)
     vms = result.scalars().all()
-    
+
+    edges = []
     for vm in vms:
         if not vm.host_server_id:
             continue

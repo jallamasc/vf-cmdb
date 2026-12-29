@@ -335,3 +335,52 @@ async def test_self_loop_cable_edge(session):
     edges = await get_edges(session, nodes, [EDGE_KIND_CABLE])
     # Self‑loop cable should be filtered out
     assert len(edges) == 0
+
+
+@pytest.mark.asyncio
+async def test_interface_self_loop_is_filtered(session):
+    """An interface connected back to its own owner must not produce an edge.
+
+    The write path already refuses a self-connecting cable (crud raises 400), so
+    this row is inserted directly — the point is that edge derivation is safe
+    even if such a row exists (imports, legacy data, a future write path).
+    """
+    nd = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW"})
+    session.add(
+        models.DeviceInterface(
+            network_device_id=nd.id,
+            port_number=1,
+            connected_device_type="network-devices",
+            connected_device_id=nd.id,
+        )
+    )
+    await session.flush()
+
+    nodes = await get_nodes(session)
+    edges = await get_edges(session, nodes, [EDGE_KIND_INTERFACE])
+    assert edges == []
+
+
+@pytest.mark.asyncio
+async def test_vm_host_edges_are_bounded_to_the_node_set(session):
+    """Edge derivation never walks VMs outside the returned node set.
+
+    This is the regression guard for the unbounded edge scan: a request whose
+    node set excludes a VM must not produce (or even read) an edge for it.
+    """
+    host = await crud.create_item(session, models.PhysicalServer, {"vf_long_name": "SRV"})
+    vm_in = await crud.create_item(
+        session, models.VirtualMachine, {"vf_long_name": "VM-IN", "host_server_id": host.id}
+    )
+    vm_out = await crud.create_item(
+        session, models.VirtualMachine, {"vf_long_name": "VM-OUT", "host_server_id": host.id}
+    )
+
+    nodes = [
+        n for n in await get_nodes(session) if n["id"] != f"virtual-machines-{vm_out.id}"
+    ]
+    edges = await get_edges(session, nodes, [EDGE_KIND_VM_HOST])
+
+    sources = {e["source"] for e in edges}
+    assert f"virtual-machines-{vm_in.id}" in sources
+    assert f"virtual-machines-{vm_out.id}" not in sources

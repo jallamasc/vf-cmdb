@@ -133,4 +133,27 @@ describe("Topology page", () => {
     fireEvent.click(nodeGroup!);
     expect(mockNavigate).toHaveBeenCalledWith("/devices/network_devices/123");
   });
+
+  it("navigates on Enter/Space from the keyboard (WCAG 2.2 AA)", async () => {
+    (api.topology as any).mockResolvedValue({
+      nodes: [
+        { id: "network-devices-456", type: "network-devices", label: "Switch", site_id: 1, rack_id: 1, rack_unit: 10, device_type: "network-devices" },
+      ],
+      edges: [],
+    });
+    render(
+      <MemoryRouter>
+        <Topology />
+      </MemoryRouter>
+    );
+    const nodeGroup = (await waitFor(() => screen.getByTestId('node-network-devices-456'))).closest("g")!;
+    expect(nodeGroup.getAttribute("tabindex")).toBe("0");
+
+    fireEvent.keyDown(nodeGroup, { key: "Enter" });
+    expect(mockNavigate).toHaveBeenCalledWith("/devices/network_devices/456");
+
+    mockNavigate.mockClear();
+    fireEvent.keyDown(nodeGroup, { key: " " });
+    expect(mockNavigate).toHaveBeenCalledWith("/devices/network_devices/456");
+  });
 });

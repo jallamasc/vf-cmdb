@@ -15,9 +15,10 @@ Revision ID: 0035_power_outlet_section
 Revises: 0034_building_structured_code
 Create Date: 2026-09-08
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0035_power_outlet_section"
 down_revision = "0034_building_structured_code"

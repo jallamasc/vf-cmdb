@@ -16,9 +16,10 @@ Revision ID: 0034_building_structured_code
 Revises: 0033_datacenter_theme_name
 Create Date: 2026-09-08
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0034_building_structured_code"
 down_revision = "0033_datacenter_theme_name"

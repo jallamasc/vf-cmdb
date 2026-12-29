@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Optional
 
 import httpx
 from fastapi import HTTPException
@@ -99,7 +98,7 @@ class SyncResult:
         }
 
 
-async def fetch_product(product_slug: str, client: Optional[httpx.AsyncClient] = None) -> dict:
+async def fetch_product(product_slug: str, client: httpx.AsyncClient | None = None) -> dict:
     """The ``"result"`` object from ``GET /api/v1/products/{slug}``.
 
     ``client`` is injectable (mirrors ``semaphore_client.SemaphoreClient``'s
@@ -120,7 +119,7 @@ async def fetch_product(product_slug: str, client: Optional[httpx.AsyncClient] =
 async def sync_products(
     session: AsyncSession,
     products: list[str] | None = None,
-    client: Optional[httpx.AsyncClient] = None,
+    client: httpx.AsyncClient | None = None,
 ) -> SyncResult:
     """Requirement 12.1 — populate OsFamily/OsVersion from endoflife.date
     for each product slug in *products* (defaults to CURATED_PRODUCTS).

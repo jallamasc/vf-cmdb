@@ -4,7 +4,7 @@ Feature: phase-4-ux-graphical-views. Covers Requirement 21.1 (JSONB
 catch-all), 21.2 (promoted columns, in addition to the blob), 21.3
 (last_fact_sync_at stamping).
 """
-from datetime import datetime, timezone
+from datetime import datetime
 
 import pytest
 from fastapi import HTTPException

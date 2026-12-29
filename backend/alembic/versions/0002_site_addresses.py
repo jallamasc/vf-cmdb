@@ -19,10 +19,11 @@ Revision ID: 0002_site_addresses
 Revises: 0001_initial
 Create Date: 2026-07-22
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
 from sqlalchemy.dialects.postgresql import JSONB
+
+from alembic import op
 
 revision = "0002_site_addresses"
 down_revision = "0001_initial"

@@ -11,7 +11,6 @@ record types (case-insensitively). It also centralises:
 from __future__ import annotations
 
 import re
-from typing import Optional
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -69,7 +68,7 @@ def validate_charset(value: str, field: str = "abbreviation") -> None:
         )
 
 
-def validate_max_length_bounds(value: Optional[int]) -> None:
+def validate_max_length_bounds(value: int | None) -> None:
     """Naming-convention modifications (item 1) — a `LookupMixin` row's own
     `max_length` must be within the 1-9 range the frontend's dropdown
     offers. Raises HTTP 422 otherwise. A `None` value (not yet set) is
@@ -84,7 +83,7 @@ def validate_max_length_bounds(value: Optional[int]) -> None:
 
 
 def validate_abbreviation_length(
-    value: str, max_length: Optional[int], field: str = "abbreviation"
+    value: str, max_length: int | None, field: str = "abbreviation"
 ) -> None:
     """Naming-convention modifications (item 1/9) — make `max_length`
     actually mean something: reject an abbreviation/code longer than the
@@ -103,7 +102,7 @@ def validate_abbreviation_length(
         )
 
 
-def apply_case(value: str, case_enforcement: Optional[str]) -> str:
+def apply_case(value: str, case_enforcement: str | None) -> str:
     """Normalise *value* according to the record-type case setting."""
     if value is None:
         return value
@@ -149,8 +148,8 @@ def preview_abbreviation(full_name: str, trim_mode: str, case_enforcement: str) 
 # Registry synchronisation
 # ---------------------------------------------------------------------------
 async def _conflict(
-    session: AsyncSession, value: str, entity_type: str, entity_id: Optional[int]
-) -> Optional[models.AbbreviationRegistry]:
+    session: AsyncSession, value: str, entity_type: str, entity_id: int | None
+) -> models.AbbreviationRegistry | None:
     stmt = select(models.AbbreviationRegistry).where(
         func.lower(models.AbbreviationRegistry.abbreviation) == value.lower()
     )
@@ -164,10 +163,10 @@ async def _conflict(
 async def disambiguate(
     session: AsyncSession,
     base: str,
-    max_length: Optional[int] = None,
-    case_enforcement: Optional[str] = "lowercase",
-    entity_type: Optional[str] = None,
-    entity_id: Optional[int] = None,
+    max_length: int | None = None,
+    case_enforcement: str | None = "lowercase",
+    entity_type: str | None = None,
+    entity_id: int | None = None,
 ) -> str:
     """Round 4 — extracted out of ``suggest_abbreviation`` so a caller that
     already has a deterministic, STRUCTURED base value (e.g. Building's
@@ -199,11 +198,11 @@ async def disambiguate(
 async def suggest_abbreviation(
     session: AsyncSession,
     full_name: str,
-    max_length: Optional[int] = None,
+    max_length: int | None = None,
     trim_mode: str = "consonants",
-    case_enforcement: Optional[str] = "lowercase",
-    entity_type: Optional[str] = None,
-    entity_id: Optional[int] = None,
+    case_enforcement: str | None = "lowercase",
+    entity_type: str | None = None,
+    entity_id: int | None = None,
 ) -> str:
     """Bug fix (post-Phase-6 QA) — a GUARANTEED-available abbreviation
     candidate derived from *full_name*. Called by ``crud.py``'s
@@ -231,9 +230,9 @@ async def suggest_abbreviation(
 async def check_available(
     session: AsyncSession,
     value: str,
-    entity_type: Optional[str] = None,
-    entity_id: Optional[int] = None,
-) -> Optional[dict]:
+    entity_type: str | None = None,
+    entity_id: int | None = None,
+) -> dict | None:
     """Return the owning registry row (as dict) if *value* is taken, else None."""
     if not value:
         return None
@@ -253,7 +252,7 @@ async def sync_registry(
     entity_type: str,
     entity_id: int,
     field_name: str,
-    new_value: Optional[str],
+    new_value: str | None,
 ) -> None:
     """Insert / update / delete the registry row owned by (entity_type, id).
 

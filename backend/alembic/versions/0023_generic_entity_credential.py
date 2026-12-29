@@ -13,9 +13,10 @@ Revision ID: 0023_generic_entity_cred
 Revises: 0022_generic_entity_ips
 Create Date: 2026-09-07
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0023_generic_entity_cred"
 down_revision = "0022_generic_entity_ips"

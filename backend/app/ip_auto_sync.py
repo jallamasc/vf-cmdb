@@ -26,7 +26,7 @@ silently touched.
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,7 +35,7 @@ from . import models
 
 # model -> [(interface_name, ipv4_field_or_None, ipv6_field_or_None), ...].
 # The FIRST role listed for a model is its primary one (IpAssignment.is_primary).
-_IP_ROLES: dict[type, list[tuple[str, Optional[str], Optional[str]]]] = {
+_IP_ROLES: dict[type, list[tuple[str, str | None, str | None]]] = {
     models.NetworkDevice: [("management", "management_ipv4", "management_ipv6")],
     models.PhysicalServer: [
         ("management", "management_ipv4", "management_ipv6"),
@@ -57,7 +57,7 @@ _SLUGS: dict[type, str] = {
 }
 
 
-def _to_str(value: Any) -> Optional[str]:
+def _to_str(value: Any) -> str | None:
     return None if value is None else str(value)
 
 
@@ -76,7 +76,7 @@ async def _log(session: AsyncSession, record_id: int, field: str, old: Any, new:
 
 async def _find_assignment(
     session: AsyncSession, slug: str, device_id: int, interface_name: str
-) -> Optional["models.IpAssignment"]:
+) -> models.IpAssignment | None:
     result = await session.execute(
         select(models.IpAssignment).where(
             models.IpAssignment.auto_generated.is_(True),

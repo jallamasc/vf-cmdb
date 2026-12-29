@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from app import bitwarden_client, crud, lifecycle_sync, models, semaphore_client
+from app import bitwarden_client, crud, models, semaphore_client
 from app.config import settings
 
 

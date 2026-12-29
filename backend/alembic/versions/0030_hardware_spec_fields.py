@@ -11,9 +11,10 @@ Revision ID: 0030_hardware_spec_fields
 Revises: 0029_universal_stencil_override
 Create Date: 2026-09-07
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0030_hardware_spec_fields"
 down_revision = "0029_universal_stencil_override"

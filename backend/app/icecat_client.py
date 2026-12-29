@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 
@@ -49,7 +49,7 @@ class IcecatSpec:
 @dataclass
 class IcecatLookupResult:
     found: bool
-    title: Optional[str] = None
+    title: str | None = None
     specs: list[IcecatSpec] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
@@ -100,10 +100,10 @@ class IcecatClient:
 
     def __init__(
         self,
-        username: Optional[str] = None,
-        password: Optional[str] = None,
-        base_url: Optional[str] = None,
-        http_client: Optional[httpx.AsyncClient] = None,
+        username: str | None = None,
+        password: str | None = None,
+        base_url: str | None = None,
+        http_client: httpx.AsyncClient | None = None,
     ):
         self.username = username if username is not None else settings.icecat_username
         self.password = password if password is not None else settings.icecat_password

@@ -12,10 +12,11 @@ Revision ID: 0014_entity_type_defs
 Revises: 0013_field_type_defs
 Create Date: 2026-09-06
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
 from sqlalchemy.dialects.postgresql import JSONB
+
+from alembic import op
 
 revision = "0014_entity_type_defs"
 down_revision = "0013_field_type_defs"

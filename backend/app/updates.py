@@ -27,7 +27,7 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -157,7 +157,7 @@ def write_marker(to_tag: str | None) -> None:
     MARKER.write_text(
         json.dumps(
             {
-                "requested_at": datetime.now(timezone.utc).isoformat(),
+                "requested_at": datetime.now(UTC).isoformat(),
                 "from_version": info.version,
                 "to_tag": to_tag,
             }

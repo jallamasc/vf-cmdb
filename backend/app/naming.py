@@ -9,8 +9,6 @@ The rules encode the Virtualfactor hierarchical convention:
 """
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy import Integer, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,7 +43,7 @@ def _cap_short_name(prefix: str, suffix: str, max_len: int = SHORT_NAME_MAX_LENG
     return f"{prefix[:room]}{suffix}"
 
 
-async def _abbr(session: AsyncSession, model, pk: Optional[int]) -> str:
+async def _abbr(session: AsyncSession, model, pk: int | None) -> str:
     """Return the abbreviation for a lookup row, or '' when not found."""
     if pk is None:
         return ""
@@ -67,12 +65,12 @@ async def site_long_name(session: AsyncSession, site: models.Site) -> str:
 
 async def _short_name_prefix(
     session: AsyncSession,
-    organization_id: Optional[int],
-    cloud_id: Optional[int],
-    region_id: Optional[int],
-    campus_id: Optional[int],
-    building_id: Optional[int] = None,
-    floor_section_id: Optional[int] = None,
+    organization_id: int | None,
+    cloud_id: int | None,
+    region_id: int | None,
+    campus_id: int | None,
+    building_id: int | None = None,
+    floor_section_id: int | None = None,
 ) -> str:
     """Round 4 — the shared greedy-packing core of ``site_short_name``,
     extracted so ``auto_site_code`` (below) can compute the exact same
@@ -140,13 +138,13 @@ async def site_short_name(session: AsyncSession, site: models.Site) -> str:
 
 async def auto_site_code(
     session: AsyncSession,
-    organization_id: Optional[int],
-    campus_id: Optional[int],
-    region_id: Optional[int],
-    exclude_site_id: Optional[int] = None,
-    cloud_id: Optional[int] = None,
-    building_id: Optional[int] = None,
-    floor_section_id: Optional[int] = None,
+    organization_id: int | None,
+    campus_id: int | None,
+    region_id: int | None,
+    exclude_site_id: int | None = None,
+    cloud_id: int | None = None,
+    building_id: int | None = None,
+    floor_section_id: int | None = None,
 ) -> str:
     """FEAT-1: derive the automatic site code, e.g. ``vfhmcc1``.
 
@@ -423,7 +421,7 @@ async def generate_power_device(session: AsyncSession, dev: models.PowerDevice) 
 
 
 async def _device_display_name(
-    session: AsyncSession, device_type: Optional[str], device_id: Optional[int]
+    session: AsyncSession, device_type: str | None, device_id: int | None
 ) -> str:
     """Best display name for a polymorphic (type, id) device reference.
 

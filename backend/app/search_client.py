@@ -19,7 +19,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Optional
 
 import httpx
 
@@ -41,9 +40,9 @@ class BraveSearchFailed(RuntimeError):
 class BraveSearchResult:
     title: str
     url: str
-    description: Optional[str] = None
+    description: str | None = None
 
-    def as_dict(self) -> dict[str, Optional[str]]:
+    def as_dict(self) -> dict[str, str | None]:
         return {"title": self.title, "url": self.url, "description": self.description}
 
 
@@ -58,9 +57,9 @@ class BraveSearchClient:
 
     def __init__(
         self,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-        http_client: Optional[httpx.AsyncClient] = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        http_client: httpx.AsyncClient | None = None,
     ):
         self.api_key = api_key if api_key is not None else settings.brave_search_api_key
         self.base_url = base_url if base_url is not None else settings.brave_search_base_url

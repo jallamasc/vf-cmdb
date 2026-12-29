@@ -18,7 +18,7 @@ was exercised.
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 
@@ -42,9 +42,9 @@ class SemaphoreClient:
 
     def __init__(
         self,
-        base_url: Optional[str] = None,
-        api_token: Optional[str] = None,
-        http_client: Optional[httpx.AsyncClient] = None,
+        base_url: str | None = None,
+        api_token: str | None = None,
+        http_client: httpx.AsyncClient | None = None,
     ):
         self.base_url = (base_url if base_url is not None else settings.semaphore_url).rstrip("/")
         self.api_token = api_token if api_token is not None else settings.semaphore_api_token

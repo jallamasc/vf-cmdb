@@ -31,9 +31,10 @@ Revision ID: 0037_physical_asset_theme_names
 Revises: 0036_site_theme_legacy_repair
 Create Date: 2026-09-09
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
+
+from alembic import op
 
 revision = "0037_physical_asset_theme_names"
 down_revision = "0036_site_theme_legacy_repair"

@@ -10,6 +10,8 @@ import pytest
 
 from app.main import app
 from app import crud, models
+from app.database import AsyncSessionLocal
+from app.config import settings
 
 
 # ------------------------------------------------------------------------------
@@ -208,6 +210,11 @@ async def test_apply_csv_rollback_on_error(session):
         # No rows should be persisted
         orgs = await crud.list_items(session, models.Organization, limit=10)
         assert len(orgs) == 0
+        # Also ensure no changelog entries and no unique claims
+        changelog = await crud.list_items(session, models.ChangeLog, limit=100)
+        assert len(changelog) == 0
+        unique_claims = await crud.list_items(session, models.UniqueClaim, limit=100)
+        assert len(unique_claims) == 0
 
 
 async def test_apply_xlsx_success(session):
@@ -259,3 +266,53 @@ async def test_unsupported_file_type(session):
         # Our parse_file raises ValueError, caught and turned into HTTP 400
         assert resp.status_code == 400
         assert "Unsupported file type" in resp.json()["detail"]
+
+
+async def test_crud_create_item_auto_commit_default(session):
+    """Verify that crud.create_item with default auto_commit=True commits."""
+    # Create item using default auto_commit=True
+    payload = {"full_name": "Test Org", "abbreviation": "TO"}
+    obj = await crud.create_item(session, models.Organization, payload)
+    # The session should have committed; verify by querying with a new session
+    async with AsyncSessionLocal() as new_session:
+        org = await new_session.get(models.Organization, obj.id)
+        assert org is not None
+        assert org.full_name == "Test Org"
+        # Also verify changelog entry created
+        changelog = await crud.list_items(new_session, models.ChangeLog, limit=10)
+        assert len(changelog) > 0
+        # Verify unique claim entry created (if applicable)
+        unique_claims = await crud.list_items(new_session, models.UniqueClaim, limit=10)
+        # Organization may not have unique claims, but we can still check none created
+        # (optional)
+
+async def test_import_file_size_limit(session, monkeypatch):
+    """File size limit enforced."""
+    monkeypatch.setattr(settings, "import_max_file_bytes", 10)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(["full_name"], [["Acme Corp"]])
+        # Ensure size exceeds limit (len(csv_data) > 10)
+        resp = await client.post(
+            "/api/v1/imports/organizations/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 413
+        assert "exceeds maximum allowed" in resp.json()["detail"]
+
+async def test_import_row_limit(session, monkeypatch):
+    """Row count limit enforced."""
+    monkeypatch.setattr(settings, "import_max_rows", 2)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        # Create CSV with 3 rows (exceeds limit)
+        csv_data = make_csv(
+            ["full_name", "abbreviation"],
+            [["Org1", "O1"], ["Org2", "O2"], ["Org3", "O3"]]
+        )
+        resp = await client.post(
+            "/api/v1/imports/organizations/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 422
+        assert "maximum allowed is 2" in resp.json()["detail"]

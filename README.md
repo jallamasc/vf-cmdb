@@ -267,6 +267,8 @@ Upload CSV or XLSX files to create multiple records at once, with column mapping
   Beta Labs,BETA,Research division
   ```
 
+* **Limits**: Files are limited to 10 MiB and 10 000 rows by default; these values can be changed via the `IMPORT_MAX_FILE_BYTES` and `IMPORT_MAX_ROWS` environment variables.
+
 ---
 
 ## Data import & the WLAN correction

@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException
 
 from . import crud, models
+from .config import settings
 from .registry import ENTITY_REGISTRY
 
 logger = logging.getLogger(__name__)
@@ -320,12 +321,26 @@ async def preview_import(
     if model is None:
         raise ValueError(f"Unknown entity slug: {slug}")
     
+    # File size guard
+    if len(content) > settings.import_max_file_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File size ({len(content)} bytes) exceeds maximum allowed ({settings.import_max_file_bytes} bytes)"
+        )
+
     # Parse file
     try:
         raw_rows = parse_file(content, filename)
     except Exception as e:
         raise ValueError(f"Failed to parse file: {e}")
-    
+
+    # Row count guard
+    if len(raw_rows) > settings.import_max_rows:
+        raise HTTPException(
+            status_code=422,
+            detail=f"File contains {len(raw_rows)} rows, maximum allowed is {settings.import_max_rows}"
+        )
+
     if not raw_rows:
         return {"total_rows": 0, "valid_rows": 0, "errors": [], "rows": []}
     
@@ -393,8 +408,23 @@ async def apply_import(
     if model is None:
         raise ValueError(f"Unknown entity slug: {slug}")
     
+    # File size guard
+    if len(content) > settings.import_max_file_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File size ({len(content)} bytes) exceeds maximum allowed ({settings.import_max_file_bytes} bytes)"
+        )
+
     # Parse file
     raw_rows = parse_file(content, filename)
+
+    # Row count guard
+    if len(raw_rows) > settings.import_max_rows:
+        raise HTTPException(
+            status_code=422,
+            detail=f"File contains {len(raw_rows)} rows, maximum allowed is {settings.import_max_rows}"
+        )
+
     if not raw_rows:
         return {"imported": 0, "failed": 0, "errors": []}
     

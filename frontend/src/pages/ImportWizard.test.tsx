@@ -110,9 +110,9 @@ describe("ImportWizard", () => {
     );
     // Wait for mapping table to render
     await waitFor(() =>
-      expect(screen.getByText('full_name')).toBeInTheDocument()
+      expect(screen.getAllByText('full_name')).toHaveLength(2)
     );
-    expect(screen.getByText('Mapped')).toBeInTheDocument();
+    expect(screen.getAllByText('Mapped')).toHaveLength(2);
   });
 
   it("shows errors in preview step", async () => {

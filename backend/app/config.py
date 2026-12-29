@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     app_name: str = "Virtualfactor IT CMDB"
     api_prefix: str = "/api/v1"
     cors_origins: str = "*"
+    # Bulk import limits
+    import_max_file_bytes: int = 10_485_760  # 10 MiB
+    import_max_rows: int = 10_000
 
     # Bitwarden Secrets Manager (Phase 5 Task 33, Req 27.1) — an
     # administrator's existing Organization/Project + a machine account

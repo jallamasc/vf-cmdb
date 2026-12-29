@@ -1,3 +1,5 @@
+Closes #<!-- issue number — see docs/WORKFLOW.md -->
+
 ## Summary
 <!-- What does this PR change and why? -->
 

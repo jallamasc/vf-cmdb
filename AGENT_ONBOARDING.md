@@ -33,6 +33,9 @@ reflects the current code rather than a stale snapshot.
 
 ---
 
+> **How work is filed** (issue → branch → worktree → thread, labels, naming): read
+> `docs/WORKFLOW.md` before opening a branch or a chat thread on this project.
+
 ## Order of operations for a new session
 
 1. **Clone / pull** the repo (GitHub is the source of truth):

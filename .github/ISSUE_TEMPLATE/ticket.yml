@@ -1,0 +1,47 @@
+name: Ticket
+description: A packet of work — one issue, one branch, one PR.
+title: ""
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What is true when this is done?
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: Spec / ADR
+      description: Path in the repo (e.g. .kiro/specs/<feature>/ or docs/adr/ADR-00N-*.md)
+      placeholder: .kiro/specs/<feature>/
+    validations:
+      required: false
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Bullet list of what is in, and what is explicitly out.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance
+      description: Checks / tests / evidence that prove it is done.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - backend
+        - frontend
+        - deploy
+        - provisioning
+        - ai
+        - data-model
+    validations:
+      required: true

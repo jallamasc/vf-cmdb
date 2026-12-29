@@ -206,3 +206,50 @@ async def test_filters(session):
     edges = await get_edges(session, nodes, [EDGE_KIND_CABLE])
     # Edge should be excluded because one endpoint missing from node set
     assert len(edges) == 0
+@pytest.mark.asyncio
+async def test_topology_limit(session):
+    """Limit parameter caps the number of nodes returned."""
+    # Create three network devices
+    nd1 = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW1"})
+    nd2 = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW2"})
+    nd3 = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW3"})
+    nodes = await get_nodes(session, limit=2)
+    assert len(nodes) == 2
+    # Ensure nodes are sorted by id (ascending)
+    node_ids = [n["id"] for n in nodes]
+    sorted_ids = sorted(node_ids)
+    assert node_ids == sorted_ids
+    # Ensure the two smallest ids are returned (since limit picks first after sorting)
+    all_ids = [f"network-devices-{nd1.id}", f"network-devices-{nd2.id}", f"network-devices-{nd3.id}"]
+    expected = sorted(all_ids)[:2]
+    assert set(node_ids) == set(expected)
+
+@pytest.mark.asyncio
+async def test_cable_edge_no_double_count(session):
+    """Cable with both new (a_port_id/b_port_id) and legacy (port_a_*/port_b_*) columns yields a single edge."""
+    nd1 = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW1"})
+    nd2 = await crud.create_item(session, models.NetworkDevice, {"vf_long_name": "SW2"})
+    port1 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd1.id,
+        "port_name": "eth0",
+        "port_kind": "rj45",
+    })
+    port2 = await crud.create_item(session, models.Port, {
+        "owner_type": "network-devices",
+        "owner_id": nd2.id,
+        "port_name": "eth0",
+        "port_kind": "rj45",
+    })
+    cable = await crud.create_item(session, models.Cable, {
+        "a_port_id": port1.id,
+        "b_port_id": port2.id,
+        "port_a_type": "network-devices",
+        "port_a_id": nd1.id,
+        "port_b_type": "network-devices",
+        "port_b_id": nd2.id,
+        "label": "double columns",
+    })
+    nodes = await get_nodes(session)
+    edges = await get_edges(session, nodes, [EDGE_KIND_CABLE])
+    assert len(edges) == 1

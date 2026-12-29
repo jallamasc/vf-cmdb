@@ -142,6 +142,7 @@ async def _fetch_device_nodes(
     if rack_id is not None and has_rack:
         stmt = stmt.where(model.rack_id == rack_id)
     
+    stmt = stmt.order_by(model.id)
     result = await session.execute(stmt)
     rows = result.all()
     
@@ -206,8 +207,9 @@ async def get_nodes(
     rack_id: int | None = None,
     device_type: str | None = None,
     edge_kinds: list[str] | None = None,
+    limit: int = 5000,
 ) -> list[dict[str, Any]]:
-    """Return all nodes matching the filters."""
+    """Return all nodes matching the filters, limited to `limit` nodes."""
     nodes = []
     selected_slugs = [device_type] if device_type and device_type in DEVICE_SLUGS else DEVICE_SLUGS
     
@@ -218,6 +220,11 @@ async def get_nodes(
     if edge_kinds and EDGE_KIND_VLAN in edge_kinds:
         nodes.extend(await _fetch_vlan_nodes(session))
     
+    # Ensure deterministic ordering
+    nodes.sort(key=lambda n: n['id'])
+    # Apply cap
+    if len(nodes) > limit:
+        nodes = nodes[:limit]
     return nodes
 
 
@@ -432,9 +439,10 @@ async def topology(
         [EDGE_KIND_CABLE, EDGE_KIND_INTERFACE, EDGE_KIND_VM_HOST, EDGE_KIND_VLAN],
         description="Which edge kinds to include",
     ),
+    limit: int = Query(5000, ge=1, le=10000, description="Maximum number of nodes to return (capped at 10000)"),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     """Return the network topology graph (nodes + edges)."""
-    nodes = await get_nodes(session, site_id, rack_id, device_type, edge_kind)
+    nodes = await get_nodes(session, site_id, rack_id, device_type, edge_kind, limit)
     edges = await get_edges(session, nodes, edge_kind)
     return {"nodes": nodes, "edges": edges}

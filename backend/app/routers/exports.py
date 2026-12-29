@@ -4,6 +4,16 @@
 entity through the same ``crud.list_items``/``crud.to_dict`` path the listing
 grid uses, so the header row always matches what the UI shows. PDF is a
 deliberate follow-up (no reportlab/weasyprint dependency here).
+
+Filter semantics (they are NOT the grid's): every row of the entity is loaded
+through ``crud.list_items(limit=EXPORT_LIMIT)`` and the filters are applied in
+Python afterwards, so ``q`` is a plain case-insensitive *substring* match over
+every column value — unlike the grid's subsequence-fuzzy client-side search,
+the two can disagree. ``site_id``/``rack_id`` are exact matches honoured only
+when the entity actually has that column (otherwise they are ignored).
+
+CSV is streamed row by row; XLSX is built up in memory before the first byte
+is sent (bounded by the same ``EXPORT_LIMIT`` cap).
 """
 from __future__ import annotations
 
@@ -38,6 +48,10 @@ _CONTENT_TYPES = {
 # dicts, UUIDs, …) is stringified below rather than raising mid-download.
 _SCALARS = (int, float, bool, str, bytes, datetime, date, time, timedelta)
 
+# Leading characters that make Excel/LibreOffice interpret a cell as a
+# formula; see ``_cell`` for the single-quote neutralisation.
+_RISKY_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
 
 def _cell(value: Any) -> Any:
     """Coerce a single ``to_dict`` value into a spreadsheet-safe cell."""
@@ -47,10 +61,18 @@ def _cell(value: Any) -> Any:
         # Excel refuses tz-aware datetimes; the DB's timestamps are all UTC.
         return value.replace(tzinfo=None)
     if isinstance(value, _SCALARS):
-        return value
-    if isinstance(value, (dict, list)):
-        return json.dumps(value)
-    return str(value)
+        cell: Any = value
+    elif isinstance(value, (dict, list)):
+        cell = json.dumps(value)
+    else:
+        cell = str(value)
+    if isinstance(cell, str) and cell.startswith(_RISKY_PREFIXES):
+        # Formula-injection defence: Excel/LibreOffice treat a cell starting
+        # with these characters as a live formula ("=cmd|' /C calc'!A0" would
+        # execute on open). Prefixing with a single quote forces the whole
+        # value to stay inert text in both the CSV and XLSX writers.
+        cell = "'" + cell
+    return cell
 
 
 def _columns(model) -> list[str]:
@@ -95,10 +117,12 @@ async def export_resource(
 ) -> StreamingResponse:
     """Download a full resource listing as CSV or XLSX.
 
-    Optional filters mirror the listing UI: ``site_id``/``rack_id`` (exact
-    match, honoured only when the entity has that column) and ``q`` (a
-    case-insensitive substring across every column value, like the grid's
-    search box).
+    Filters (applied in Python AFTER ``crud.list_items(limit=5000)`` — see the
+    module docstring): ``site_id``/``rack_id`` exact matches, honoured only
+    when the entity actually has that column (ignored otherwise, so passing
+    ``?site_id=1`` on e.g. ``brands`` still returns every row); and ``q``, a
+    plain case-insensitive substring across every column value — unlike the
+    grid's subsequence-fuzzy client search, so the two can disagree.
     """
     model = ENTITY_REGISTRY.get(slug)
     if model is None:
@@ -107,9 +131,13 @@ async def export_resource(
     items = await crud.list_items(session, model, limit=EXPORT_LIMIT)
     rows = [crud.to_dict(i) for i in items]
 
-    if site_id is not None:
+    # Only honour site/rack filters on entities that actually have the column
+    # (crud._columns idiom) — otherwise "ignore the filter" is the honest
+    # behaviour, matching the documented contract.
+    columns = _columns(model)
+    if site_id is not None and "site_id" in columns:
         rows = [r for r in rows if r.get("site_id") == site_id]
-    if rack_id is not None:
+    if rack_id is not None and "rack_id" in columns:
         rows = [r for r in rows if r.get("rack_id") == rack_id]
     needle = q.strip().lower()
     if needle:

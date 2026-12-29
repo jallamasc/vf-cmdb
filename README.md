@@ -312,12 +312,22 @@ listing grid shows:
 
     GET /api/v1/exports/physical-servers?format=xlsx
 
-Optional filters, matching the listing UI: `site_id`, `rack_id` (exact match,
-honoured when the entity has that column) and `q` (case-insensitive substring
-across every column, like the grid's search box). The response is streamed
-with `Content-Disposition: attachment; filename="<slug>-<date>.<ext>"`. The
-listing toolbar's "Export CSV / Export XLSX" buttons hit this endpoint. PDF
+Optional filters: `site_id`, `rack_id` (exact match — honoured **only when
+the entity actually has that column**; passed on an entity without it they
+are ignored) and `q` (a plain case-insensitive **substring** across every
+column). The filters are applied in Python *after*
+`crud.list_items(limit=5000)`, so `q` is NOT the grid's subsequence-fuzzy
+client search — the two can disagree on edge cases. The listing toolbar's
+"Export CSV / Export XLSX" buttons hit this endpoint with the grid's current
+search text and site/rack scope. CSV is streamed row by row; XLSX is built
+up in memory before the download starts (bounded by the same 5000-row cap).
+The response carries
+`Content-Disposition: attachment; filename="<slug>-<date>.<ext>"`. PDF
 export is a planned follow-up.
+
+Cell values beginning with `=`, `+`, `-`, `@`, tab or CR are prefixed with a
+single quote on download, so spreadsheet input cannot be smuggled in as a
+live formula ("CSV injection").
 
 ---
 

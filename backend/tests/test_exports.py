@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import csv
 import io
+import zipfile
 from datetime import date
 from typing import AsyncIterator
+from xml.etree import ElementTree
 
 import httpx
 import openpyxl
@@ -109,6 +111,86 @@ async def test_site_id_filter_is_respected(client, session):
     name_col = rows[0].index("id")
     assert data[0][name_col] == str(ws_in.id)
     assert data[0][name_col] != str(ws_out.id)
+
+
+async def test_rack_id_filter_is_respected(client, session):
+    rack = models.Rack(code="AA01")
+    session.add(rack)
+    await session.commit()
+    await session.refresh(rack)
+
+    pdu_in = await crud.create_item(
+        session, models.PowerDevice, {"rack_id": rack.id, "device_type": "pdu"}
+    )
+    pdu_out = await crud.create_item(
+        session, models.PowerDevice, {"device_type": "pdu"}
+    )
+
+    resp = await client.get(f"/api/v1/exports/power-devices?format=csv&rack_id={rack.id}")
+    assert resp.status_code == 200
+    rows = list(csv.reader(io.StringIO(resp.text)))
+    data = rows[1:]
+    assert len(data) == 1
+    id_col = rows[0].index("id")
+    assert data[0][id_col] == str(pdu_in.id)
+    assert data[0][id_col] != str(pdu_out.id)
+
+
+async def test_site_id_filter_is_ignored_for_models_without_the_column(client, session):
+    # Brands have no site_id column; per the documented contract such a
+    # filter is ignored, so the export still returns every row (previously it
+    # silently returned zero rows).
+    await _brand(session, "Dell", "DEL")
+    await _brand(session, "HPE", "HPE")
+
+    filtered = await client.get("/api/v1/exports/brands?format=csv&site_id=1")
+    plain = await client.get("/api/v1/exports/brands?format=csv")
+    assert filtered.status_code == plain.status_code == 200
+    assert filtered.text == plain.text
+    rows = list(csv.reader(io.StringIO(filtered.text)))
+    assert len(rows[1:]) == 2
+
+
+_FORMULA_PAYLOAD = "=cmd|' /C calc'!A0"
+
+
+async def test_csv_export_neutralises_formula_injection(client, session):
+    # Regression (security review #29): a row value starting with '=' must not
+    # become a live formula when the CSV is opened in Excel/LibreOffice.
+    await _brand(session, _FORMULA_PAYLOAD, "DEL")
+
+    resp = await client.get("/api/v1/exports/brands?format=csv")
+    assert resp.status_code == 200
+    rows = list(csv.reader(io.StringIO(resp.text)))
+    full_name = rows[0].index("full_name")
+    cell = rows[1][full_name]
+    assert cell.startswith("'")
+    assert cell == "'" + _FORMULA_PAYLOAD
+    # csv quoting means the raw line can never carry a bare leading '='.
+    data_line = resp.text.splitlines()[1]
+    assert not data_line.startswith("=")
+
+
+async def test_xlsx_export_neutralises_formula_injection(client, session):
+    await _brand(session, _FORMULA_PAYLOAD, "DEL")
+
+    resp = await client.get("/api/v1/exports/brands?format=xlsx")
+    assert resp.status_code == 200
+
+    # Assert on the sheet XML itself (unzipped bytes), not just on openpyxl's
+    # parsed cell values — a formula would appear as an <f> element there.
+    with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+        sheet_name = next(n for n in zf.namelist() if n.startswith("xl/worksheets/"))
+        sheet_xml = zf.read(sheet_name)
+    root = ElementTree.fromstring(sheet_xml)
+    tags = {el.tag.rsplit("}", 1)[-1] for el in root.iter()}
+    assert "f" not in tags, sheet_xml
+
+    # The value survived as inert text, with the leading quote intact.
+    wb = openpyxl.load_workbook(io.BytesIO(resp.content))
+    ws = wb.active
+    full_name_col = [c.value for c in ws[1]].index("full_name")
+    assert ws.cell(row=2, column=full_name_col + 1).value == "'" + _FORMULA_PAYLOAD
 
 
 async def test_unknown_slug_returns_404(client):

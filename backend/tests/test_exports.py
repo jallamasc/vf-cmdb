@@ -1,15 +1,22 @@
-"""Issue #29 — inventory export endpoint (CSV + XLSX).
+"""Issues #29 (CSV + XLSX) and #70 (PDF) — inventory export endpoint.
 
 Hits the real ASGI app via httpx's ASGITransport against the test Postgres
 (the ``session`` fixture re-points the app's session factory at it), asserting
 status, content type, Content-Disposition, the header row, row counts and the
 optional listing filters (``q``, ``site_id``).
+
+The PDF (issue #70) is asserted on the bytes fpdf2 emits: ``%PDF-`` magic,
+content type/disposition, and — after decompressing the content streams — the
+seeded row values, which appear as core-font ``Tj`` strings. That extraction
+(``_pdf_text``) is deliberately naive: no pdfminer dependency, just zlib.
 """
 from __future__ import annotations
 
 import csv
 import io
+import re
 import zipfile
+import zlib
 from datetime import date
 from typing import AsyncIterator
 from xml.etree import ElementTree
@@ -21,6 +28,17 @@ import pytest_asyncio
 
 from app import crud, models
 from app.main import app
+
+
+def _pdf_text(body: bytes) -> str:
+    """Naively extract the text fpdf2 drew: decompress every stream."""
+    chunks = []
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", body, re.S):
+        try:
+            chunks.append(zlib.decompress(m.group(1).rstrip(b"\r\n")))
+        except zlib.error:
+            chunks.append(m.group(1))
+    return b" ".join(chunks).decode("latin-1", "ignore")
 
 
 @pytest_asyncio.fixture
@@ -193,7 +211,67 @@ async def test_xlsx_export_neutralises_formula_injection(client, session):
     assert ws.cell(row=2, column=full_name_col + 1).value == "'" + _FORMULA_PAYLOAD
 
 
+async def test_pdf_export_status_content_type_disposition_and_body(client, session):
+    dell = await _brand(session, "Dell", "DEL")
+    resp = await client.get("/api/v1/exports/brands?format=pdf")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("application/pdf")
+    assert resp.headers["content-disposition"] == (
+        f'attachment; filename="brands-{date.today().isoformat()}.pdf"'
+    )
+    body = resp.content
+    assert body.startswith(b"%PDF-")
+    assert len(body) > 100  # a real document, not an empty shell
+
+    text = _pdf_text(body)
+    # A report, not a dump (issue #70): resource title, generated-at line and
+    # the visible-grid header columns are all drawn, and the seeded value is
+    # really rendered as text (extractable), not just stored in the PDF.
+    assert "Brands inventory" in text
+    assert "Generated at" in text
+    assert "full_name" in text and "abbreviation" in text
+    assert dell.full_name in text
+
+
+async def test_pdf_site_id_filter_is_respected(client, session):
+    site = models.Site()
+    session.add(site)
+    await session.commit()
+    await session.refresh(site)
+
+    # Racks have few enough columns that a 5-char code is never truncated by
+    # the per-column elision, so the codes are safely greppable in the text.
+    session.add(models.Rack(code="AAIN", site_id=site.id))
+    session.add(models.Rack(code="AAOUT"))
+    await session.commit()
+
+    resp = await client.get(f"/api/v1/exports/racks?format=pdf&site_id={site.id}")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("application/pdf")
+    text = _pdf_text(resp.content)
+    assert "AAIN" in text
+    assert "AAOUT" not in text
+    # The applied scope is reported in the title block.
+    assert f"site_id={site.id}" in text
+
+
+async def test_pdf_export_neutralises_control_characters(client, session):
+    # Issue #70 — a control character must not corrupt the core-font text
+    # stream / layout; it is stripped, but the visible value survives.
+    await _brand(session, "Dell\tTAB\x07Bell", "DEL")
+
+    resp = await client.get("/api/v1/exports/brands?format=pdf")
+    assert resp.status_code == 200
+    text = _pdf_text(resp.content)
+    assert "DellTABBell" in text
+    assert "\x07" not in text and "\t" not in text
+
+
 async def test_unknown_slug_returns_404(client):
     resp = await client.get("/api/v1/exports/not-a-resource?format=csv")
+    assert resp.status_code == 404
+    assert "Unknown resource" in resp.json()["detail"]
+
+    resp = await client.get("/api/v1/exports/not-a-resource?format=pdf")
     assert resp.status_code == 404
     assert "Unknown resource" in resp.json()["detail"]

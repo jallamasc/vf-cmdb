@@ -244,6 +244,10 @@ describe("EntityGrid — Export control (issue #29)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Export XLSX" }));
     expect(api.downloadExport).toHaveBeenCalledWith("patch-panels", "xlsx", { q: "" });
+
+    // Issue #70 — PDF joins the export control with the same params.
+    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(api.downloadExport).toHaveBeenCalledWith("patch-panels", "pdf", { q: "" });
   });
 
   // Issue #29 review — filter parity: the export must carry the grid's
@@ -314,13 +318,17 @@ describe("EntityGrid — Export control (issue #29)", () => {
 
     const csvBtn = screen.getByRole("button", { name: "Export CSV" }) as HTMLButtonElement;
     const xlsxBtn = screen.getByRole("button", { name: "Export XLSX" }) as HTMLButtonElement;
+    // Issue #70 — the PDF button obeys the same disabled-on-dataSource rule.
+    const pdfBtn = screen.getByRole("button", { name: "Export PDF" }) as HTMLButtonElement;
     expect(csvBtn.disabled).toBe(true);
     expect(xlsxBtn.disabled).toBe(true);
+    expect(pdfBtn.disabled).toBe(true);
+    expect(pdfBtn.title).toMatch(/whole table, not the slice shown/);
     expect(csvBtn.title).toMatch(/whole table, not the slice shown/);
     expect(api.downloadExport).not.toHaveBeenCalled();
   });
 
-  it("exposes the two choices inside one accessible group", async () => {
+  it("exposes the three choices (CSV/XLSX/PDF) inside one accessible group", async () => {
     (api.list as any).mockResolvedValue([]);
     wrap(<EntityGrid resource="brands" title="Brands" columns={COLUMNS} />);
     expect(

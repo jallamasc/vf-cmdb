@@ -568,6 +568,22 @@ export default function EntityGrid({
             >
               Export XLSX
             </button>
+            {/* Issue #70 — PDF joins CSV/XLSX; same params, same disabled-on-
+                dataSource rule as the other two buttons. */}
+            <button
+              onClick={() =>
+                api.downloadExport(resource, "pdf", { q: search, ...listParams })
+              }
+              disabled={dataSource != null}
+              title={
+                dataSource != null
+                  ? "Export is not available on this filtered tab: it would download the whole table, not the slice shown. Whole-table exports live on the entity's own listing page."
+                  : undefined
+              }
+              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Export PDF
+            </button>
           </div>
           <button
             onClick={handleAutoFit}

@@ -1,9 +1,8 @@
-"""Inventory export endpoints (issue #29) — CSV + XLSX downloads.
+"""Inventory export endpoints (issue #29, #70) — CSV + XLSX + PDF downloads.
 
-``GET /exports/{slug}?format=csv|xlsx`` streams every row of a registered
+``GET /exports/{slug}?format=csv|pdf|xlsx`` streams every row of a registered
 entity through the same ``crud.list_items``/``crud.to_dict`` path the listing
-grid uses, so the header row always matches what the UI shows. PDF is a
-deliberate follow-up (no reportlab/weasyprint dependency here).
+grid uses, so the header row always matches what the UI shows.
 
 Filter semantics (they are NOT the grid's): every row of the entity is loaded
 through ``crud.list_items(limit=EXPORT_LIMIT)`` and the filters are applied in
@@ -12,20 +11,26 @@ every column value — unlike the grid's subsequence-fuzzy client-side search,
 the two can disagree. ``site_id``/``rack_id`` are exact matches honoured only
 when the entity actually has that column (otherwise they are ignored).
 
-CSV is streamed row by row; XLSX is built up in memory before the first byte
-is sent (bounded by the same ``EXPORT_LIMIT`` cap).
+CSV is streamed row by row; XLSX and PDF are built up in memory before the
+first byte is sent (bounded by the same ``EXPORT_LIMIT`` cap). The PDF
+(issue #70) is a formatted report — title with the active scope, generated-at
+timestamp, a bordered table with a repeating header and page numbers — built
+with fpdf2, a pure-Python dependency requiring no system libraries.
 """
 from __future__ import annotations
 
 import csv
 import io
 import json
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Iterator
 
 import openpyxl
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
+from fpdf import FPDF
+from fpdf.fonts import FontFace
+from fpdf.table import Table
 from sqlalchemy import inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,6 +46,7 @@ EXPORT_LIMIT = 5000
 
 _CONTENT_TYPES = {
     "csv": "text/csv; charset=utf-8",
+    "pdf": "application/pdf",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
 
@@ -106,10 +112,109 @@ def _xlsx_iter(columns: list[str], rows: list[dict]) -> Iterator[bytes]:
     yield buf.getvalue()
 
 
+class _ReportPDF(FPDF):
+    """A4-landscape report with a centred ``Page n of m`` footer (issue #70)."""
+
+    def footer(self) -> None:
+        self.set_y(-15)
+        self.set_font("helvetica", "I", 8)
+        self.cell(0, 10, f"Page {self.page_no()} of {{nb}}", align="C")
+
+
+def _pdf_text(value: Any) -> str:
+    """Coerce a ``to_dict`` value into a flat, layout-safe PDF string.
+
+    Deliberately NOT HTML/CSV ``_cell`` logic: a PDF has no formula engine, so
+    the Excel quote-prefix defence does not apply — but control characters
+    (NUL, \t, \r, …) must go, because a stray one inside a core-font text
+    stream corrupts the rendered report. fpdf2's core fonts are latin-1, so
+    non-latin-1 characters are dropped rather than raising mid-download.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, datetime) and value.tzinfo is not None:
+        # Report timestamps are UTC, same normalisation as the XLSX writer.
+        value = value.replace(tzinfo=None)
+    if isinstance(value, (dict, list)):
+        text = json.dumps(value)
+    else:
+        text = str(value)
+    return "".join(ch for ch in text if ord(ch) >= 32 and ord(ch) != 127).encode(
+        "latin-1", "ignore"
+    ).decode("latin-1")
+
+
+def _pdf_elide(pdf: _ReportPDF, text: str, max_w: float) -> str:
+    """Truncate ``text`` with a trailing ``...`` so it fits one table cell."""
+    if not text or pdf.get_string_width(text) <= max_w:
+        return text
+    while text and pdf.get_string_width(text + "...") > max_w:
+        text = text[:-1]
+    return text + "..."
+
+
+def _pdf_iter(
+    columns: list[str],
+    rows: list[dict],
+    *,
+    title: str,
+    scope: str,
+    generated_at: datetime,
+) -> Iterator[bytes]:
+    """Build the whole PDF in memory (same shape as the XLSX writer).
+
+    Layout: a title (resource + active scope), a generated-at line, then a
+    bordered table whose header row repeats on every page break. Built with
+    fpdf2 (issue #70) — pure Python, no system libraries, core fonts only.
+    """
+    pdf = _ReportPDF(orientation="L")
+    pdf.alias_nb_pages()
+    # fpdf2 core fonts are latin-1 — keep the metadata string latin-1-safe.
+    pdf.set_title(f"{title} - {generated_at:%Y-%m-%d %H:%M} UTC")
+    pdf.set_author("vf-cmdb")
+    pdf.set_auto_page_break(auto=True, margin=18)
+    pdf.add_page()
+
+    pdf.set_font("helvetica", "B", 14)
+    pdf.cell(0, 10, title, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("helvetica", "", 9)
+    pdf.cell(
+        0,
+        6,
+        f"Generated at {generated_at:%Y-%m-%d %H:%M:%S} UTC · {scope}",
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+    pdf.ln(4)
+
+    col_w = pdf.epw / len(columns) if columns else pdf.epw
+    table = Table(
+        pdf,
+        col_widths=([col_w] * len(columns)) or None,
+        width=pdf.epw,
+        line_height=5,
+        text_align="LEFT",
+        padding=1.5,
+        headings_style=FontFace(emphasis="BOLD", fill_color=(229, 231, 235)),
+    )
+    data_row = table.row()
+    for c in columns:
+        data_row.cell(_pdf_elide(pdf, str(c), col_w - 4))
+    for row in rows:
+        data_row = table.row()
+        for c in columns:
+            data_row.cell(_pdf_elide(pdf, _pdf_text(row.get(c)), col_w - 4))
+    table.render()
+
+    buf = io.BytesIO()
+    pdf.output(buf)
+    yield buf.getvalue()
+
+
 @router.get("/exports/{slug}")
 async def export_resource(
     slug: str,
-    format: str = Query("csv", pattern="^(csv|xlsx)$"),
+    format: str = Query("csv", pattern="^(csv|pdf|xlsx)$"),
     site_id: int | None = None,
     rack_id: int | None = None,
     q: str = "",
@@ -147,10 +252,32 @@ async def export_resource(
     disposition = (
         f'attachment; filename="{slug}-{date.today().isoformat()}.{ext}"'
     )
+    if format == "pdf":
+        # Issue #70 — a report, not a dump: the title names the resource and
+        # the *actively applied* scope (filters the entity actually honours —
+        # an ignored site_id on a site-less model is not reported as scope).
+        applied = []
+        if site_id is not None and "site_id" in columns:
+            applied.append(f"site_id={site_id}")
+        if rack_id is not None and "rack_id" in columns:
+            applied.append(f"rack_id={rack_id}")
+        if q.strip():
+            applied.append(f"q={q.strip()!r}")
+        return StreamingResponse(
+            _pdf_iter(
+                columns,
+                rows,
+                title=f"{slug.replace('-', ' ').title()} inventory",
+                scope="Scope: " + (" · ".join(applied) if applied else "all rows"),
+                generated_at=datetime.now(timezone.utc),
+            ),
+            media_type=_CONTENT_TYPES[format],
+            headers={"Content-Disposition": disposition},
+        )
     return StreamingResponse(
-        _csv_iter(_columns(model), rows)
+        _csv_iter(columns, rows)
         if format == "csv"
-        else _xlsx_iter(_columns(model), rows),
+        else _xlsx_iter(columns, rows),
         media_type=_CONTENT_TYPES[format],
         headers={"Content-Disposition": disposition},
     )

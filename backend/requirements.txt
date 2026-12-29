@@ -11,3 +11,9 @@ psycopg2-binary==2.9.9
 httpx==0.27.0
 bitwarden-sdk==2.1.0
 openpyxl==3.1.5
+# Issue #70 — PDF inventory export. fpdf2 over reportlab: fpdf2 is pure
+# Python with zero mandatory runtime deps (reportlab pulls optional C
+# extensions and a far larger tree), and its built-in table API gives the
+# bordered, repeating-header report layout in a fraction of the code. No
+# system libraries (libjpeg/freetype) are needed because we render no images.
+fpdf2==2.9.0

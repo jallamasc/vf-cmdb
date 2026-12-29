@@ -117,48 +117,127 @@ def map_headers(headers: list[str], model_fields: dict[str, FieldInfo]) -> tuple
 # ------------------------------------------------------------------------------
 
 
-def parse_csv(content: bytes) -> list[dict[str, Any]]:
-    """Parse CSV bytes into a list of dicts, first row as headers."""
+def parse_csv(content: bytes) -> tuple[list[dict[str, Any]], list[str]]:
+    """Parse CSV bytes into a list of dicts, first row as headers.
+    Returns (rows, duplicate_headers)."""
     # Assume UTF-8, fallback to latin-1
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = content.decode("latin-1")
-    reader = csv.DictReader(io.StringIO(text))
+    
+    # Read first line to get headers
+    buf = io.StringIO(text)
+    csv_reader = csv.reader(buf)
+    try:
+        raw_headers = next(csv_reader)
+    except StopIteration:
+        # Empty file
+        return [], []
+    
+    # Detect duplicate headers
+    seen = {}
+    duplicate_headers = []
+    column_indices_to_keep = []  # indices of columns we will keep (first occurrence)
+    cleaned_headers = []
+    for i, h in enumerate(raw_headers):
+        h_str = str(h).strip()
+        if h_str in seen:
+            duplicate_headers.append(h_str)
+            # skip this column
+            continue
+        seen[h_str] = i
+        column_indices_to_keep.append(i)
+        cleaned_headers.append(h_str)
+    
+    # Prepare rows
     rows = []
-    for i, row in enumerate(reader):
-        # Convert empty strings to None
-        clean = {k: (v.strip() if isinstance(v, str) else v) for k, v in row.items()}
-        rows.append(clean)
-    return rows
+    row_count = 0
+    # Process the first row (already consumed)
+    # We'll process rows from the csv_reader (starting from row 2)
+    for row in csv_reader:
+        row_count += 1
+        if row_count > settings.import_max_rows:
+            raise HTTPException(
+                status_code=422,
+                detail=f"File contains at least {row_count} rows, maximum allowed is {settings.import_max_rows}"
+            )
+        data = {}
+        for i, col_idx in enumerate(column_indices_to_keep):
+            if col_idx < len(row):
+                value = row[col_idx]
+                if isinstance(value, str):
+                    value = value.strip()
+                    if value == "":
+                        value = None
+                data[cleaned_headers[i]] = value
+            else:
+                data[cleaned_headers[i]] = None
+        rows.append(data)
+    
+    # Check row count (including first row? Actually first row is headers, not counted)
+    # row_count is number of data rows
+    if row_count > settings.import_max_rows:
+        raise HTTPException(
+            status_code=422,
+            detail=f"File contains {row_count} rows, maximum allowed is {settings.import_max_rows}"
+        )
+    return rows, duplicate_headers
 
 
-def parse_xlsx(content: bytes) -> list[dict[str, Any]]:
-    """Parse XLSX bytes into a list of dicts, first row as headers."""
+def parse_xlsx(content: bytes) -> tuple[list[dict[str, Any]], list[str]]:
+    """Parse XLSX bytes into a list of dicts, first row as headers.
+    Returns (rows, duplicate_headers)."""
     wb = load_workbook(filename=io.BytesIO(content), read_only=True, data_only=True)
     ws = wb.active
-    headers = []
+    
+    # Read first row as headers
+    raw_headers = []
     for cell in next(ws.iter_rows(min_row=1, max_row=1, values_only=True)):
-        headers.append(str(cell).strip() if cell is not None else "")
+        raw_headers.append(str(cell).strip() if cell is not None else "")
+    
+    # Detect duplicate headers
+    seen = {}
+    duplicate_headers = []
+    column_indices_to_keep = []
+    cleaned_headers = []
+    for i, h in enumerate(raw_headers):
+        h_str = h.strip()
+        if h_str in seen:
+            duplicate_headers.append(h_str)
+            continue
+        seen[h_str] = i
+        column_indices_to_keep.append(i)
+        cleaned_headers.append(h_str)
+    
+    # Row count guard (excluding header row)
+    max_data_rows = ws.max_row - 1
+    if max_data_rows > settings.import_max_rows:
+        raise HTTPException(
+            status_code=422,
+            detail=f"File contains {max_data_rows} rows, maximum allowed is {settings.import_max_rows}"
+        )
+    
     rows = []
     for row in ws.iter_rows(min_row=2, values_only=True):
         data = {}
-        for i, cell in enumerate(row):
-            if i >= len(headers):
-                break
-            key = headers[i]
-            value = cell
-            if isinstance(value, str):
-                value = value.strip()
-                if value == "":
-                    value = None
-            data[key] = value
+        for i, col_idx in enumerate(column_indices_to_keep):
+            if col_idx < len(row):
+                value = row[col_idx]
+                if isinstance(value, str):
+                    value = value.strip()
+                    if value == "":
+                        value = None
+                data[cleaned_headers[i]] = value
+            else:
+                data[cleaned_headers[i]] = None
         rows.append(data)
-    return rows
+    return rows, duplicate_headers
 
 
-def parse_file(content: bytes, filename: str) -> list[dict[str, Any]]:
-    """Dispatch based on file extension."""
+def parse_file(content: bytes, filename: str) -> tuple[list[dict[str, Any]], list[str]]:
+    """Dispatch based on file extension.
+    Returns (rows, duplicate_headers)."""
     if filename.endswith(".csv"):
         return parse_csv(content)
     elif filename.endswith(".xlsx") or filename.endswith(".xls"):
@@ -196,12 +275,12 @@ def convert_value(col_type, value):
         try:
             return int(value), None
         except (ValueError, TypeError):
-            return None, f"Must be an integer, got '{value}'"
+            return None, "Must be an integer"
     if isinstance(col_type, (Float, Numeric)):
         try:
             return float(value), None
         except (ValueError, TypeError):
-            return None, f"Must be a number, got '{value}'"
+            return None, "Must be a number"
     if isinstance(col_type, (Boolean,)):
         if isinstance(value, str):
             lower = value.lower()
@@ -209,7 +288,7 @@ def convert_value(col_type, value):
                 return True, None
             if lower in ("false", "no", "0"):
                 return False, None
-            return None, f"Must be true/false, got '{value}'"
+            return None, "Must be true/false"
         return bool(value), None
     if isinstance(col_type, (DateTime, Date, Time)):
         # Leave as string; SQLAlchemy will parse if it's a proper ISO format.
@@ -223,7 +302,7 @@ def convert_value(col_type, value):
             else:
                 return str(ipaddress.ip_network(value, strict=False)), None
         except (ValueError, ipaddress.AddressValueError):
-            return None, f"Invalid IP address/network: '{value}'"
+            return None, "Invalid IP address/network"
     # Default: keep as string
     return str(value), None
 
@@ -261,11 +340,26 @@ async def validate_row(
                 payload[key] = converted
         else:
             payload[key] = None
-        logger.debug("Header %s value %r -> %r", header, value, payload.get(key))
+        logger.debug("Header %s value present (type: %s)", header, type(payload.get(key)).__name__)
     
     # Skip further validation if there are conversion errors
     if errors:
         return errors
+    
+    # Check intra-batch duplicates
+    for key, value in payload.items():
+        if value is None:
+            continue
+        if key not in seen_unique:
+            seen_unique[key] = set()
+        if value in seen_unique[key]:
+            errors.append(RowError(
+                row=row_index,
+                field=key,
+                message=f"Duplicate value for column '{key}' within this file",
+            ))
+        else:
+            seen_unique[key].add(value)
     
     # Sanitize payload (strip computed fields)
     clean = crud.sanitize_payload(model, payload)
@@ -330,7 +424,9 @@ async def preview_import(
 
     # Parse file
     try:
-        raw_rows = parse_file(content, filename)
+        raw_rows, duplicate_headers = parse_file(content, filename)
+    except HTTPException:
+        raise
     except Exception as e:
         raise ValueError(f"Failed to parse file: {e}")
 
@@ -342,7 +438,7 @@ async def preview_import(
         )
 
     if not raw_rows:
-        return {"total_rows": 0, "valid_rows": 0, "errors": [], "rows": []}
+        return {"total_rows": 0, "valid_rows": 0, "errors": [], "rows": [], "duplicate_columns": []}
     
     # Get headers from first raw row keys
     headers = list(raw_rows[0].keys())
@@ -381,6 +477,7 @@ async def preview_import(
         "invalid_rows": len(raw_rows) - valid_rows,
         "column_mapping": {h: mapping.get(h, None) for h in headers},
         "unknown_columns": unknown_headers,
+        "duplicate_columns": duplicate_headers,
         "rows": rows_results,
         "errors": all_errors,
         "summary": {
@@ -388,6 +485,7 @@ async def preview_import(
             "valid": valid_rows,
             "invalid": len(raw_rows) - valid_rows,
             "unknown_columns": len(unknown_headers),
+            "duplicate_columns": len(duplicate_headers),
         }
     }
 
@@ -416,7 +514,7 @@ async def apply_import(
         )
 
     # Parse file
-    raw_rows = parse_file(content, filename)
+    raw_rows, duplicate_headers = parse_file(content, filename)
 
     # Row count guard
     if len(raw_rows) > settings.import_max_rows:
@@ -433,9 +531,12 @@ async def apply_import(
     mapping, unknown = map_headers(headers, fields)
     if unknown:
         logger.warning("Ignoring unknown columns: %s", unknown)
+    if duplicate_headers:
+        logger.warning("Duplicate columns ignored (first occurrence kept): %s", duplicate_headers)
     
     imported = 0
     errors = []
+    seen_unique = {}
     # We'll run within a transaction; caller should have started one.
     for i, raw in enumerate(raw_rows):
         row_num = i + 1
@@ -463,6 +564,22 @@ async def apply_import(
                 payload[key] = converted
             else:
                 payload[key] = None
+        # Check intra-batch duplicates
+        for key, value in payload.items():
+            if value is None:
+                continue
+            if key not in seen_unique:
+                seen_unique[key] = set()
+            if value in seen_unique[key]:
+                err = f"Duplicate value for column '{key}' within this file"
+                errors.append(RowError(
+                    row=row_num,
+                    field=key,
+                    message=err,
+                ))
+                raise HTTPException(status_code=422, detail=err)
+            seen_unique[key].add(value)
+        
         try:
             await crud.create_item(session, model, payload, source=source, auto_commit=False)
             imported += 1

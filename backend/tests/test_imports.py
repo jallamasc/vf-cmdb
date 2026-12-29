@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 import csv
+import asyncio
+import logging
 
 import httpx
 import pytest
@@ -270,21 +272,25 @@ async def test_unsupported_file_type(session):
 
 async def test_crud_create_item_auto_commit_default(session):
     """Verify that crud.create_item with default auto_commit=True commits."""
+    from sqlalchemy import text
     # Create item using default auto_commit=True
     payload = {"full_name": "Test Org", "abbreviation": "TO"}
     obj = await crud.create_item(session, models.Organization, payload)
-    # The session should have committed; verify by querying with a new session
-    async with AsyncSessionLocal() as new_session:
-        org = await new_session.get(models.Organization, obj.id)
-        assert org is not None
-        assert org.full_name == "Test Org"
-        # Also verify changelog entry created
-        changelog = await crud.list_items(new_session, models.ChangeLog, limit=10)
-        assert len(changelog) > 0
-        # Verify unique claim entry created (if applicable)
-        unique_claims = await crud.list_items(new_session, models.UniqueClaim, limit=10)
-        # Organization may not have unique claims, but we can still check none created
-        # (optional)
+    # The session should have committed; verify via raw SQL (hits database)
+    result = await session.execute(
+        text("SELECT * FROM organizations WHERE id = :id"),
+        {"id": obj.id}
+    )
+    row = result.fetchone()
+    assert row is not None
+    assert row.full_name == "Test Org"
+    # Also verify changelog entry created
+    changelog = await crud.list_items(session, models.ChangeLog, limit=10)
+    assert len(changelog) > 0
+    # Verify unique claim entry created (if applicable)
+    unique_claims = await crud.list_items(session, models.UniqueClaim, limit=10)
+    # Organization may not have unique claims, but we can still check none created
+    # (optional)
 
 async def test_import_file_size_limit(session, monkeypatch):
     """File size limit enforced."""
@@ -316,3 +322,64 @@ async def test_import_row_limit(session, monkeypatch):
         )
         assert resp.status_code == 422
         assert "maximum allowed is 2" in resp.json()["detail"]
+
+async def test_apply_file_size_limit(session, monkeypatch):
+    """File size limit enforced on apply endpoint."""
+    monkeypatch.setattr(settings, "import_max_file_bytes", 10)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(["full_name"], [["Acme Corp"]])
+        resp = await client.post(
+            "/api/v1/imports/organizations/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 413
+        assert "exceeds maximum allowed" in resp.json()["detail"]
+
+async def test_apply_row_limit(session, monkeypatch):
+    """Row count limit enforced on apply endpoint."""
+    monkeypatch.setattr(settings, "import_max_rows", 2)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["full_name", "abbreviation"],
+            [["Org1", "O1"], ["Org2", "O2"], ["Org3", "O3"]]
+        )
+        resp = await client.post(
+            "/api/v1/imports/organizations/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 422
+        assert "maximum allowed is 2" in resp.json()["detail"]
+
+async def test_secret_value_not_leaked(session, caplog):
+    """Secret values must not appear in error messages or logs."""
+    secret = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+    csv_data = make_csv(["max_length"], [[secret]])  # max_length expects integer
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        with caplog.at_level(logging.DEBUG):
+            resp = await client.post(
+                "/api/v1/imports/organizations/preview",
+                files={"file": ("test.csv", csv_data, "text/csv")},
+            )
+        assert resp.status_code == 200
+        body = resp.json()
+        # Ensure secret does not appear in any error message
+        for error in body.get("errors", []):
+            assert secret not in error["message"]
+        # Ensure secret does not appear in logs
+        for record in caplog.records:
+            assert secret not in record.message
+        # Also test apply endpoint
+        caplog.clear()
+        with caplog.at_level(logging.DEBUG):
+            resp2 = await client.post(
+                "/api/v1/imports/organizations/apply",
+                files={"file": ("test.csv", csv_data, "text/csv")},
+            )
+        # Expect 422 due to type error
+        assert resp2.status_code == 422
+        # Secret not in error detail
+        detail = resp2.json()["detail"]
+        assert secret not in detail

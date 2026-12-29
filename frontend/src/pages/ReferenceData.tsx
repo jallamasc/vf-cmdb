@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import EntityGrid from "../components/EntityGrid";
 import type { RequiredField } from "../components/EntityGrid";
 import { textCol, roCol, flagCol, selectCol, boolCol, iconCol } from "../lib/columns";
@@ -115,40 +115,79 @@ const TABLES: RefTable[] = [
   },
 ];
 
+/**
+ * Issue #28 part C — the four lists become real tabs (role=tablist, arrow-key
+ * movement, aria-selected, labelled panels) instead of look-alike buttons,
+ * and each tab's description already states where its values apply. Loading
+ * and error/empty states inside the grid come from EntityGrid itself.
+ */
 export default function ReferenceData() {
   const [active, setActive] = useState(TABLES[0].slug);
   const table = TABLES.find((t) => t.slug === active) ?? TABLES[0];
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const onTabKeyDown = (e: React.KeyboardEvent, index: number) => {
+    let target = -1;
+    if (e.key === "ArrowRight") target = (index + 1) % TABLES.length;
+    else if (e.key === "ArrowLeft") target = (index - 1 + TABLES.length) % TABLES.length;
+    else if (e.key === "Home") target = 0;
+    else if (e.key === "End") target = TABLES.length - 1;
+    if (target >= 0) {
+      e.preventDefault();
+      setActive(TABLES[target].slug);
+      tabRefs.current[target]?.focus();
+    }
+  };
 
   return (
     <div className="flex flex-col h-full">
       <h1 className="text-xl font-semibold mb-1">Reference Data</h1>
-      <p className="text-sm text-slate-500 mb-3">
+      <p className="text-sm text-secondary mb-3">
         Non-naming reference lists (addresses and similar). These are kept
         separate from <span className="font-medium">Naming Conventions</span>{" "}
         because they are not abbreviation dictionaries used for auto-naming.
       </p>
 
-      {TABLES.length > 1 && (
-        <div className="flex flex-wrap gap-1.5 mb-4">
-          {TABLES.map((t) => (
+      <div
+        role="tablist"
+        aria-label="Reference data lists"
+        className="flex flex-wrap gap-1.5 mb-4"
+      >
+        {TABLES.map((t, i) => {
+          const isActive = active === t.slug;
+          return (
             <button
               key={t.slug}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
+              role="tab"
+              id={`refdata-tab-${t.slug}`}
+              aria-selected={isActive}
+              aria-controls={`refdata-panel-${t.slug}`}
+              tabIndex={isActive ? 0 : -1}
               onClick={() => setActive(t.slug)}
-              className={`px-2.5 py-1 rounded text-xs ${
-                active === t.slug
-                  ? "bg-blue-600 text-white"
-                  : "bg-slate-200 hover:bg-slate-300"
+              onKeyDown={(e) => onTabKeyDown(e, i)}
+              className={`px-2.5 py-1 rounded text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${
+                isActive
+                  ? "bg-primary-600 text-white"
+                  : "bg-neutral-200 hover:bg-neutral-300 focus-visible:outline-[var(--color-focus-ring)]"
               }`}
             >
               {t.label}
             </button>
-          ))}
-        </div>
-      )}
+          );
+        })}
+      </div>
 
-      <div className="flex-1">
+      <div
+        key={table.slug}
+        role="tabpanel"
+        id={`refdata-panel-${table.slug}`}
+        aria-labelledby={`refdata-tab-${table.slug}`}
+        className="flex-1"
+      >
         <EntityGrid
-          key={table.slug}
           resource={table.slug}
           title={table.label}
           description={table.description}

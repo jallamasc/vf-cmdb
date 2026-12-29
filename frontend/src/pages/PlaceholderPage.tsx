@@ -6,20 +6,25 @@ interface PlaceholderPageProps {
   icon?: LucideIcon;
 }
 
+/**
+ * Issue #28 part C — an honest placeholder, restyled onto the token system:
+ * same header scale as the grid pages, a plain-language "not built yet"
+ * card instead of a design-system footnote.
+ */
 export default function PlaceholderPage({ title, description, icon: Icon }: PlaceholderPageProps) {
   return (
     <div className="p-8">
       <div className="mb-6 flex items-center gap-3">
-        {Icon && <Icon size={32} className="text-primary-600" />}
-        <h1 className="text-4xl font-bold text-text">{title}</h1>
+        {Icon && <Icon size={28} className="text-primary-600" aria-hidden="true" />}
+        <h1 className="text-2xl font-bold text-text">{title}</h1>
       </div>
-      <div className="max-w-2xl rounded-lg border border-border bg-surface-raised p-6 shadow-md">
-        <p className="text-text-secondary">
+      <div className="max-w-2xl rounded-lg border border-border bg-surface p-6 shadow-sm">
+        <p className="text-secondary">
           {description || "This page is a placeholder for future functionality."}
         </p>
-        <p className="mt-4 text-sm text-text-muted">
-          The UI redesign foundation (GitHub issue #27) ensures every spec capability has a navigation destination.
-          This page will be built out in subsequent issues.
+        <p className="mt-4 text-sm text-muted border-t border-border pt-4">
+          Not built yet — every capability in the spec has a destination in the
+          navigation, and this page will be filled in as its work lands.
         </p>
       </div>
     </div>

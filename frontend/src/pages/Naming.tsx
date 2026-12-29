@@ -284,6 +284,15 @@ export default function Naming() {
     });
     return c;
   }, [results]);
+  // Issue #28 part C — a badge shows "…" (not a misleading 0) while its
+  // lookup is still in flight.
+  const pending = useMemo(() => {
+    const p = new Set<string>();
+    ALL_LOOKUPS.forEach((l, i) => {
+      if (results[i].isPending) p.add(l.slug);
+    });
+    return p;
+  }, [results]);
 
   // Naming-convention modifications (item 6) — OS Versions grouping data,
   // derived from whichever family a version's own abbreviation matches
@@ -309,7 +318,7 @@ export default function Naming() {
   return (
     <div className="flex flex-col h-full">
       <h1 className="text-xl font-semibold mb-1">Naming Conventions</h1>
-      <p className="text-sm text-slate-500 mb-3">
+      <p className="text-sm text-secondary mb-3">
         The abbreviation → full-name dictionaries that drive every
         auto-generated name. Editing an abbreviation changes how new names are
         generated. (Physical addresses and other non-naming lists live under{" "}
@@ -319,12 +328,20 @@ export default function Naming() {
       <div className="flex gap-5 flex-1 min-h-0">
         {/* Category navigator */}
         <div className="w-72 shrink-0 overflow-auto pr-1">
+          <label htmlFor="naming-search" className="sr-only">
+            Search naming conventions
+          </label>
           <input
+            id="naming-search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search naming conventions…"
-            className="w-full border border-slate-300 rounded px-2.5 py-1.5 text-sm mb-3"
+            aria-describedby="naming-search-help"
+            className="w-full border border-border rounded px-2.5 py-1.5 text-sm mb-1 bg-surface"
           />
+          <p id="naming-search-help" className="text-xs text-muted mb-3">
+            Filters the list below; the grid keeps its own quick-search.
+          </p>
           {CATEGORIES.map((cat) => {
             const visible = cat.lookups.filter(matches);
             if (visible.length === 0) return null;
@@ -342,17 +359,18 @@ export default function Naming() {
                       [cat.name]: !prev[cat.name],
                     }))
                   }
-                  className="w-full flex items-center justify-between px-2 py-1.5 text-left rounded hover:bg-slate-100"
+                  aria-expanded={!isCollapsed}
+                  className="w-full flex items-center justify-between px-2 py-1.5 text-left rounded hover:bg-neutral-100"
                 >
                   <span className="flex items-center gap-1.5">
-                    <span className="text-slate-400 text-xs">
+                    <span className="text-muted text-xs" aria-hidden="true">
                       {isCollapsed ? "▶" : "▼"}
                     </span>
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-secondary">
                       {cat.name}
                     </span>
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-muted">
                     {total} entries
                   </span>
                 </button>
@@ -368,21 +386,22 @@ export default function Naming() {
                           setSelected(null);
                           setPlacingLocation(false);
                         }}
+                        aria-current={active === l.slug ? "true" : undefined}
                         className={`w-full flex items-center justify-between pl-6 pr-2 py-1.5 rounded text-sm ${
                           active === l.slug
-                            ? "bg-blue-600 text-white"
-                            : "text-slate-700 hover:bg-slate-100"
+                            ? "bg-primary-600 text-white"
+                            : "text-secondary hover:bg-neutral-100"
                         }`}
                       >
                         <span>{l.label}</span>
                         <span
                           className={`text-[11px] rounded-full px-1.5 ${
                             active === l.slug
-                              ? "bg-blue-500 text-white"
-                              : "bg-slate-200 text-slate-600"
+                              ? "bg-primary-500 text-white"
+                              : "bg-neutral-200 text-secondary"
                           }`}
                         >
-                          {counts[l.slug] ?? 0}
+                          {pending.has(l.slug) ? "…" : counts[l.slug] ?? 0}
                         </span>
                       </button>
                     ))}
@@ -392,7 +411,7 @@ export default function Naming() {
             );
           })}
           {CATEGORIES.every((c) => c.lookups.filter(matches).length === 0) && (
-            <div className="text-sm text-slate-400 px-2 py-3">
+            <div className="text-sm text-muted px-2 py-3">
               No conventions match “{search}”.
             </div>
           )}
@@ -411,11 +430,15 @@ export default function Naming() {
                   syncOsData.mutate();
                 }}
                 disabled={syncOsData.isPending}
-                className="px-2.5 py-1 text-sm rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50"
+                className="px-2.5 py-1 text-sm rounded border border-border bg-surface hover:bg-surface-raised disabled:opacity-50"
               >
                 {syncOsData.isPending ? "Syncing from endoflife.date…" : "Sync now (endoflife.date)"}
               </button>
-              {syncStatus && <span className="text-xs text-slate-500">{syncStatus}</span>}
+              {syncStatus && (
+                <p role="status" aria-live="polite" className="text-xs text-secondary">
+                  {syncStatus}
+                </p>
+              )}
             </div>
           )}
           {/* Naming-convention modifications (item 6) — OS Versions
@@ -427,13 +450,13 @@ export default function Naming() {
               <button
                 type="button"
                 onClick={() => setShowAllOsVersions((v) => !v)}
-                className="px-2.5 py-1 text-sm rounded border border-slate-300 bg-white hover:bg-slate-50"
+                className="px-2.5 py-1 text-sm rounded border border-border bg-surface hover:bg-surface-raised"
               >
                 {showAllOsVersions
                   ? "Show only the latest 4 per OS"
                   : "Show all versions"}
               </button>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-muted">
                 {showAllOsVersions
                   ? `Showing all ${osVersions.length} version(s).`
                   : `Showing the ${latestOsVersionIds.size} most recent version(s), up to 4 per OS family.`}
@@ -443,7 +466,11 @@ export default function Naming() {
           {/* Phase 5 Task 11 (Req 9) — region map, only on the regions lookup. */}
           {active === "regions" && (
             <Suspense
-              fallback={<div className="text-sm text-slate-400 mb-3">Loading map…</div>}
+              fallback={
+                <div role="status" aria-busy="true" className="text-sm text-muted mb-3">
+                  Loading map…
+                </div>
+              }
             >
               {/* Phase 6 Task 19 (Req 7.3) — set/edit the selected region's
                   real-world point by clicking the map. */}
@@ -456,21 +483,21 @@ export default function Naming() {
                       via a column that could be scrolled off-screen. */}
                   <Link
                     to={`/regions/${selected.id}`}
-                    className="px-2.5 py-1 text-sm rounded border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 font-medium"
+                    className="px-2.5 py-1 text-sm rounded border border-primary-300 bg-primary-50 text-primary-800 hover:bg-primary-100 font-medium"
                   >
                     Open detail page for “{selected.full_name ?? selected.abbreviation}” →
                   </Link>
                   <button
                     type="button"
                     onClick={() => setPlacingLocation((v) => !v)}
-                    className="px-2.5 py-1 text-sm rounded border border-slate-300 bg-white hover:bg-slate-50"
+                    className="px-2.5 py-1 text-sm rounded border border-border bg-surface hover:bg-surface-raised"
                   >
                     {placingLocation
                       ? "Cancel"
                       : `Set location on map for “${selected.full_name ?? selected.abbreviation}”`}
                   </button>
                   {placeRegionPoint.isPending && (
-                    <span className="text-xs text-slate-500">Saving…</span>
+                    <span role="status" className="text-xs text-secondary">Saving…</span>
                   )}
                 </div>
               )}
@@ -565,7 +592,7 @@ export default function Naming() {
                             onChanged={() => qc.invalidateQueries({ queryKey: [active] })}
                           />
                         ) : (
-                          <div className="px-3 py-2 border border-dashed border-slate-300 rounded text-sm text-slate-500">
+                          <div className="px-3 py-2 border border-dashed border-border rounded text-sm text-muted">
                             Select a {activeLabel} row below to manage its hardware specs.
                           </div>
                         ))}

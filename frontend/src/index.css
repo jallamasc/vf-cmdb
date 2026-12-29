@@ -1,3 +1,5 @@
+@import './styles/tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,8 +7,8 @@
 html, body, #root { height: 100%; margin: 0; }
 body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--color-background);
+  color: var(--color-text);
 }
 
 /* ---------------------------------------------------------------------------
@@ -46,7 +48,7 @@ body {
 }
 
 .vf-dd-empty {
-  color: #cbd5e1;
+  color: var(--color-text-muted);
   font-style: italic;
 }
 
@@ -56,11 +58,11 @@ body {
   flex: 0 0 auto;
   font-size: 13px;
   line-height: 1.9;
-  color: #64748b;
+  color: var(--color-text-muted);
   opacity: 0.85;
   pointer-events: none;
   display: inline-block;
-  transition: color 0.15s ease, transform 0.15s ease;
+  transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
   animation: vf-dd-caret-bob 2.2s ease-in-out infinite;
 }
 
@@ -72,12 +74,12 @@ body {
 .ag-theme-quartz .ag-cell:hover .vf-dd-caret,
 .ag-theme-quartz .ag-cell:focus-within .vf-dd-caret {
   opacity: 1;
-  color: #2563eb;
+  color: var(--color-primary-600);
   transform: scale(1.25);
   animation: none;
 }
 
-.zone-management { background:#dbeafe; color:#1e40af; }
+.zone-management { background:var(--color-primary-100); color:var(--color-primary-800); }
 .zone-servers    { background:#dcfce7; color:#166534; }
 .zone-storage    { background:#fef9c3; color:#854d0e; }
 .zone-services   { background:#f3e8ff; color:#6b21a8; }
@@ -97,38 +99,38 @@ body {
   flex-direction: column;
   min-width: 220px;
   max-width: 360px;
-  background: #ffffff;
-  border: 1px solid #94a3b8;
-  border-radius: 6px;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 
 .vf-fuzzy-editor-input {
-  padding: 6px 8px;
-  font-size: 13px;
+  padding: var(--spacing-2) var(--spacing-3);
+  font-size: var(--text-sm);
   border: none;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border);
   outline: none;
 }
 
 .vf-fuzzy-editor-input:focus {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: -2px;
 }
 
 .vf-fuzzy-editor-list {
   list-style: none;
   margin: 0;
-  padding: 2px;
+  padding: var(--spacing-1);
   max-height: 220px;
   overflow-y: auto;
 }
 
 .vf-fuzzy-editor-option {
-  padding: 5px 8px;
-  font-size: 13px;
-  border-radius: 4px;
+  padding: var(--spacing-2) var(--spacing-3);
+  font-size: var(--text-sm);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -137,14 +139,14 @@ body {
 
 .vf-fuzzy-editor-option.is-highlighted,
 .vf-fuzzy-editor-option:hover {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--color-primary-50);
+  color: var(--color-primary-700);
 }
 
 .vf-fuzzy-editor-empty {
-  padding: 8px;
-  font-size: 12px;
-  color: #94a3b8;
+  padding: var(--spacing-3);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
   font-style: italic;
 }
 
@@ -158,8 +160,8 @@ body {
    value came from a machine, not free text").
 --------------------------------------------------------------------------- */
 .vf-generated-cell {
-  background: #fffbeb;
-  color: #92400e;
+  background: var(--color-warning-subtle);
+  color: var(--color-warning-800);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-style: normal;
 }
@@ -176,9 +178,9 @@ body {
    cells) — same family/tint as the field(s) it governs, so an operator
    recognizes it as part of the same control group at a glance. */
 .vf-mode-toggle-cell {
-  background: #fef3c7;
-  color: #92400e;
-  font-weight: 600;
+  background: var(--color-warning-subtle);
+  color: var(--color-warning-800);
+  font-weight: var(--font-weight-semibold);
 }
 
 /* ---------------------------------------------------------------------------
@@ -187,10 +189,90 @@ body {
 .vf-icon-picker-option {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--spacing-2);
 }
 
 .vf-icon-picker-preview {
   flex: 0 0 auto;
-  color: #475569;
+  color: var(--color-text-muted);
+}
+
+/* ---------------------------------------------------------------------------
+   State primitives: focus, loading, empty, error
+--------------------------------------------------------------------------- */
+/* Focus visible styles (WCAG 2.2 AA) */
+.focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Loading skeleton animation */
+.vf-skeleton {
+  background: linear-gradient(90deg,
+    var(--color-surface-raised) 25%,
+    var(--color-surface-overlay) 50%,
+    var(--color-surface-raised) 75%);
+  background-size: 200% 100%;
+  animation: vf-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes vf-skeleton-pulse {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Empty state container */
+.vf-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-12) var(--spacing-6);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* Error banner */
+.vf-error-banner {
+  background: var(--color-error-subtle);
+  border: 1px solid var(--color-error);
+  color: var(--color-error);
+  padding: var(--spacing-4);
+  border-radius: var(--radius-md);
+}
+
+/* Busy button spinner */
+.vf-button-busy {
+  position: relative;
+  color: transparent !important;
+}
+.vf-button-busy::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.5rem;
+  margin-left: -0.5rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: vf-spin 0.75s linear infinite;
+}
+
+@keyframes vf-spin {
+  to { transform: rotate(360deg); }
 }

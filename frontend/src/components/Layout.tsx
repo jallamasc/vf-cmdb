@@ -50,11 +50,8 @@ const NAV_GROUPS: {
     items: [
       { to: "/sites", label: "Sites", icon: MapPin },
       { to: "/hierarchy", label: "Physical Hierarchy", icon: FolderTree },
-      { to: "/racks", label: "Rack View", icon: Server },
       { to: "/racks-list", label: "Racks (list)", icon: Rows3 },
-      { to: "/patch-panel-view", label: "Patch Panel View", icon: Grid3x3 },
       { to: "/patch-panels", label: "Patch Panels (list)", icon: Rows3 },
-      { to: "/power-device-view", label: "Power Device View", icon: Zap },
       { to: "/power", label: "Power (list)", icon: Plug },
       { to: "/power-outlets", label: "Power Outlets", icon: Plug },
       { to: "/physical-servers", label: "Physical Servers", icon: Server },
@@ -134,6 +131,12 @@ export default function Layout() {
 
   return (
     <div className="flex h-full min-h-screen bg-background text-text">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-primary-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+      >
+        Skip to main content
+      </a>
       {/* Sidebar */}
       <aside
         className={`flex flex-col shrink-0 overflow-y-auto border-r border-border transition-all duration-300 ${
@@ -152,10 +155,14 @@ export default function Layout() {
           )}
           <button
             onClick={toggleSidebar}
-            className="p-1 rounded-md hover:bg-surface-raised text-text-secondary"
+            className="p-1 rounded-md hover:bg-surface-raised text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
             aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            {sidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+            {sidebarCollapsed ? (
+              <ChevronRight size={18} aria-hidden="true" />
+            ) : (
+              <ChevronLeft size={18} aria-hidden="true" />
+            )}
           </button>
         </div>
 
@@ -164,15 +171,16 @@ export default function Layout() {
           <NavLink
             to={DASHBOARD_ROUTE.to}
             end
+            aria-label={DASHBOARD_ROUTE.label}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+              `flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                 isActive
                   ? "bg-primary-600 text-white"
                   : "text-text-secondary hover:bg-surface-raised hover:text-text"
               }`
             }
           >
-            <LayoutDashboard size={18} className="shrink-0" />
+            <LayoutDashboard size={18} className="shrink-0" aria-hidden="true" />
             {!sidebarCollapsed && <span>{DASHBOARD_ROUTE.label}</span>}
           </NavLink>
         </nav>
@@ -185,7 +193,7 @@ export default function Layout() {
               <div key={group.section} className="mb-4">
                 {!sidebarCollapsed && (
                   <div className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-2">
-                    <GroupIcon size={12} />
+                    <GroupIcon size={12} aria-hidden="true" />
                     {group.section}
                   </div>
                 )}
@@ -196,15 +204,16 @@ export default function Layout() {
                       key={item.to}
                       to={item.to}
                       end={item.to === "/"}
+                      aria-label={item.label}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 px-4 py-2 text-sm transition-colors ${
+                        `flex items-center gap-3 px-4 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                           isActive
                             ? "bg-primary-600 text-white"
                             : "text-text-secondary hover:bg-surface-raised hover:text-text"
                         }`
                       }
                     >
-                      <ItemIcon size={16} className="shrink-0" />
+                      <ItemIcon size={16} className="shrink-0" aria-hidden="true" />
                       {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                     </NavLink>
                   );
@@ -225,16 +234,22 @@ export default function Layout() {
           <div className="px-6 py-3 flex items-center justify-between">
             <div className="flex items-center gap-4">
               {/* Breadcrumbs */}
-              <nav className="flex items-center gap-2 text-sm">
-                <NavLink to="/" className="text-text-secondary hover:text-text">
-                  <Home size={16} />
+              <nav className="flex items-center gap-2 text-sm" aria-label="Breadcrumb">
+                <NavLink
+                  to="/"
+                  aria-label="Home"
+                  className="text-text-secondary hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
+                >
+                  <Home size={16} aria-hidden="true" />
                 </NavLink>
                 {breadcrumbs.map((crumb, idx) => (
                   <span key={crumb.path} className="flex items-center gap-2">
-                    <span className="text-text-muted">/</span>
+                    <span className="text-text-muted" aria-hidden="true">
+                      /
+                    </span>
                     <NavLink
                       to={crumb.path}
-                      className="text-text-secondary hover:text-text truncate max-w-xs"
+                      className="text-text-secondary hover:text-text truncate max-w-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
                     >
                       {crumb.label}
                     </NavLink>
@@ -245,9 +260,14 @@ export default function Layout() {
             <div className="flex items-center gap-4">
               {/* Global search placeholder */}
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-text-muted" size={16} />
+                <Search
+                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-text-muted"
+                  size={16}
+                  aria-hidden="true"
+                />
                 <input
                   type="search"
+                  aria-label="Global search (placeholder)"
                   placeholder="Search… (placeholder)"
                   className="pl-9 pr-3 py-1.5 w-64 rounded-md border border-border bg-surface-raised text-sm placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                   disabled
@@ -255,18 +275,21 @@ export default function Layout() {
               </div>
               {/* Theme toggle placeholder */}
               <button
-                className="p-1.5 rounded-md hover:bg-surface-raised text-text-secondary"
+                className="p-1.5 rounded-md hover:bg-surface-raised text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                 aria-label="Toggle theme"
+                title="Theme toggle (placeholder)"
                 disabled
               >
-                <span className="text-xs">🌙</span>
+                <span className="text-xs" aria-hidden="true">
+                  🌙
+                </span>
               </button>
             </div>
           </div>
         </header>
 
         {/* Page content */}
-        <main className="flex-1 overflow-auto p-6">
+        <main id="main" className="flex-1 overflow-auto p-6">
           <Outlet />
         </main>
       </div>

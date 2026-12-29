@@ -95,8 +95,11 @@
   --color-surface-overlay: #ffffff;
   --color-background: var(--color-neutral-100);
   --color-text: var(--color-neutral-900);
-  --color-text-secondary: var(--color-neutral-600);
-  --color-text-muted: var(--color-neutral-500);
+  --color-text-secondary: var(--color-neutral-600); /* #475569 on #ffffff = 7.58:1, on #f1f5f9 = 6.92:1 (AA) */
+  /* #64748b (neutral-500) only reached 4.34:1 on the page background (#f1f5f9),
+     below WCAG 2.2 AA 4.5:1 for normal text — #5f6b7d is AA-safe everywhere:
+     #ffffff 5.40:1, #f8fafc 5.17:1, #f1f5f9 4.93:1. */
+  --color-text-muted: #5f6b7d;
   --color-border: var(--color-neutral-300);
   --color-focus-ring: var(--color-primary-500);
 
@@ -145,8 +148,8 @@
     --color-surface-overlay: var(--color-neutral-200);
     --color-background: var(--color-neutral-50);
     --color-text: var(--color-neutral-800);
-    --color-text-secondary: var(--color-neutral-600);
-    --color-text-muted: var(--color-neutral-500);
+    --color-text-secondary: var(--color-neutral-600); /* #cbd5e1 on #0f172a = 12.02:1 (AA) */
+    --color-text-muted: var(--color-neutral-500); /* #94a3b8 on #0f172a = 6.96:1, on #1e293b = 5.71:1 (AA) */
     --color-border: rgba(255, 255, 255, 0.08);
     --color-focus-ring: var(--color-primary-400);
 

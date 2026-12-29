@@ -66,37 +66,51 @@ async def _send_email(subject: str, body: str) -> bool:
         logger.warning("SMTP not configured, skipping email")
         return False
     
-    # recipient is hardcoded for now; could be a setting
-    to = settings.smtp_from or settings.smtp_user
+    # recipient from ALERT_EMAIL_TO setting
+    to = settings.alert_email_to
     if not to:
-        logger.warning("No email recipient configured")
+        logger.warning("No email recipient configured (ALERT_EMAIL_TO)")
         return False
     
-    try:
-        msg = EmailMessage()
-        msg["Subject"] = subject
-        msg["From"] = settings.smtp_from or settings.smtp_user
-        msg["To"] = to
-        msg.set_content(body)
-        
-        # Use asyncio.to_thread to avoid blocking the event loop
-        def sync_send():
-            if settings.smtp_port == 465:
-                with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port) as server:
-                    server.login(settings.smtp_user, settings.smtp_password)
-                    server.send_message(msg)
-            else:
-                with smtplib.SMTP(settings.smtp_host, settings.smtp_port) as server:
-                    server.starttls()
-                    server.login(settings.smtp_user, settings.smtp_password)
-                    server.send_message(msg)
-        
-        await asyncio.to_thread(sync_send)
-        logger.info(f"Email sent to {to}")
-        return True
-    except Exception as e:
-        logger.error(f"Email send failed: {e}", exc_info=True)
+    from_email = settings.smtp_from or settings.smtp_user
+    if not from_email:
+        logger.warning("No sender email configured")
         return False
+    
+    max_attempts = 3
+    timeout = 30  # seconds
+    
+    for attempt in range(1, max_attempts + 1):
+        try:
+            msg = EmailMessage()
+            msg["Subject"] = subject
+            msg["From"] = from_email
+            msg["To"] = to
+            msg.set_content(body)
+            
+            # Use asyncio.to_thread to avoid blocking the event loop
+            def sync_send():
+                if settings.smtp_port == 465:
+                    with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=timeout) as server:
+                        server.login(settings.smtp_user, settings.smtp_password)
+                        server.send_message(msg)
+                else:
+                    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=timeout) as server:
+                        server.starttls()
+                        server.login(settings.smtp_user, settings.smtp_password)
+                        server.send_message(msg)
+            
+            await asyncio.to_thread(sync_send)
+            logger.info(f"Email sent to {to}")
+            return True
+        except Exception as e:
+            if attempt == max_attempts:
+                logger.error(f"Email send failed after {max_attempts} attempts: {e}", exc_info=True)
+                return False
+            else:
+                logger.warning(f"Email send attempt {attempt} failed, retrying: {e}")
+                await asyncio.sleep(1)  # brief delay before retry
+    return False  # should not reach here
 
 
 async def _send_slack(message: str) -> bool:
@@ -108,19 +122,28 @@ async def _send_slack(message: str) -> bool:
         logger.warning("Slack webhook URL not configured, skipping Slack")
         return False
     
-    try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(
-                settings.slack_webhook_url,
-                json={"text": message},
-                timeout=10.0,
-            )
-            resp.raise_for_status()
-        logger.info("Slack message sent")
-        return True
-    except Exception as e:
-        logger.error(f"Slack send failed: {e}", exc_info=True)
-        return False
+    max_attempts = 3
+    timeout = 10.0  # seconds per attempt
+    
+    for attempt in range(1, max_attempts + 1):
+        try:
+            async with httpx.AsyncClient() as client:
+                resp = await client.post(
+                    settings.slack_webhook_url,
+                    json={"text": message},
+                    timeout=timeout,
+                )
+                resp.raise_for_status()
+            logger.info("Slack message sent")
+            return True
+        except Exception as e:
+            if attempt == max_attempts:
+                logger.error(f"Slack send failed after {max_attempts} attempts: {e}", exc_info=True)
+                return False
+            else:
+                logger.warning(f"Slack send attempt {attempt} failed, retrying: {e}")
+                await asyncio.sleep(1)  # brief delay before retry
+    return False  # should not reach here
 
 
 async def _deliver_alert(
@@ -143,6 +166,16 @@ async def _deliver_alert(
         f"Source: {change_log.change_source}",
     ]
     body = "\n".join(body_lines)
+    
+    # Check channel configuration
+    if channel == "email":
+        if not (settings.smtp_host and settings.smtp_user and settings.smtp_password and settings.alert_email_to):
+            logger.warning("Email channel not configured, skipping delivery")
+            return
+    elif channel == "slack":
+        if not settings.slack_webhook_url:
+            logger.warning("Slack channel not configured, skipping delivery")
+            return
     
     success = False
     error_summary = None

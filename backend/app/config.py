@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = ""
+    alert_email_to: str = ""
     slack_webhook_url: str = ""
 
     @property

@@ -352,6 +352,81 @@ async def test_apply_row_limit(session, monkeypatch):
         assert resp.status_code == 422
         assert "maximum allowed is 2" in resp.json()["detail"]
 
+async def test_repeated_non_unique_column_is_allowed(session):
+    """Issue #48 — rows may repeat NON-unique column values.
+
+    In-file duplicate detection only applies to unique-scoped fields; a
+    lookup table carrying the same case_enforcement/max_length on every
+    row must preview and apply cleanly.
+    """
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["full_name", "abbreviation", "case_enforcement", "max_length"],
+            [
+                ["Acme Corp", "AC", "uppercase", "5"],
+                ["Beta LLC", "BT", "uppercase", "5"],
+            ]
+        )
+        resp = await client.post(
+            "/api/v1/imports/organizations/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 2
+        assert body["errors"] == []
+        for row in body["rows"]:
+            assert row["valid"] is True
+            assert row["errors"] == []
+
+        resp2 = await client.post(
+            "/api/v1/imports/organizations/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 200
+        assert resp2.json()["imported"] == 2
+        orgs = await crud.list_items(session, models.Organization, limit=10)
+        assert len(orgs) == 2
+
+
+async def test_in_file_duplicate_unique_value_still_rejected(session):
+    """Issue #48 — a genuinely duplicated UNIQUE value is still an error row.
+
+    Organization.full_name is unique (crud.UNIQUE_NAME_FIELDS), so a second
+    row repeating it is flagged in preview and aborts the apply.
+    """
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        csv_data = make_csv(
+            ["full_name", "abbreviation"],
+            [
+                ["Acme Corp", "AC"],
+                ["Acme Corp", "BT"],  # duplicates full_name
+            ]
+        )
+        resp = await client.post(
+            "/api/v1/imports/organizations/preview",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["valid_rows"] == 1
+        assert len(body["errors"]) == 1
+        assert body["errors"][0]["field"] == "full_name"
+        assert "Duplicate value for column 'full_name' within this file" in body["errors"][0]["message"]
+
+        resp2 = await client.post(
+            "/api/v1/imports/organizations/apply",
+            files={"file": ("test.csv", csv_data, "text/csv")},
+        )
+        assert resp2.status_code == 422
+        assert "Duplicate value for column 'full_name' within this file" in resp2.json()["detail"]
+        # Rolled back — nothing persisted.
+        orgs = await crud.list_items(session, models.Organization, limit=10)
+        assert len(orgs) == 0
+
+
 async def test_secret_value_not_leaked(session, caplog):
     """Secret values must not appear in error messages or logs."""
     secret = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"

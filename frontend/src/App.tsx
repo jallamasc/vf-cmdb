@@ -29,6 +29,7 @@ import CablesViewer from "./pages/CablesViewer";
 import SimpleGridPage from "./pages/SimpleGridPage";
 import RegionDetail from "./pages/RegionDetail";
 import PlaceholderPage from "./pages/PlaceholderPage";
+import ImportWizard from "./pages/ImportWizard";
 import { Map, Library, Cpu, Database, FileText } from "lucide-react";
 
 export default function App() {
@@ -63,6 +64,7 @@ export default function App() {
         <Route path="entities/:typeSlug" element={<GenericEntityView />} />
         <Route path="ansible" element={<Ansible />} />
         <Route path="changelog" element={<Changelog />} />
+        <Route path="import" element={<ImportWizard />} />
         {/* FEAT-7: single-device dashboard, linked from every device grid. */}
         <Route path="devices/:type/:id" element={<DeviceDashboard />} />
         {/* Naming-convention modifications (item 4): per-region detail page,

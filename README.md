@@ -252,6 +252,23 @@ Front-elevation, unit-by-unit diagram of each rack, colour-coded by device type.
 
 See [`ansible/README.md`](ansible/README.md) for full usage.
 
+### Bulk CSV/Excel import
+Upload CSV or XLSX files to create multiple records at once, with column mapping, dry‑run validation, and transactional rollback on any error.
+
+* **Web UI**: Navigate to **Bulk Import** under the Reference / Admin section.
+* **File format**: First row must be column headers. Headers are matched case‑insensitively and normalized (spaces/dashes to underscores). Unknown columns are ignored.
+* **Endpoints**:
+  * `POST /api/v1/imports/{slug}/preview` – dry‑run validation, returns mapping and per‑row errors.
+  * `POST /api/v1/imports/{slug}/apply` – transactional apply; if any row fails, the entire import is rolled back.
+* **Example CSV for organizations**:
+  ```csv
+  full_name,abbreviation,description
+  Acme Corporation,ACME,Global manufacturer
+  Beta Labs,BETA,Research division
+  ```
+
+* **Limits**: Files are limited to 10 MiB and 10 000 rows by default; these values can be changed via the `IMPORT_MAX_FILE_BYTES` and `IMPORT_MAX_ROWS` environment variables.
+
 ---
 
 ## Data import & the WLAN correction
@@ -280,6 +297,8 @@ Base path: `/api/v1`
 | GET    | `/naming/generate`                     | Preview a generated name         |
 | GET    | `/ansible/inventory`                   | Ansible dynamic inventory        |
 | POST   | `/devices/{type}/{id}/facts`           | Write facts back (Ansible)       |
+| POST   | `/imports/{slug}/preview`               | Dry‑run validation of CSV/XLSX file |
+| POST   | `/imports/{slug}/apply`                 | Transactional apply of validated file |
 
 Resource slugs use hyphens, e.g. `physical-servers`, `subnets-ipv4`,
 `network-devices`, `device-interfaces`, `ip-assignments`. Full list at

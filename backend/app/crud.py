@@ -1016,7 +1016,7 @@ async def get_item(session: AsyncSession, model, item_id: int):
 
 
 async def create_item(
-    session: AsyncSession, model, payload: dict, source: str = "web_ui"
+    session: AsyncSession, model, payload: dict, source: str = "web_ui", auto_commit: bool = True
 ):
     data = sanitize_payload(model, payload)
     obj = model(**data)
@@ -1050,8 +1050,9 @@ async def create_item(
         )
     for field, value in data.items():
         await _log(session, model.__tablename__, obj.id, field, None, value, source)
-    await session.commit()
-    await session.refresh(obj)
+    if auto_commit:
+        await session.commit()
+        await session.refresh(obj)
     return obj
 
 

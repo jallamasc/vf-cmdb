@@ -13,7 +13,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from .config import settings
 from .crud import humanize_field
 from .registry import ENTITY_REGISTRY, LOOKUP_SLUGS, REFERENCE_SLUGS
-from .routers import ansible, generic, special
+from .routers import ansible, generic, imports, special
 from .version import get_version_info
 
 app = FastAPI(title=settings.app_name, version=get_version_info().version)
@@ -145,5 +145,6 @@ async def list_entities() -> dict:
 # router — otherwise "GET /meta/entities" is captured by "/{resource}/{item_id}"
 # and fails with 422 (trying to parse "entities" as an int item_id).
 app.include_router(special.router, prefix=settings.api_prefix)
+app.include_router(imports.router, prefix=settings.api_prefix)
 app.include_router(ansible.router, prefix=settings.api_prefix)
 app.include_router(generic.router, prefix=settings.api_prefix)

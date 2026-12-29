@@ -35,7 +35,10 @@ function recordsLinkCol() {
       const slug = p.data?.slug;
       if (!slug) return null;
       return (
-        <Link to={`/entities/${slug}`} className="text-blue-600 hover:text-blue-800 hover:underline">
+        <Link
+          to={`/entities/${slug}`}
+          className="text-primary-700 hover:text-primary-800 underline underline-offset-2"
+        >
           View records →
         </Link>
       );
@@ -73,7 +76,7 @@ function capabilitiesSummaryCol() {
       p.value ? (
         <span className="text-xs">{p.value}</span>
       ) : (
-        <span className="text-xs text-slate-400 italic">none yet — set below</span>
+        <span className="text-xs text-text-muted italic">none yet — set in the panel below</span>
       ),
   };
 }
@@ -144,7 +147,19 @@ export default function EntityTypeBuilder() {
     <EntityGrid
       resource="entity-type-defs"
       title="Entity Type Builder"
-      description="Define new kinds of managed asset in 2 steps: (1) add a row here for its Label/Slug/Icon/Description — a new row is selected automatically so step 2 opens right away; (2) use the panel below to toggle its Capabilities (rack placement, power/network ports, cabling, IP assignment, Ansible management, photo, stencil diagram, blueprint) and define its Custom Fields. The Capabilities/Fields columns below are a read-only summary of step 2 — edit them in the panel, not here."
+      description={
+        <span>
+          <span className="font-medium">1. Add a row</span> for the type's
+          Label/Slug/Icon/Description — the new row is selected automatically,
+          so step 2 opens right away.{" "}
+          <span className="font-medium">2. Configure it in the panel</span>:
+          toggle its Capabilities (rack placement, power/network ports,
+          cabling, IP assignment, Ansible management, photo, stencil diagram,
+          blueprint) and define its Custom Fields. The Capabilities/Fields
+          columns below are a read-only summary of step 2 — edit them in the
+          panel, not here.
+        </span>
+      }
       columns={columns}
       newRowDefaults={newEntityTypeDefaults}
       requiredFields={[

@@ -63,13 +63,30 @@ export default function Workstations() {
     ],
     [map, theme.column]
   );
-  if (isLoading) return <div className="text-slate-500">Loading…</div>;
+  // Issue #28 part C — skeleton shaped like the grid that replaces it.
+  if (isLoading)
+    return (
+      <div role="status" aria-busy="true" aria-label="Loading workstations" className="space-y-3 py-2">
+        <div className="h-9 w-64 rounded bg-neutral-200" />
+        <div className="rounded border border-border overflow-hidden">
+          <div className="h-10 bg-neutral-100 border-b border-border" />
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex gap-3 px-3 py-3 border-b border-border last:border-b-0">
+              <span className="h-3.5 w-12 rounded bg-neutral-100" />
+              <span className="h-3.5 w-40 rounded bg-neutral-200" />
+              <span className="h-3.5 flex-1 rounded bg-neutral-100" style={{ opacity: 1 - i * 0.1 }} />
+            </div>
+          ))}
+        </div>
+        <p className="sr-only">Loading workstations…</p>
+      </div>
+    );
   return (
     <>
       <EntityGrid
         resource="workstations"
         title="Workstations"
-        description="End-user workstations, laptops and thin clients. Click a long name to open that workstation’s dashboard. Pick a Fantastic Name from the themed catalogue with the 🎭 button."
+        description="End-user workstations, laptops and thin clients. The 🎭 button picks a Fantastic Name from the themed catalogue; click a long name to open that workstation's dashboard."
         columns={columns}
         panel={<DevicePhotoPanel resource="workstations" selected={selected} />}
         onSelectionChanged={handleSelection}

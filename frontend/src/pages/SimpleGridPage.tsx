@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import SiteFilter from "../components/SiteFilter";
@@ -43,6 +44,9 @@ interface Config {
   /** Issue #33 — rows are site-scoped: show the shared SiteFilter and
    * pass the selection to the server as a `site_id` query param. */
   siteFilter?: boolean;
+  /** Issue #28 part C — alerting reads as rules → deliveries: each page
+   * cross-links its other half. */
+  alertLink?: { to: string; label: string };
 }
 
 const CONFIGS: Record<Kind, Config> = {
@@ -161,7 +165,8 @@ const CONFIGS: Record<Kind, Config> = {
   "alert-rules": {
     resource: "alert-rules",
     title: "Alert Rules",
-    description: "Rules that trigger notifications on changes.",
+    description:
+      "What gets announced, and where. A rule watches chosen entity types for create/update/delete actions and fans the notification out to one or more channels. Every attempt is recorded on the delivery log.",
     lookups: [],
     build: () => [
       roCol("id", "ID", 70),
@@ -175,24 +180,48 @@ const CONFIGS: Record<Kind, Config> = {
       roCol("updated_at", "Updated At", 180),
     ],
     defaults: { enabled: true },
+    alertLink: { to: "/alert-deliveries", label: "Delivery log →" },
   },
   "alert-deliveries": {
     resource: "alert-deliveries",
     title: "Alert Deliveries",
-    description: "Record of notification delivery attempts.",
+    description:
+      "What actually went out. One row per notification attempt: which rule fired, when, over which channel, and whether it succeeded. Read-only — outcomes come from the delivery run, rules are managed on the Alert Rules page.",
     lookups: [],
     build: () => [
       roCol("id", "ID", 70),
       roCol("rule_id", "Rule ID", 80),
       roCol("change_log_id", "Change Log ID", 120),
       roCol("triggered_at", "Triggered At", 180),
-      textCol("channel", "Channel", 100),
-      textCol("success", "Success"),
-      textCol("error_summary", "Error Summary"),
+      roCol("channel", "Channel", 100),
+      roCol("success", "Success"),
+      roCol("error_summary", "Error Summary"),
     ],
     defaults: {},
+    alertLink: { to: "/alert-rules", label: "← Alert Rules" },
   },
 };
+
+/** Issue #28 part C — skeleton for the lookup dependency, matching the grid
+ * toolbar + table shape that replaces it so nothing jumps when data lands. */
+function GridSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-busy="true" aria-label={`Loading ${label}`} className="space-y-3 py-2">
+      <div className="h-9 w-64 rounded bg-neutral-200" />
+      <div className="rounded border border-border overflow-hidden">
+        <div className="h-10 bg-neutral-100 border-b border-border" />
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="flex gap-3 px-3 py-3 border-b border-border last:border-b-0">
+            <span className="h-3.5 w-12 rounded bg-neutral-100" />
+            <span className="h-3.5 w-40 rounded bg-neutral-200" />
+            <span className="h-3.5 flex-1 rounded bg-neutral-100" style={{ opacity: 1 - i * 0.1 }} />
+          </div>
+        ))}
+      </div>
+      <p className="sr-only">Loading {label}…</p>
+    </div>
+  );
+}
 
 export default function SimpleGridPage({ kind }: { kind: Kind }) {
   const cfg = CONFIGS[kind];
@@ -217,7 +246,7 @@ export default function SimpleGridPage({ kind }: { kind: Kind }) {
     []
   );
   if (isLoading && cfg.lookups.length)
-    return <div className="text-slate-500">Loading…</div>;
+    return <GridSkeleton label={cfg.title.toLowerCase()} />;
   return (
     <>
       <EntityGrid
@@ -243,7 +272,19 @@ export default function SimpleGridPage({ kind }: { kind: Kind }) {
             </div>
           ) : undefined
         }
-        toolbarExtra={cfg.siteFilter ? <SiteFilter value={siteFilter} onChange={setSiteFilter} /> : undefined}
+        toolbarExtra={
+          <>
+            {cfg.siteFilter && <SiteFilter value={siteFilter} onChange={setSiteFilter} />}
+            {cfg.alertLink && (
+              <Link
+                to={cfg.alertLink.to}
+                className="text-sm text-primary-700 hover:text-primary-800 underline underline-offset-2 whitespace-nowrap"
+              >
+                {cfg.alertLink.label}
+              </Link>
+            )}
+          </>
+        }
         listParams={cfg.siteFilter && siteFilter !== "" ? { site_id: siteFilter } : undefined}
         onSelectionChanged={needsSelection ? handleSelection : undefined}
       />

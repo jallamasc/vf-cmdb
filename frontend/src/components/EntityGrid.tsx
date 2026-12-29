@@ -535,13 +535,22 @@ export default function EntityGrid({
               what is on screen: `q` is the current search text (the backend
               applies it as a substring, close but not identical to the grid's
               subsequence-fuzzy match), and site/rack scoping comes from
-              `listParams` when a page supplies it. */}
+              `listParams` when a page supplies it. Issue #55 — grids driven by
+              a `dataSource` (device-dashboard relation tabs) show a filtered
+              slice the export endpoint cannot express, so the buttons are
+              disabled there instead of silently downloading the whole table. */}
           <div role="group" aria-label="Export this table" className="flex gap-2">
             <button
               onClick={() =>
                 api.downloadExport(resource, "csv", { q: search, ...listParams })
               }
-              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              disabled={dataSource != null}
+              title={
+                dataSource != null
+                  ? "Export is not available on this filtered tab: it would download the whole table, not the slice shown. Whole-table exports live on the entity's own listing page."
+                  : undefined
+              }
+              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Export CSV
             </button>
@@ -549,7 +558,13 @@ export default function EntityGrid({
               onClick={() =>
                 api.downloadExport(resource, "xlsx", { q: search, ...listParams })
               }
-              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              disabled={dataSource != null}
+              title={
+                dataSource != null
+                  ? "Export is not available on this filtered tab: it would download the whole table, not the slice shown. Whole-table exports live on the entity's own listing page."
+                  : undefined
+              }
+              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Export XLSX
             </button>

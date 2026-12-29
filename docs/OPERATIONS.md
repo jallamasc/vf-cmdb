@@ -301,8 +301,17 @@ The CMDB includes a visual network topology map accessible via the **Topology Di
 - The layout is a simple grid; no automatic force‑directed placement.
 - Large graphs may become cluttered; use filters to focus.
 - The diagram is intended for moderate-size inventories; for large inventories, use the `site_id`, `rack_id`, and `device_type` filters to limit the graph. The `limit` parameter (default 5000, max 10000) caps the graph: node queries and every edge query are both bounded by the returned node set (with a hard per-query row ceiling), so a small `limit` cannot trigger an unbounded scan.
+## 10. Alerting (email/Slack notifications)
 
-## 10. What to check monthly
+The CMDB can send notifications via email and Slack when changes are made to watched entities.
+
+**Configuration**: Add SMTP_* and SLACK_WEBHOOK_URL to `.env` (see `.env.example`). Leave empty to disable.
+
+**Usage**: Navigate to **Alerts** in the sidebar to manage rules. Delivery attempts are recorded.
+
+**Quiet‑safe design**: Missing configuration degrades gracefully; no exceptions propagate, no secrets logged.
+
+## 11. What to check monthly
 
 - [ ] `systemctl --user list-timers 'vf-cmdb-*'` — the daily update timer scheduled
 - [ ] `systemctl --user is-active vf-cmdb-update.path` — one-click watcher active

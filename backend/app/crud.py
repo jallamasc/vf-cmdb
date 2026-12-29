@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import func, inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import abbrev, bitwarden_client, ip_auto_sync, lifecycle_sync, models, naming
+from . import abbrev, alerting, bitwarden_client, ip_auto_sync, lifecycle_sync, models, naming
 
 # Auto-generated columns must never be set directly by clients.
 COMPUTED_FIELDS = {
@@ -989,16 +989,21 @@ async def _log(
     new: Any,
     source: str,
 ) -> None:
-    session.add(
-        models.ChangeLog(
-            table_name=table,
-            record_id=record_id,
-            field_name=field,
-            old_value=_to_str(old),
-            new_value=_to_str(new),
-            change_source=source,
-        )
+    change_log = models.ChangeLog(
+        table_name=table,
+        record_id=record_id,
+        field_name=field,
+        old_value=_to_str(old),
+        new_value=_to_str(new),
+        change_source=source,
     )
+    session.add(change_log)
+    await session.flush([change_log])
+    try:
+        alerting.schedule_alert_dispatch(change_log.id)
+    except Exception:
+        # Alert scheduling must never break the write
+        pass
 
 
 async def list_items(

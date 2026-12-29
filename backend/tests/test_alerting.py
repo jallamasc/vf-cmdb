@@ -346,17 +346,96 @@ async def test_secret_not_leaked(session, monkeypatch, caplog):
         if delivery.error_summary:
             assert smtp_password not in delivery.error_summary
             assert webhook_url not in delivery.error_summary
-            # Also check that redaction replaced with *** (optional)
-            assert "***" in delivery.error_summary  # at least something redacted
+            # Redaction must also cover the encoded/quoted spellings that a
+            # transport error routinely carries.
+            from urllib.parse import quote, quote_plus
+
+            assert quote_plus(smtp_password) not in delivery.error_summary
+            assert quote(smtp_password, safe="") not in delivery.error_summary
+            assert quote_plus(webhook_url, safe="") not in delivery.error_summary
     
-    # Check captured log records
+    # Check captured log records — plain AND encoded spellings.
+    from urllib.parse import quote, quote_plus
+
     for record in caplog.records:
         msg = record.getMessage()
         assert smtp_password not in msg
         assert webhook_url not in msg
-    
-    # Also test URL-encoded variants (redaction should handle them)
-    # We could also test that encoded secrets are not present, but we trust redaction.
+        assert quote_plus(smtp_password) not in msg
+        assert quote(smtp_password, safe="") not in msg
+        assert quote_plus(webhook_url, safe="") not in msg
+
+
+def test_schedule_dispatch_without_event_loop_warns(caplog):
+    """A commit outside a running loop must log the dropped alert, never raise."""
+    import logging as _logging
+
+    with caplog.at_level(_logging.WARNING):
+        alerting._schedule_dispatch(4242)  # sync context: no running event loop
+
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("No running event loop" in m and "4242" in m for m in messages), messages
+
+
+@pytest.mark.asyncio
+async def test_alert_body_redacts_secretish_field_values(session, monkeypatch):
+    """The notification body must not carry secret-ish field values."""
+    monkeypatch.setattr(settings, "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(settings, "smtp_user", "user")
+    monkeypatch.setattr(settings, "smtp_password", "SuperSecret123")
+    monkeypatch.setattr(settings, "alert_email_to", "ops@example.com")
+
+    captured: dict[str, str] = {}
+
+    async def fake_send(subject: str, body: str) -> bool:
+        captured["body"] = body
+        return True
+
+    monkeypatch.setattr(alerting, "_send_email", fake_send)
+
+    rule = models.AlertRule(
+        name="Secret-ish field rule",
+        entity_types=["device_interfaces"],
+        change_actions=["update"],
+        channels=["email"],
+        enabled=True,
+    )
+    session.add(rule)
+    await session.flush()
+
+    # (a) a field whose NAME looks secret-ish
+    change_log = models.ChangeLog(
+        table_name="device_interfaces",
+        record_id=1,
+        field_name="password",
+        old_value="OldPlainSecret",
+        new_value="SuperSecret123",
+        change_source="test",
+    )
+    session.add(change_log)
+    await session.flush()
+    await alerting._deliver_alert(session, rule, change_log, "email")
+
+    body = captured["body"]
+    assert "SuperSecret123" not in body
+    assert "OldPlainSecret" not in body
+    assert "***" in body
+
+    # (b) an innocuous field name whose VALUE happens to be a configured secret
+    captured.clear()
+    change_log2 = models.ChangeLog(
+        table_name="device_interfaces",
+        record_id=2,
+        field_name="notes",
+        old_value=None,
+        new_value="SuperSecret123",
+        change_source="test",
+    )
+    session.add(change_log2)
+    await session.flush()
+    await alerting._deliver_alert(session, rule, change_log2, "email")
+
+    assert "SuperSecret123" not in captured["body"]
 
 @pytest.mark.asyncio
 async def test_test_dispatch_endpoint(session, monkeypatch):

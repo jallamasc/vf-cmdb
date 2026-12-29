@@ -6,6 +6,7 @@ and records delivery outcomes.
 
 import asyncio
 import json
+import re
 import logging
 import smtplib
 from email.message import EmailMessage
@@ -44,6 +45,41 @@ def _redact_secrets(text: str) -> str:
     return text
 
 
+def _redact_field_value(field_name: str, value: Any) -> str:
+    """If field_name looks secret-ish, redact the value entirely."""
+    if field_name is None:
+        return str(value) if value is not None else ''
+    pattern = r'(password|passwd|secret|token|key|credential|webhook|auth)'
+    if re.search(pattern, field_name, re.IGNORECASE):
+        return '***'
+    return str(value) if value is not None else ''
+
+
+def _schedule_dispatch(change_log_id: int) -> None:
+    """Schedule one alert dispatch on the running event loop. Never raises.
+
+    Called from the synchronous `after_commit` SQLAlchemy event. In a context
+    with no running loop (a script, a management command, a provisioning hook)
+    `asyncio.create_task` raises RuntimeError: that must not take the writer
+    down, but the dropped alert has to be visible in the log — never silent.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        # No loop here (script, management command, provisioning hook): the
+        # alert is dropped, but loudly — never silently.
+        logger.warning(
+            "No running event loop; alert for change_log %s was not dispatched", change_log_id
+        )
+        return
+    try:
+        asyncio.create_task(dispatch_alerts(change_log_id))
+    except Exception as e:  # pragma: no cover - defensive
+        logger.error(
+            "Failed to schedule alert dispatch: %s", _redact_secrets(str(e)), exc_info=True
+        )
+
+
 def _attach_alert_listeners(session):
     """Attach after_commit and after_rollback listeners to a session if not already attached."""
     sync_session = session.sync_session
@@ -58,11 +94,8 @@ def _attach_alert_listeners(session):
         logger.info(f"After commit, scheduling {len(pending)} alerts")
         session.info['pending_alerts'] = []  # clear for next transaction
         for change_log_id in pending:
-            logger.info(f"Dispatching alert for change_log {change_log_id}, dispatch_alerts={dispatch_alerts}")
-            try:
-                asyncio.create_task(dispatch_alerts(change_log_id))
-            except Exception as e:
-                logger.error(f"Failed to schedule alert dispatch: {_redact_secrets(str(e))}", exc_info=True)
+            logger.info(f"Dispatching alert for change_log {change_log_id}")
+            _schedule_dispatch(change_log_id)
     
     @sqlalchemy.event.listens_for(sync_session, 'after_rollback')
     def after_rollback(session):
@@ -216,19 +249,22 @@ async def _deliver_alert(
         f"Table: {change_log.table_name}",
         f"Record ID: {change_log.record_id}",
         f"Field: {change_log.field_name}",
-        f"Old value: {change_log.old_value}",
-        f"New value: {change_log.new_value}",
+        f"Old value: {_redact_field_value(change_log.field_name, change_log.old_value)}",
+        f"New value: {_redact_field_value(change_log.field_name, change_log.new_value)}",
         f"Changed at: {change_log.changed_at}",
         f"Source: {change_log.change_source}",
     ]
     body = "\n".join(body_lines)
+    body = _redact_secrets(body)
 
     # Skip delivery if channel not configured (no warning — _send_email/_send_slack will log)
     if channel == "email":
         if not (settings.smtp_host and settings.smtp_user and settings.smtp_password and settings.alert_email_to):
+            logger.debug("Skipping email delivery because SMTP configuration missing")
             return
     elif channel == "slack":
         if not settings.slack_webhook_url:
+            logger.debug("Skipping Slack delivery because webhook URL missing")
             return
 
     success = False
@@ -303,12 +339,3 @@ async def dispatch_alerts(change_log_id: int) -> None:
             await session.rollback()
 
 
-def schedule_alert_dispatch(change_log_id: int) -> None:
-    """Schedule alert dispatch as a background task.
-    
-    Call this from crud._log after adding the change_log row.
-    """
-    try:
-        asyncio.create_task(dispatch_alerts(change_log_id))
-    except Exception as e:
-        logger.error(f"Failed to schedule alert dispatch: {_redact_secrets(str(e))}", exc_info=True)

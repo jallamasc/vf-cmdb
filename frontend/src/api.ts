@@ -352,6 +352,18 @@ export interface UpdateStatus {
   finishedAt: string | null;
 }
 
+/**
+ * Backup status shape from GET /meta/backup-status.
+ */
+export interface BackupStatus {
+  state: "unknown" | "succeeded" | "failed";
+  message: string;
+  timestamp: string | null;
+  archive: string | null;
+  size: number;
+  verified: boolean;
+}
+
 async function handle(res: Response) {
   if (!res.ok) {
     let detail = res.statusText;
@@ -796,4 +808,7 @@ export const api = {
   /** FEAT-003 — poll the current update status ('idle' when no run yet). */
   updateStatus: (): Promise<UpdateStatus> =>
     fetch(`${BASE}/admin/update/status`).then(handle),
+  /** Backup status — last backup timestamp and outcome. */
+  backupStatus: (): Promise<BackupStatus> =>
+    fetch(`${BASE}/meta/backup-status`).then(handle),
 };

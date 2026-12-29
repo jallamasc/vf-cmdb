@@ -162,7 +162,7 @@ run_registry_mode() {
     # Did auto-update restart any unit? (non-empty restart set => a digest changed)
     local DIGEST_CHANGED=0
     if (( ! DRY_RUN )); then
-        if printf '%s\n' "$AUTO_OUT" | grep -qiE 'vf-cmdb-(backend|frontend|db|pgadmin)'; then
+        if printf '%s\n' "$AUTO_OUT" | grep -iE 'vf-cmdb-(backend|frontend|db|pgadmin)' > /dev/null; then
             DIGEST_CHANGED=1
         fi
     fi
@@ -320,7 +320,7 @@ run_source_mode() {
     local BASE_UPDATED=0
     if systemctl --user list-unit-files 'podman-auto-update*' >/dev/null 2>&1; then
         log "Checking base image updates (podman auto-update)..."
-        if podman auto-update --dry-run 2>/dev/null | grep -qi 'pending'; then
+        if podman auto-update --dry-run 2>/dev/null | grep -i 'pending' > /dev/null; then
             podman auto-update || log "WARN: podman auto-update reported issues"
             BASE_UPDATED=1
         fi

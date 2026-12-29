@@ -33,12 +33,23 @@ complete recovery set.
 Installed as a user systemd timer (`vf-cmdb-backup.timer`):
 - **Twice daily** at 01:00 and 13:00 local time.
 - Archives written to `~/vf-cmdb-backups/`.
-- **14-day retention** (older archives auto-pruned).
+- **14-day retention** (older archives auto-pruned) plus a **10‑archive cap** (keeps newest N).
+- **Integrity verification:** every dump is validated (non‑empty, `pg_restore --list` for custom format, `gzip -t` for plain SQL) before archiving; a corrupt dump fails the backup and writes a failure status.
 
 ```bash
 systemctl --user list-timers 'vf-cmdb-backup*'
 journalctl --user -u vf-cmdb-backup.service -n 50 --no-pager
 ```
+
+### Integrity verification & monitoring
+
+The backup script validates each dump before archiving:
+
+- **Custom format**: checked with `pg_restore --list` (must be non‑empty and readable).
+- **Plain SQL**: checked with `gzip -t` (must be a valid gzip stream).
+- **Status file**: after each run, a machine‑readable `last-backup.json` is written to `$STATE_DIR` (default `~/vf‑cmdb/state`) with fields `state` (`succeeded`/`failed`), `timestamp`, `archive` path, `size`, and `verified` flag.
+- **API endpoint**: the backend serves this status at `GET /api/v1/meta/backup‑status` (silent‑degrade if file missing).
+- **UI indicator**: the footer shows the last backup timestamp and state (✓/✗).
 
 ### Run a backup on demand
 ```bash

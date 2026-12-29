@@ -121,6 +121,7 @@ def _normalize_tag(tag: str | None) -> str | None:
 UPDATE_DIR = Path(os.getenv("VF_UPDATE_DIR", "/var/lib/vf-cmdb"))
 MARKER = UPDATE_DIR / "update.request"
 STATUS = UPDATE_DIR / "update.status"  # JSON written by the host script
+BACKUP_STATUS = UPDATE_DIR / "last-backup.json"  # JSON written by the backup script
 
 # The camelCase status shape — identical keys here and in the Bash writer.
 _STATUS_KEYS = ("state", "message", "requestedVersion", "startedAt", "finishedAt")
@@ -141,6 +142,21 @@ def _read_status(default_state: str) -> dict:
             "requestedVersion": None,
             "startedAt": None,
             "finishedAt": None,
+        }
+
+
+def _read_backup_status() -> dict:
+    """Read the backup status file, or return a default on absent/garbage."""
+    try:
+        return json.loads(BACKUP_STATUS.read_text())
+    except (OSError, ValueError):
+        return {
+            "state": "unknown",
+            "message": "",
+            "timestamp": None,
+            "archive": None,
+            "size": 0,
+            "verified": False,
         }
 
 

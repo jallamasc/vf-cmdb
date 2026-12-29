@@ -5,7 +5,7 @@
 // (Task D.5 / NFR 1). No global error handler, boundary, or toast is added.
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type UpdateStatus } from "../api";
+import { api, type UpdateStatus, type BackupStatus } from "../api";
 
 export default function VersionFooter() {
   const { data } = useQuery({
@@ -16,6 +16,23 @@ export default function VersionFooter() {
     retry: false, // Task D.5: fail silent, no retry storm
     staleTime: 55_000,
   });
+
+  const { data: backup } = useQuery({
+    queryKey: ['backup-status'],
+    queryFn: api.backupStatus,
+    refetchInterval: 300_000, // 5 minutes
+    retry: false,
+  });
+
+  function formatBackupTime(timestamp: string | null): string {
+    if (!timestamp) return 'never';
+    const diff = Date.now() - new Date(timestamp).getTime();
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    if (hours < 1) return 'just now';
+    if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+    const days = Math.floor(hours / 24);
+    return `${days} day${days === 1 ? '' : 's'} ago`;
+  }
 
   // On any failure data is undefined -> show build-time version only, no badge.
   const running = data?.version ?? __APP_VERSION__;
@@ -29,6 +46,12 @@ export default function VersionFooter() {
           <UpdateBadge latest={data.latest} />
         )}
       </div>
+      {backup && backup.state !== 'unknown' && (
+        <div className="mt-1 text-[10px] text-slate-400">
+          Backup: {backup.state === 'succeeded' ? '✓' : '✗'} {formatBackupTime(backup.timestamp)}
+          {backup.state === 'failed' && backup.message && ` — ${backup.message}`}
+        </div>
+      )}
     </div>
   );
 }

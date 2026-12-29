@@ -1,6 +1,7 @@
 """Application configuration loaded from environment variables."""
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,8 +28,10 @@ class Settings(BaseSettings):
     # rejected with 413 instead of being read fully into memory. The import
     # endpoints' own `import_max_file_bytes` check stays as a friendlier 413
     # with row limits; this is the outer backstop. Override with
-    # MAX_REQUEST_BODY_BYTES (bytes; 10485760 = 10 MiB).
-    max_request_body_bytes: int = 10_485_760
+    # MAX_REQUEST_BODY_BYTES (bytes; 10485760 = 10 MiB). ge=1 rejects 0 and
+    # negative values: 0 would refuse every request body outright, a negative
+    # one is meaningless.
+    max_request_body_bytes: int = Field(default=10_485_760, ge=1)
 
     # Bitwarden Secrets Manager (Phase 5 Task 33, Req 27.1) — an
     # administrator's existing Organization/Project + a machine account

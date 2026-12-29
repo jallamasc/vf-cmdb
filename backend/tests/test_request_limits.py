@@ -33,8 +33,11 @@ def body_echo_route(monkeypatch):
     remove it again after the test.
     """
     async def _echo(request: Request):  # pragma: no cover - trivial handler
+        _echo.calls += 1
         body = await request.body()
         return JSONResponse({"bytes": len(body)})
+
+    _echo.calls = 0
 
     route = APIRoute("/_test_body_echo", _echo, methods=["POST"])
     app.routes.insert(0, route)
@@ -73,8 +76,72 @@ async def test_chunked_body_over_limit_gets_413(body_echo_route, monkeypatch):
         yield b"x" * 60
 
     async with await _client() as client:
-        resp = await client.post("/_test_body_echo", content=stream())
+        resp = await client.post(
+            "/_test_body_echo",
+            content=stream(),
+            headers={"Transfer-Encoding": "chunked"},
+        )
     assert resp.status_code == 413
+    assert body_echo_route.endpoint.calls == 0
+
+
+async def test_chunked_with_lying_content_length_is_refused(body_echo_route, monkeypatch):
+    """HIGH bypass (issue #40 review): Transfer-Encoding chunked + a small
+    LYING Content-Length.
+
+    uvicorn's h11 lets Transfer-Encoding win over Content-Length, so the
+    announced C-L ("8") does NOT bound the real body ("x" * 120). Before the
+    fix the middleware trusted the C-L, took the fast path, and the app read
+    the unbounded chunked body. Now the T-E + C-L combination is refused
+    outright (400, request-smuggling signal per RFC 7230 §3.3.3) and the app
+    handler never runs.
+    """
+    monkeypatch.setattr(settings, "max_request_body_bytes", 64)
+
+    async def stream():
+        yield b"x" * 120
+
+    async with await _client() as client:
+        resp = await client.post(
+            "/_test_body_echo",
+            content=stream(),
+            headers={"Transfer-Encoding": "chunked", "Content-Length": "8"},
+        )
+    assert resp.status_code == 400
+    assert "smuggling" in resp.json()["detail"].lower()
+    # The app handler must never have run: the request was rejected upstream.
+    assert body_echo_route.endpoint.calls == 0
+
+
+async def test_413_carries_security_and_cors_headers(body_echo_route, monkeypatch):
+    """The 413 answers straight to the ASGI server (bypassing
+    SecurityHeadersMiddleware), so it must attach the security headers itself
+    — and, for cross-origin uploads, the CORS allow-origin CORSMiddleware
+    would have echoed, so the browser surfaces the 413 and not a CORS error.
+    """
+    monkeypatch.setattr(settings, "max_request_body_bytes", 64)
+    async with await _client() as client:
+        resp = await client.post(
+            "/_test_body_echo",
+            content=b"x" * 100,
+            headers={"Origin": "http://example.com"},
+        )
+    assert resp.status_code == 413
+    assert resp.headers["x-content-type-options"] == "nosniff"
+    assert resp.headers["x-frame-options"] == "DENY"
+    assert resp.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert resp.headers["access-control-allow-origin"] == "*"
+
+
+def test_zero_max_request_body_bytes_is_refused():
+    """A cap of 0 (or negative) would refuse every request body — refuse the
+    configuration instead (pydantic Field ge=1)."""
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(max_request_body_bytes=0)
 
 
 async def test_default_limit_is_10_mib():

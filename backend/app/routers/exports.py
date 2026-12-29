@@ -15,7 +15,8 @@ CSV is streamed row by row; XLSX and PDF are built up in memory before the
 first byte is sent (bounded by the same ``EXPORT_LIMIT`` cap). The PDF
 (issue #70) is a formatted report — title with the active scope, generated-at
 timestamp, a bordered table with a repeating header and page numbers — built
-with fpdf2, a pure-Python dependency requiring no system libraries.
+with fpdf2 (its wheels bundle every native library, so no system packages
+are needed).
 """
 from __future__ import annotations
 
@@ -121,14 +122,24 @@ class _ReportPDF(FPDF):
         self.cell(0, 10, f"Page {self.page_no()} of {{nb}}", align="C")
 
 
+def _pdf_latin1(text: str) -> str:
+    """Make a string safe for fpdf2's latin-1 core fonts.
+
+    Control characters (NUL, \t, \r, …) are stripped — a stray one inside a
+    core-font text stream corrupts the rendered report — and non-latin-1 code
+    points are dropped, because ``fpdf.cell`` otherwise raises
+    ``FPDFUnicodeEncodingException`` mid-download (HTTP 500; fix round #70).
+    """
+    return "".join(ch for ch in text if ord(ch) >= 32 and ord(ch) != 127).encode(
+        "latin-1", "ignore"
+    ).decode("latin-1")
+
+
 def _pdf_text(value: Any) -> str:
     """Coerce a ``to_dict`` value into a flat, layout-safe PDF string.
 
     Deliberately NOT HTML/CSV ``_cell`` logic: a PDF has no formula engine, so
-    the Excel quote-prefix defence does not apply — but control characters
-    (NUL, \t, \r, …) must go, because a stray one inside a core-font text
-    stream corrupts the rendered report. fpdf2's core fonts are latin-1, so
-    non-latin-1 characters are dropped rather than raising mid-download.
+    the Excel quote-prefix defence does not apply.
     """
     if value is None:
         return ""
@@ -139,9 +150,7 @@ def _pdf_text(value: Any) -> str:
         text = json.dumps(value)
     else:
         text = str(value)
-    return "".join(ch for ch in text if ord(ch) >= 32 and ord(ch) != 127).encode(
-        "latin-1", "ignore"
-    ).decode("latin-1")
+    return _pdf_latin1(text)
 
 
 def _pdf_elide(pdf: _ReportPDF, text: str, max_w: float) -> str:
@@ -165,11 +174,22 @@ def _pdf_iter(
 
     Layout: a title (resource + active scope), a generated-at line, then a
     bordered table whose header row repeats on every page break. Built with
-    fpdf2 (issue #70) — pure Python, no system libraries, core fonts only.
+    fpdf2 (issue #70) — no system libraries (wheels bundle the native deps),
+    core fonts only. Headers are never elided: fpdf2 wraps cell text
+    (``wrapmode="CHAR"`` splits long column keys), so a wide resource's
+    headers stay readable; body cells keep the one-line elision for values
+    that genuinely cannot fit a column.
     """
     pdf = _ReportPDF(orientation="L")
     pdf.alias_nb_pages()
-    # fpdf2 core fonts are latin-1 — keep the metadata string latin-1-safe.
+    # Every string that reaches fpdf must be latin-1-safe: the scope line
+    # echoes the user's q filter, whose characters can lie outside latin-1
+    # (fpdf.cell would raise FPDFUnicodeEncodingException → HTTP 500; fix
+    # round #70). Non-latin-1 characters are dropped, so ?q=日本語 echoes
+    # as q=''. Same treatment for the title, which is derived from the URL
+    # slug.
+    title = _pdf_latin1(title)
+    scope = _pdf_latin1(scope)
     pdf.set_title(f"{title} - {generated_at:%Y-%m-%d %H:%M} UTC")
     pdf.set_author("vf-cmdb")
     pdf.set_auto_page_break(auto=True, margin=18)
@@ -196,10 +216,18 @@ def _pdf_iter(
         text_align="LEFT",
         padding=1.5,
         headings_style=FontFace(emphasis="BOLD", fill_color=(229, 231, 235)),
+        # CHAR wrapping: header keys like bitwarden_collection_ref are one
+        # long token, so WORD wrapping could not break them and they used to
+        # be hard-elided to "si…"-style 3-char stubs on wide resources (fix
+        # round #70). Bodies are elided to one line before render, so CHAR
+        # wrapping changes nothing for them.
+        wrapmode="CHAR",
     )
     data_row = table.row()
     for c in columns:
-        data_row.cell(_pdf_elide(pdf, str(c), col_w - 4))
+        # Headers are NOT elided — fpdf2 wraps them instead (row height
+        # grows), so every column stays readable even at ~30 columns.
+        data_row.cell(_pdf_text(c))
     for row in rows:
         data_row = table.row()
         for c in columns:

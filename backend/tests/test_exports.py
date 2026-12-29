@@ -31,14 +31,32 @@ from app.main import app
 
 
 def _pdf_text(body: bytes) -> str:
-    """Naively extract the text fpdf2 drew: decompress every stream."""
+    """Naively extract the text fpdf2 drew: decompress every stream.
+
+    Streams are located via each object's ``/Length`` (fpdf2 writes a direct
+    number), not by scanning to the next ``endstream`` — a compressed
+    payload can legitimately contain that byte sequence, which would
+    truncate a regex scan and corrupt the extraction.
+    """
     chunks = []
-    for m in re.finditer(rb"stream\r?\n(.*?)endstream", body, re.S):
+    for m in re.finditer(rb"/Length (\d+)\s*>>\s*stream\r?\n", body):
+        data = body[m.end():m.end() + int(m.group(1))]
         try:
-            chunks.append(zlib.decompress(m.group(1).rstrip(b"\r\n")))
+            chunks.append(zlib.decompress(data))
         except zlib.error:
-            chunks.append(m.group(1))
+            chunks.append(data)
     return b" ".join(chunks).decode("latin-1", "ignore")
+
+
+def _pdf_strings(body: bytes) -> str:
+    """Concatenate every drawn Tj string.
+
+    ``_pdf_text`` keeps the PDF operators around each drawn string, so text
+    wrapped onto several lines (fpdf2 wraps long header cells) reads as
+    fragments separated by operators. Joining only the parenthesised strings
+    rejoins those fragments, making a wrapped header's full text greppable.
+    """
+    return "".join(re.findall(r"\((.*?)\)", _pdf_text(body)))
 
 
 @pytest_asyncio.fixture
@@ -265,6 +283,66 @@ async def test_pdf_export_neutralises_control_characters(client, session):
     text = _pdf_text(resp.content)
     assert "DellTABBell" in text
     assert "\x07" not in text and "\t" not in text
+
+
+async def test_pdf_export_sanitises_non_latin1_query(client, session):
+    # Fix round #70: a non-latin-1 character in the q filter used to raise
+    # FPDFUnicodeEncodingException inside fpdf.cell -> HTTP 500 (while CSV/
+    # XLSX returned 200). Every string reaching fpdf now passes through the
+    # latin-1-safe sanitiser. Non-latin-1 code points are DROPPED (they do
+    # not exist in the core fonts), so the scope-line echo of ?q=日本語 —
+    # repr()d as q='日本語' by the endpoint — renders as q=''.
+    await _brand(session, "Dell", "DEL")
+
+    resp = await client.get("/api/v1/exports/brands?format=pdf&q=日本語")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("application/pdf")
+    body = resp.content
+    assert body.startswith(b"%PDF-")
+    assert len(body) > 100
+
+    text = _pdf_text(body)
+    assert "Brands inventory" in text
+    assert "Generated at" in text
+    assert "q=''" in text  # the sanitised echo of q='日本語'
+    assert "日本語" not in text  # nothing non-latin-1 reached the core font
+
+    # Same for a mixed query: the latin-1 part of the echo survives.
+    resp = await client.get("/api/v1/exports/brands?format=pdf&q=Dell日本語")
+    assert resp.status_code == 200
+    assert resp.content.startswith(b"%PDF-")
+    assert "q='Dell'" in _pdf_text(resp.content)
+
+
+async def test_pdf_wide_entity_headers_stay_readable(client, session):
+    # Fix round #70: on a ~28-column resource every header used to be
+    # hard-elided to ~3 characters + "..." ("si…", "d…"), leaving most
+    # columns unreadable. Headers are now left intact and fpdf2 wraps them
+    # (wrapmode=CHAR splits the long single-token keys), so their full text
+    # is drawn; body cells keep the one-line elision for values that cannot
+    # fit a ~10mm column.
+    ws = await crud.create_item(
+        session,
+        models.Workstation,
+        {"serial_number": "ZQ-WIDE-SERIAL-0042", "cpu_cores": 8},
+    )
+
+    resp = await client.get("/api/v1/exports/workstations?format=pdf")
+    assert resp.status_code == 200
+    assert resp.content.startswith(b"%PDF-")
+
+    strings = _pdf_strings(resp.content)
+    # Every header is extractable in full — none elided to "3 chars + ...".
+    for column in _expected_columns(crud.to_dict(ws)):
+        assert column in strings, column
+
+    # A body cell still shows a leading fragment of the seeded value: on a
+    # 28-column landscape table (~9.9mm per column) the elision keeps the
+    # first character + "..." ("Z..." of ZQ-WIDE-SERIAL-0042) rather than
+    # blanking the cell, and a short value that fits is drawn in full —
+    # here contiguous with the serial fragment (every cell between them is
+    # empty), so "Z...8" pins both cells to the same row.
+    assert "Z...8" in strings
 
 
 async def test_unknown_slug_returns_404(client):

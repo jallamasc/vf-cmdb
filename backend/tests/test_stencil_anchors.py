@@ -3,6 +3,7 @@
 Feature: phase-4-ux-graphical-views. Covers Requirement 19.1, 19.3, 19.4.
 """
 import pytest
+from fastapi import HTTPException
 
 from app import crud, models
 
@@ -41,7 +42,7 @@ async def test_anchor_unique_constraint(session):
         "owner_resource": "network-device-types", "owner_id": ndt.id,
         "face": "front", "port_key": "1", "x": 0.1, "y": 0.1,
     })
-    with pytest.raises(Exception):
+    with pytest.raises(HTTPException):
         # Same (owner_resource, owner_id, face, port_key) must be rejected.
         await crud.create_item(session, models.StencilAnchor, {
             "owner_resource": "network-device-types", "owner_id": ndt.id,
@@ -86,7 +87,7 @@ async def test_anchor_unique_constraint_power_device_type(session):
         "owner_resource": "power-device-types", "owner_id": pdt.id,
         "face": "back", "port_key": "1", "x": 0.2, "y": 0.2,
     })
-    with pytest.raises(Exception):
+    with pytest.raises(HTTPException):
         await crud.create_item(session, models.StencilAnchor, {
             "owner_resource": "power-device-types", "owner_id": pdt.id,
             "face": "back", "port_key": "1", "x": 0.8, "y": 0.8,

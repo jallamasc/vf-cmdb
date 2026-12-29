@@ -402,7 +402,51 @@ export interface TopologyGraph {
   edges: TopologyEdge[];
 }
 
+export type ExportFormat = "csv" | "xlsx";
+
+/**
+ * Issue #29 — optional listing filters accepted by GET /exports/{slug}.
+ * ``q`` mirrors the grid's search box (case-insensitive substring across
+ * every column); ``site_id``/``rack_id`` are exact matches the backend
+ * honours whenever the entity has that column.
+ */
+export interface ExportParams {
+  site_id?: number;
+  rack_id?: number;
+  q?: string;
+}
+
 export const api = {
+  /**
+   * Issue #29 — build the download URL for a server-side inventory export.
+   * The API answers with Content-Disposition: attachment, so the browser
+   * saves the file instead of navigating.
+   */
+  exportUrl: (
+    resource: string,
+    format: ExportFormat,
+    params?: ExportParams
+  ): string => {
+    const qs = new URLSearchParams({ format });
+    if (params?.site_id != null) qs.set("site_id", String(params.site_id));
+    if (params?.rack_id != null) qs.set("rack_id", String(params.rack_id));
+    if (params?.q) qs.set("q", params.q);
+    return `${BASE}/exports/${resource}?${qs.toString()}`;
+  },
+
+  /**
+   * Issue #29 — trigger the browser download for an inventory export.
+   * Kept as a helper so tests can assert the call without a real fetch.
+   */
+  downloadExport: (resource: string, format: ExportFormat, params?: ExportParams): void => {
+    const a = document.createElement("a");
+    a.href = api.exportUrl(resource, format, params);
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  },
+
   list: (resource: string): Promise<Row[]> =>
     fetch(`${BASE}/${resource}?limit=5000`).then(handle),
   get: (resource: string, id: number): Promise<Row> =>

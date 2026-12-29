@@ -39,6 +39,8 @@ vi.mock("../api", async (orig) => {
       list: vi.fn(),
       update: vi.fn(),
       create: vi.fn(),
+      // Issue #29 — inventory export; asserted in the export-control tests.
+      downloadExport: vi.fn(),
     },
   };
 });
@@ -220,6 +222,36 @@ describe("EntityGrid — auto-select a freshly created row", () => {
     await waitFor(() => expect(latestGridProps?.rowData?.length).toBeGreaterThan(0));
 
     expect(() => fireEvent.click(screen.getByText("+ Add row"))).not.toThrow();
+  });
+});
+
+describe("EntityGrid — Export control (issue #29)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    latestGridProps = null;
+  });
+
+  it("routes the export buttons through the API download helper", async () => {
+    (api.list as any).mockResolvedValue([
+      { id: 1, rack_id: null, panel_id_label: null },
+    ]);
+
+    wrap(<EntityGrid resource="patch-panels" title="Patch Panels" columns={COLUMNS} />);
+    await waitFor(() => expect(latestGridProps?.rowData).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(api.downloadExport).toHaveBeenCalledWith("patch-panels", "csv");
+
+    fireEvent.click(screen.getByRole("button", { name: "Export XLSX" }));
+    expect(api.downloadExport).toHaveBeenCalledWith("patch-panels", "xlsx");
+  });
+
+  it("exposes the two choices inside one accessible group", async () => {
+    (api.list as any).mockResolvedValue([]);
+    wrap(<EntityGrid resource="brands" title="Brands" columns={COLUMNS} />);
+    expect(
+      screen.getByRole("group", { name: "Export this table" })
+    ).toBeTruthy();
   });
 });
 

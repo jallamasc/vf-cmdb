@@ -505,6 +505,21 @@ export default function EntityGrid({
             className="px-3 py-1.5 border border-slate-300 rounded text-sm w-48 focus:outline-none focus:ring-2 focus:ring-blue-400"
           />
           {toolbarExtra}
+          {/* Issue #29 — inventory export from the listing toolbar. */}
+          <div role="group" aria-label="Export this table" className="flex gap-2">
+            <button
+              onClick={() => api.downloadExport(resource, "csv")}
+              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400"
+            >
+              Export CSV
+            </button>
+            <button
+              onClick={() => api.downloadExport(resource, "xlsx")}
+              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400"
+            >
+              Export XLSX
+            </button>
+          </div>
           <button
             onClick={handleAutoFit}
             title="Resize every column to fit its widest value"

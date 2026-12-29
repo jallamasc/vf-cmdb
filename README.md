@@ -297,12 +297,27 @@ Base path: `/api/v1`
 | GET    | `/naming/generate`                     | Preview a generated name         |
 | GET    | `/ansible/inventory`                   | Ansible dynamic inventory        |
 | POST   | `/devices/{type}/{id}/facts`           | Write facts back (Ansible)       |
+| GET    | `/exports/{slug}?format=csv\|xlsx`      | Download an inventory export (CSV/XLSX) |
 | POST   | `/imports/{slug}/preview`               | Dry‑run validation of CSV/XLSX file |
 | POST   | `/imports/{slug}/apply`                 | Transactional apply of validated file |
 
 Resource slugs use hyphens, e.g. `physical-servers`, `subnets-ipv4`,
 `network-devices`, `device-interfaces`, `ip-assignments`. Full list at
 `GET /api/v1/meta/entities` or in the interactive docs at `/docs`.
+
+### Inventory export (issue #29)
+
+Download any resource as a CSV or XLSX file — the same rows and columns the
+listing grid shows:
+
+    GET /api/v1/exports/physical-servers?format=xlsx
+
+Optional filters, matching the listing UI: `site_id`, `rack_id` (exact match,
+honoured when the entity has that column) and `q` (case-insensitive substring
+across every column, like the grid's search box). The response is streamed
+with `Content-Disposition: attachment; filename="<slug>-<date>.<ext>"`. The
+listing toolbar's "Export CSV / Export XLSX" buttons hit this endpoint. PDF
+export is a planned follow-up.
 
 ---
 

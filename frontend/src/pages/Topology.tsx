@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, TopologyGraph, TopologyNode } from "../api";
 import { TYPE_HEX } from "../components/RackDiagramSVG";
-import { Filter, Search, Loader2 } from "lucide-react";
+import { Filter, Search, Loader2, ZoomIn, ZoomOut, Maximize } from "lucide-react";
 
 // Map edge kind to stroke color
 const EDGE_KIND_COLORS: Record<string, string> = {
@@ -27,6 +27,8 @@ const SLUG_TO_CATEGORY: Record<string, keyof typeof TYPE_HEX> = {
   "generic-entities": "generic",
 };
 
+const DEFAULT_VIEW = { x: 0, y: 0, width: 1000, height: 800 };
+
 export default function Topology() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -40,14 +42,10 @@ export default function Topology() {
   const [edgeKinds, setEdgeKinds] = useState<string[]>(DEFAULT_EDGE_KINDS);
 
   // Zoom/pan state
-  const [viewBox, setViewBox] = useState({ x: 0, y: 0, width: 1000, height: 800 });
+  const [viewBox, setViewBox] = useState(DEFAULT_VIEW);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const svgContainerRef = useRef<SVGSVGElement>(null);
-
-  // Available sites/racks for filter dropdowns (simplified: we could fetch from API)
-  // For now, we'll just use numeric input.
-  // In a real implementation, we'd fetch sites and racks lists.
 
   const fetchTopology = async () => {
     setLoading(true);
@@ -161,18 +159,43 @@ export default function Topology() {
   };
 
   const resetView = () => {
-    setViewBox({ x: 0, y: 0, width: 1000, height: 800 });
+    setViewBox(DEFAULT_VIEW);
+  };
+
+  // Keyboard-reachable zoom: pan-free, centred on the current view.
+  const zoomBy = (factor: number) => {
+    setViewBox(prev => {
+      const w = prev.width * factor;
+      const h = prev.height * factor;
+      return { x: prev.x + (prev.width - w) / 2, y: prev.y + (prev.height - h) / 2, width: w, height: h };
+    });
   };
 
   if (error) {
     return (
       <div className="p-8">
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
-          <h2 className="font-semibold">Error loading topology</h2>
-          <p>{error}</p>
+        <div
+          role="alert"
+          className="rounded-md border p-4"
+          style={{
+            borderColor: "var(--color-error)",
+            background: "var(--color-error-subtle)",
+            color: "var(--color-text)",
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="inline-block h-2.5 w-2.5 rounded-full"
+              style={{ background: "var(--color-error)" }}
+            />
+            <h2 className="font-semibold">Error loading topology</h2>
+          </div>
+          <p className="mt-1 text-sm">{error}</p>
           <button
             onClick={fetchTopology}
-            className="mt-2 rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700"
+            className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
+            style={{ background: "var(--color-error)", color: "#ffffff" }}
           >
             Retry
           </button>
@@ -184,45 +207,63 @@ export default function Topology() {
   return (
     <div className="p-4 md:p-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Topology Diagram</h1>
-        <p className="text-slate-600">
+        <h1 className="text-2xl font-bold" style={{ color: "var(--color-text)" }}>Topology Diagram</h1>
+        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
           Visual map of connections derived from cables, interfaces, VM‑host relationships and VLAN membership.
         </p>
       </div>
 
       {/* Filters toolbar */}
-      <div className="mb-6 flex flex-wrap items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+      <div
+        className="mb-6 flex flex-wrap items-center gap-4 rounded-lg p-4"
+        style={{ border: "1px solid var(--color-border)", background: "var(--color-surface-raised)" }}
+      >
         <div className="flex items-center gap-2">
-          <Filter size={16} className="text-slate-500" />
-          <span className="text-sm font-medium text-slate-700">Filters</span>
+          <Filter size={16} aria-hidden="true" style={{ color: "var(--color-text-secondary)" }} />
+          <span className="text-sm font-medium" style={{ color: "var(--color-text)" }}>Filters</span>
         </div>
         <div className="flex flex-wrap gap-3">
-          <label className="flex items-center gap-1.5 text-sm">
+          <label className="flex items-center gap-1.5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
             Site ID:
             <input
               type="number"
               placeholder="All"
               value={siteId}
               onChange={(e) => setSiteId(e.target.value === "" ? "" : Number(e.target.value))}
-              className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
+              className="w-24 rounded px-2 py-1 text-sm"
+              style={{
+                border: "1px solid var(--color-border)",
+                background: "var(--color-surface)",
+                color: "var(--color-text)",
+              }}
             />
           </label>
-          <label className="flex items-center gap-1.5 text-sm">
+          <label className="flex items-center gap-1.5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
             Rack ID:
             <input
               type="number"
               placeholder="All"
               value={rackId}
               onChange={(e) => setRackId(e.target.value === "" ? "" : Number(e.target.value))}
-              className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
+              className="w-24 rounded px-2 py-1 text-sm"
+              style={{
+                border: "1px solid var(--color-border)",
+                background: "var(--color-surface)",
+                color: "var(--color-text)",
+              }}
             />
           </label>
-          <label className="flex items-center gap-1.5 text-sm">
+          <label className="flex items-center gap-1.5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
             Device type:
             <select
               value={deviceType}
               onChange={(e) => setDeviceType(e.target.value)}
-              className="rounded border border-slate-300 px-2 py-1 text-sm"
+              className="rounded px-2 py-1 text-sm"
+              style={{
+                border: "1px solid var(--color-border)",
+                background: "var(--color-surface)",
+                color: "var(--color-text)",
+              }}
             >
               <option value="">All</option>
               <option value="network-devices">Network Devices</option>
@@ -234,10 +275,10 @@ export default function Topology() {
               <option value="generic-entities">Generic Entities</option>
             </select>
           </label>
-          <div className="flex items-center gap-2">
-            <span className="text-sm">Edge kinds:</span>
+          <div className="flex items-center gap-2" role="group" aria-label="Edge kinds shown">
+            <span className="text-sm" style={{ color: "var(--color-text)" }}>Edge kinds:</span>
             {Object.keys(EDGE_KIND_COLORS).map(kind => (
-              <label key={kind} className="flex items-center gap-1 text-sm">
+              <label key={kind} className="flex items-center gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
                 <input
                   type="checkbox"
                   checked={edgeKinds.includes(kind)}
@@ -250,151 +291,226 @@ export default function Topology() {
           </div>
           <button
             onClick={resetFilters}
-            className="rounded border border-slate-300 bg-white px-3 py-1 text-sm hover:bg-slate-50"
+            className="rounded px-3 py-1 text-sm"
+            style={{
+              border: "1px solid var(--color-border)",
+              background: "var(--color-surface)",
+              color: "var(--color-text)",
+            }}
           >
             Reset
           </button>
           <button
             onClick={fetchTopology}
             disabled={loading}
-            className="flex items-center gap-1 rounded bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
+            className="flex items-center gap-1 rounded px-3 py-1 text-sm disabled:opacity-50"
+            style={{ background: "var(--color-primary-600)", color: "#ffffff" }}
           >
-            {loading ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
+            {loading ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Search size={14} aria-hidden="true" />}
             Refresh
           </button>
         </div>
       </div>
 
       {/* Main graph area */}
-      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+      <div
+        className="rounded-lg p-4"
+        style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)", boxShadow: "var(--shadow-sm)" }}
+      >
         {loading && !graph ? (
-          <div className="flex h-96 items-center justify-center">
-            <Loader2 size={32} className="animate-spin text-slate-400" />
-            <span className="ml-3 text-slate-500">Loading topology…</span>
+          <div className="flex h-96 items-center justify-center" role="status" aria-live="polite">
+            <Loader2 size={32} className="animate-spin" aria-hidden="true" style={{ color: "var(--color-text-muted)" }} />
+            <span className="ml-3" style={{ color: "var(--color-text-secondary)" }}>Loading topology…</span>
           </div>
         ) : graph && graph.nodes.length === 0 ? (
-          <div className="flex h-96 flex-col items-center justify-center text-slate-500">
-            <p className="mb-2">No nodes found.</p>
+          <div className="flex h-96 flex-col items-center justify-center" style={{ color: "var(--color-text-secondary)" }}>
+            <p className="mb-2 font-medium">No nodes found.</p>
             <p className="text-sm">Try adjusting filters or adding devices and cables.</p>
           </div>
         ) : graph ? (
           <>
-            <div className="mb-4 flex items-center justify-between">
-              <div className="text-sm text-slate-600">
+            <div className="mb-4 flex items-center justify-between flex-wrap gap-2">
+              <div className="text-sm" role="status" aria-live="polite" style={{ color: "var(--color-text-secondary)" }}>
                 Showing {graph.nodes.length} nodes, {graph.edges.length} edges.
               </div>
-              <div className="text-sm text-slate-500">
-                Click a node to go to its device dashboard.
+              <div className="flex items-center gap-2">
+                <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>
+                  Click a node to go to its device dashboard.
+                </span>
+                {/* Zoom/pan control surface — every control keyboard-reachable
+                    with a text label, mirroring the wheel/drag gestures. */}
+                <div
+                  role="group"
+                  aria-label="Zoom controls"
+                  className="flex items-center gap-1"
+                >
+                  <button
+                    type="button"
+                    onClick={() => zoomBy(0.9)}
+                    className="flex items-center gap-1 rounded px-2 py-1 text-xs"
+                    style={{
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-surface)",
+                      color: "var(--color-text)",
+                    }}
+                  >
+                    <ZoomIn size={14} aria-hidden="true" /> Zoom in
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => zoomBy(1.1)}
+                    className="flex items-center gap-1 rounded px-2 py-1 text-xs"
+                    style={{
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-surface)",
+                      color: "var(--color-text)",
+                    }}
+                  >
+                    <ZoomOut size={14} aria-hidden="true" /> Zoom out
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetView}
+                    className="flex items-center gap-1 rounded px-2 py-1 text-xs"
+                    style={{
+                      border: "1px solid var(--color-border)",
+                      background: "var(--color-surface)",
+                      color: "var(--color-text)",
+                    }}
+                  >
+                    <Maximize size={14} aria-hidden="true" /> Fit view
+                  </button>
+                </div>
               </div>
             </div>
-            
-              
-                <svg
-                  ref={svgContainerRef}
-                  width="100%"
-                  height="600"
-                  viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
-                  className="border border-slate-100 bg-slate-50"
-                  onWheel={handleWheel}
-                  onMouseDown={handleMouseDown}
-                  onMouseMove={handleMouseMove}
-                  onMouseUp={handleMouseUp}
-                  onMouseLeave={handleMouseLeave}
-                  style={{ cursor: isDragging ? 'grabbing' : 'default' }}
-                  data-testid="topology-svg"
-                >
-                  {/* Edges first (under nodes) */}
-                  {graph.edges.map(edge => {
-                    const src = nodePositions[edge.source];
-                    const tgt = nodePositions[edge.target];
-                    if (!src || !tgt) return null;
-                    return (
-                      <line
-                        key={edge.id}
-                        x1={src.x}
-                        y1={src.y}
-                        x2={tgt.x}
-                        y2={tgt.y}
-                        stroke={EDGE_KIND_COLORS[edge.kind] || "#94a3b8"}
-                        strokeWidth={2}
-                        strokeDasharray={edge.kind === "vlan" ? "4,4" : "none"}
-                        opacity={0.7}
-                      />
-                    );
-                  })}
 
-                  {/* Nodes */}
-                  {graph.nodes.map(node => {
-                    const pos = nodePositions[node.id];
-                    if (!pos) return null;
-                    const category = SLUG_TO_CATEGORY[node.device_type] || "generic";
-                    const color = TYPE_HEX[category]?.fill || "#9ca3af";
-                    return (
-                      <g
-                        key={node.id}
-                        transform={`translate(${pos.x},${pos.y})`}
-                        className="cursor-pointer hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                        role="link"
-                        tabIndex={0}
-                        aria-label={`${node.type}: ${node.label}`}
-                        onClick={() => handleNodeClick(node)}
-                        onKeyDown={(e) => {
-                          // Keyboard equivalent of the click: Enter/Space opens the
-                          // same device detail route (WCAG 2.2 AA keyboard access).
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleNodeClick(node);
-                          }
-                        }}
-                        data-testid={`node-${node.id}`}
-                      >
-                        <circle
-                          r={20}
-                          fill={color}
-                          stroke="#1f2937"
-                          strokeWidth={1.5}
-                        />
-                        <text
-                          textAnchor="middle"
-                          dy="0.3em"
-                          fontSize={10}
-                          fontWeight="bold"
-                          fill="white"
-                        >
-                          {node.label.substring(0, 3).toUpperCase()}
-                        </text>
-                        <title>{node.label} ({node.device_type})</title>
-                      </g>
-                    );
-                  })}
-                </svg>
-              
-            
+            <svg
+              ref={svgContainerRef}
+              width="100%"
+              height="600"
+              viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
+              className="rounded"
+              onWheel={handleWheel}
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={handleMouseLeave}
+              style={{
+                cursor: isDragging ? 'grabbing' : 'default',
+                border: "1px solid var(--color-border)",
+                background: "var(--color-surface-raised)",
+                borderRadius: "var(--radius-md)",
+              }}
+              data-testid="topology-svg"
+            >
+              {/* Edges first (under nodes) */}
+              {graph.edges.map(edge => {
+                const src = nodePositions[edge.source];
+                const tgt = nodePositions[edge.target];
+                if (!src || !tgt) return null;
+                return (
+                  <line
+                    key={edge.id}
+                    x1={src.x}
+                    y1={src.y}
+                    x2={tgt.x}
+                    y2={tgt.y}
+                    stroke={EDGE_KIND_COLORS[edge.kind] || "#94a3b8"}
+                    strokeWidth={2}
+                    strokeDasharray={edge.kind === "vlan" ? "4,4" : "none"}
+                    opacity={0.7}
+                  />
+                );
+              })}
+
+              {/* Nodes */}
+              {graph.nodes.map(node => {
+                const pos = nodePositions[node.id];
+                if (!pos) return null;
+                const category = SLUG_TO_CATEGORY[node.device_type] || "generic";
+                const color = TYPE_HEX[category]?.fill || "#9ca3af";
+                return (
+                  <g
+                    key={node.id}
+                    transform={`translate(${pos.x},${pos.y})`}
+                    className="cursor-pointer hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
+                    role="link"
+                    tabIndex={0}
+                    aria-label={`${node.type}: ${node.label}`}
+                    onClick={() => handleNodeClick(node)}
+                    onKeyDown={(e) => {
+                      // Keyboard equivalent of the click: Enter/Space opens the
+                      // same device detail route (WCAG 2.2 AA keyboard access).
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleNodeClick(node);
+                      }
+                    }}
+                    data-testid={`node-${node.id}`}
+                  >
+                    <circle
+                      r={20}
+                      fill={color}
+                      stroke="#1f2937"
+                      strokeWidth={1.5}
+                    />
+                    <text
+                      textAnchor="middle"
+                      dy="0.3em"
+                      fontSize={10}
+                      fontWeight="bold"
+                      fill="white"
+                    >
+                      {node.label.substring(0, 3).toUpperCase()}
+                    </text>
+                    <title>{node.label} ({node.device_type})</title>
+                  </g>
+                );
+              })}
+            </svg>
           </>
         ) : null}
       </div>
 
-      {/* Legend */}
-      <div className="mt-6 rounded-lg border border-slate-200 bg-white p-4">
-        <h3 className="mb-3 text-sm font-semibold text-slate-900">Legend</h3>
+      {/* Legend — one legend for the whole page: node fill (dots) and edge
+          kind (line samples), each swatch labelled in text. */}
+      <div
+        className="mt-6 rounded-lg p-4"
+        style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
+      >
+        <h3 className="mb-3 text-sm font-semibold" style={{ color: "var(--color-text)" }}>Legend</h3>
         <div className="flex flex-wrap gap-6">
           <div>
-            <h4 className="mb-2 text-xs font-medium text-slate-700">Node colors</h4>
+            <h4 className="mb-2 text-xs font-medium" style={{ color: "var(--color-text-secondary)" }}>Node colors</h4>
             <div className="flex flex-wrap gap-2">
               {Object.entries(TYPE_HEX).map(([type, { fill }]) => (
-                <div key={type} className="flex items-center gap-1.5 text-xs">
-                  <div className="h-3 w-3 rounded-full border border-slate-300" style={{ backgroundColor: fill }} />
+                <div key={type} className="flex items-center gap-1.5 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+                  <div
+                    aria-hidden="true"
+                    className="h-3 w-3 rounded-full"
+                    style={{ backgroundColor: fill, border: "1px solid var(--color-border)" }}
+                  />
                   <span>{type.replace("-", " ")}</span>
                 </div>
               ))}
             </div>
           </div>
           <div>
-            <h4 className="mb-2 text-xs font-medium text-slate-700">Edge colors</h4>
+            <h4 className="mb-2 text-xs font-medium" style={{ color: "var(--color-text-secondary)" }}>Edge colors</h4>
             <div className="flex flex-wrap gap-2">
               {Object.entries(EDGE_KIND_COLORS).map(([kind, color]) => (
-                <div key={kind} className="flex items-center gap-1.5 text-xs">
-                  <div className="h-3 w-3 rounded-full border border-slate-300" style={{ backgroundColor: color }} />
+                <div key={kind} className="flex items-center gap-1.5 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+                  <svg width="16" height="8" aria-hidden="true">
+                    <line
+                      x1="1"
+                      y1="4"
+                      x2="15"
+                      y2="4"
+                      stroke={color}
+                      strokeWidth={2}
+                      strokeDasharray={kind === "vlan" ? "3,3" : "none"}
+                    />
+                  </svg>
                   <span>{kind}</span>
                 </div>
               ))}

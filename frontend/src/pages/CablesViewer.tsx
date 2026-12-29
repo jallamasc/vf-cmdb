@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState, useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import { api, Row } from "../api";
 import { roCol, textCol, numCol, selectCol } from "../lib/columns";
@@ -9,6 +9,81 @@ type Filter = number | typeof ALL;
 
 // FEAT-6 (6C): full cable_type set accepted by the backend.
 const CABLE_TYPES = ["copper", "fiber", "power", "patchcord", "structured"];
+
+// ---------------------------------------------------------------------------
+// Async-state primitives (loading / error) — Issue #28 part B.
+// ---------------------------------------------------------------------------
+
+/** Shimmering placeholder rows announced politely to screen readers. */
+function TableSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-md border p-4 space-y-2.5"
+      style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}
+    >
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div
+          key={i}
+          className="h-4 rounded animate-pulse"
+          aria-hidden="true"
+          style={{
+            width: `${94 - (i % 4) * 14}%`,
+            background: "var(--color-neutral-200)",
+            opacity: 1 - i * 0.12,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Error state with a working retry; text carries the meaning, colour accents. */
+function LoadError({
+  what,
+  message,
+  onRetry,
+}: {
+  what: string;
+  message?: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="rounded-md border p-4"
+      style={{
+        borderColor: "var(--color-error)",
+        background: "var(--color-error-subtle)",
+        color: "var(--color-text)",
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="inline-block h-2.5 w-2.5 rounded-full"
+          style={{ background: "var(--color-error)" }}
+        />
+        <p className="text-sm font-semibold">Couldn&apos;t load {what}</p>
+      </div>
+      <p className="mt-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+        {message ?? "The backend didn't respond. Check your connection and try again."}
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
+        style={{ background: "var(--color-error)", color: "#ffffff" }}
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+
+const PAGE_RESOURCES = ["cables", "racks", "network-devices", "physical-servers", "workstations"];
 
 /**
  * FEAT-6 (6C) — Cables viewer.
@@ -21,27 +96,35 @@ const CABLE_TYPES = ["copper", "fiber", "power", "patchcord", "structured"];
  * label stay intact.
  */
 export default function CablesViewer() {
-  const { data: cables } = useQuery({
+  const qc = useQueryClient();
+  const { data: cables, isLoading: cablesLoading, isError: cablesError } = useQuery({
     queryKey: ["cables"],
     queryFn: () => api.list("cables"),
   });
-  const { data: racks } = useQuery({
+  const { data: racks, isError: racksError } = useQuery({
     queryKey: ["racks"],
     queryFn: () => api.list("racks"),
   });
   // Owner rows carry rack_id, used to resolve a cable end to a rack.
-  const { data: networkDevices } = useQuery({
+  const { data: networkDevices, isError: ndError } = useQuery({
     queryKey: ["network-devices"],
     queryFn: () => api.list("network-devices"),
   });
-  const { data: physicalServers } = useQuery({
+  const { data: physicalServers, isError: psError } = useQuery({
     queryKey: ["physical-servers"],
     queryFn: () => api.list("physical-servers"),
   });
-  const { data: workstations } = useQuery({
+  const { data: workstations, isError: wsError } = useQuery({
     queryKey: ["workstations"],
     queryFn: () => api.list("workstations"),
   });
+
+  const anyError =
+    cablesError || racksError || ndError || psError || wsError;
+  const retry = useCallback(() => {
+    PAGE_RESOURCES.forEach((r) => qc.invalidateQueries({ queryKey: [r] }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qc]);
 
   const [rackFilter, setRackFilter] = useState<Filter>(ALL);
   const [deviceFilter, setDeviceFilter] = useState<string>(ALL);
@@ -118,56 +201,77 @@ export default function CablesViewer() {
   const nameOf = (r: Row) =>
     r.simple_name || r.code || r.vf_long_name || `Rack ${r.id}`;
 
+  const selectStyle = {
+    border: "1px solid var(--color-border)",
+    background: "var(--color-surface)",
+    color: "var(--color-text)",
+  } as const;
+
+  if (cablesLoading) return <TableSkeleton label="Loading cables" />;
+  if (anyError) return <LoadError what="cables" onRetry={retry} />;
+
   return (
-    <EntityGrid
-      resource="cables"
-      title="Cables"
-      description="Every cable connection with its auto-generated label. From = A end, To = B end. Filter by rack or device."
-      columns={columns}
-      newRowDefaults={{ cable_type: "patchcord" }}
-      dataSource={{
-        queryKey: ["cables", "filtered", rackFilter, deviceFilter],
-        // The grid reads the already-filtered rows; the real ["cables"] cache
-        // is what mutations invalidate.
-        fetch: async () => filtered,
-        select: (d) => d as Row[],
-      }}
-      toolbarExtra={
-        <div className="flex items-end gap-3 mr-2">
-          <label className="flex flex-col gap-0.5 text-[11px] text-slate-500">
-            <span className="uppercase tracking-wide">Rack</span>
-            <select
-              value={rackFilter}
-              onChange={(e) =>
-                setRackFilter(e.target.value === ALL ? ALL : Number(e.target.value))
-              }
-              className="border border-slate-300 rounded px-2 py-1 text-sm min-w-[9rem]"
-            >
-              <option value={ALL}>All racks</option>
-              {(racks ?? []).map((r) => (
-                <option key={r.id} value={r.id}>
-                  {nameOf(r)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-0.5 text-[11px] text-slate-500">
-            <span className="uppercase tracking-wide">Device</span>
-            <select
-              value={deviceFilter}
-              onChange={(e) => setDeviceFilter(e.target.value)}
-              className="border border-slate-300 rounded px-2 py-1 text-sm min-w-[11rem]"
-            >
-              <option value={ALL}>All devices</option>
-              {deviceOptions.map((o) => (
-                <option key={o.key} value={o.key}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      }
-    />
+    <>
+      <p
+        className="text-xs mb-2"
+        role="status"
+        aria-live="polite"
+        style={{ color: "var(--color-text-muted)" }}
+      >
+        {filtered.length} cable{filtered.length === 1 ? "" : "s"} shown
+      </p>
+      <EntityGrid
+        resource="cables"
+        title="Cables"
+        description="Every cable connection with its auto-generated label. From = A end, To = B end. Filter by rack or device."
+        columns={columns}
+        newRowDefaults={{ cable_type: "patchcord" }}
+        dataSource={{
+          queryKey: ["cables", "filtered", rackFilter, deviceFilter],
+          // The grid reads the already-filtered rows; the real ["cables"] cache
+          // is what mutations invalidate.
+          fetch: async () => filtered,
+          select: (d) => d as Row[],
+        }}
+        toolbarExtra={
+          <div className="flex items-end gap-3 mr-2">
+            <label className="flex flex-col gap-0.5 text-[11px]" style={{ color: "var(--color-text-secondary)" }}>
+              <span className="uppercase tracking-wide">Rack</span>
+              <select
+                value={rackFilter}
+                onChange={(e) =>
+                  setRackFilter(e.target.value === ALL ? ALL : Number(e.target.value))
+                }
+                className="rounded px-2 py-1 text-sm min-w-[9rem]"
+                style={selectStyle}
+              >
+                <option value={ALL}>All racks</option>
+                {(racks ?? []).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {nameOf(r)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-0.5 text-[11px]" style={{ color: "var(--color-text-secondary)" }}>
+              <span className="uppercase tracking-wide">Device</span>
+              <select
+                value={deviceFilter}
+                onChange={(e) => setDeviceFilter(e.target.value)}
+                className="rounded px-2 py-1 text-sm min-w-[11rem]"
+                style={selectStyle}
+              >
+                <option value={ALL}>All devices</option>
+                {deviceOptions.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        }
+      />
+    </>
   );
 }

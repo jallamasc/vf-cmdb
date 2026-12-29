@@ -939,15 +939,15 @@ RESERVATION_ANCHOR_VALUES = ("from_end", "from_start")
 class Vlan(Base):
     __tablename__ = "vlans"
     __table_args__ = (
-        # Composite uniqueness for query ergonomics. The GLOBAL unique on
-        # vlan_id (below) is intentionally kept so a VLAN ID cannot be reused
-        # on a different site (user decision Q1).
+        # Unique within a site (issue #33 multi-site): each site keeps its own
+        # VLAN numbering plan, so the same number may exist on two sites.
         UniqueConstraint("site_id", "vlan_id", name="uq_vlan_site_vlanid"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # Globally unique VLAN id — a VLAN number may exist on only one site.
-    vlan_id: Mapped[int | None] = mapped_column(Integer, unique=True)
+    # VLAN number, unique per site (not globally — see uq_vlan_site_vlanid).
+    # The old global UNIQUE was dropped by migration 0040.
+    vlan_id: Mapped[int | None] = mapped_column(Integer)
     name: Mapped[str | None] = mapped_column(String(120))
     description: Mapped[str | None] = mapped_column(Text)
     zone: Mapped[str | None] = mapped_column(String(20))

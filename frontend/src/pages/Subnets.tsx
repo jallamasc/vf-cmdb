@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import type { ColDef, ICellRendererParams } from "ag-grid-community";
 import EntityGrid from "../components/EntityGrid";
+import SiteFilter from "../components/SiteFilter";
 import { api } from "../api";
 import { useLookups, textCol, roCol, numCol, fkCol, selectCol } from "../lib/columns";
 
@@ -109,7 +110,9 @@ function useSubnetColumns(kind: "v4" | "v6"): ColDef[] {
 
 export default function Subnets() {
   const [tab, setTab] = useState<"v4" | "v6">("v4");
-  const v4Columns = useSubnetColumns("v4");
+
+  // Issue #33 — site scoping for this listing.
+  const [siteFilter, setSiteFilter] = useState<number | "">("");  const v4Columns = useSubnetColumns("v4");
   const v6Columns = useSubnetColumns("v6");
 
   return (
@@ -144,6 +147,8 @@ export default function Subnets() {
             columns={v4Columns}
             newRowDefaults={{ reserved_count: 0, reservation_anchor: "from_end" }}
             requiredFields={REQUIRED_FIELDS}
+            toolbarExtra={<SiteFilter value={siteFilter} onChange={setSiteFilter} />}
+            listParams={siteFilter === "" ? undefined : { site_id: siteFilter }}
           />
         )
       ) : (
@@ -154,6 +159,8 @@ export default function Subnets() {
             columns={v6Columns}
             newRowDefaults={{ reserved_count: 0, reservation_anchor: "from_end" }}
             requiredFields={REQUIRED_FIELDS}
+            toolbarExtra={<SiteFilter value={siteFilter} onChange={setSiteFilter} />}
+            listParams={siteFilter === "" ? undefined : { site_id: siteFilter }}
           />
         )
       )}

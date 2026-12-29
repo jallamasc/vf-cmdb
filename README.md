@@ -419,6 +419,28 @@ with:
    the backend port directly *is* a genuine cross-origin request and isn't
    the supported access pattern.
 
+## Adding a second site
+
+The CMDB is multi-site end to end (issue #33): every listing — devices,
+subnets, VLANs, racks, power devices — carries a **Site** filter in its
+toolbar, and the same scoping is available server-side on every generic
+listing endpoint as `GET /api/v1/{resource}?site_id=<id>`.
+
+To put a second site into service:
+
+1. **Create the site** — Sites page → Add row (or `POST /api/v1/sites`).
+   Fill in organization / region (the naming engine derives the site code,
+   e.g. `vfmde1`, from the abbreviation chain, and the counters of two sites
+   sharing a prefix stay independent). Datacenter, floor and rack records
+   then hang off the new site as usual.
+2. **Scope the data** — VLAN numbers are unique *per site* (the same VLAN
+   number may exist on two sites), subnets may overlap *across* sites but a
+   duplicate CIDR is rejected everywhere, and all listings above let you
+   filter to just the new site.
+3. **Check isolation** — `backend/tests/test_multisite.py` locks the
+   cross-site rules in (VLAN reuse across sites, duplicate-subnet rejection,
+   independent naming counters).
+
 ## Project layout
 
 ```

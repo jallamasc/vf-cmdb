@@ -71,6 +71,13 @@ interface Props {
   onSelectionChanged?: (rows: Row[]) => void;
   /** FEAT-7 — read a filtered slice instead of the whole table. */
   dataSource?: GridDataSource;
+  /**
+   * Issue #33 — extra query params for the default `api.list` fetch, e.g.
+   * `{ site_id: 2 }` to scope the listing to one site. Ignored when a
+   * `dataSource` is supplied (that fetch brings its own params). Changes
+   * re-fetch and re-key the query.
+   */
+  listParams?: Record<string, string | number | undefined>;
   /** FEAT-7 — hide "+ Add row" for relations this device cannot own. */
   allowAdd?: boolean;
   /** FEAT-7 — hide "Delete selected" for read-only relations. */
@@ -207,6 +214,7 @@ export default function EntityGrid({
   requiredFields = [],
   onSelectionChanged,
   dataSource,
+  listParams,
   allowAdd = true,
   allowDelete = true,
   minHeight = 480,
@@ -242,8 +250,10 @@ export default function EntityGrid({
 
   const selectRows = dataSource?.select;
   const { data, isLoading, isError, error: queryError } = useQuery({
-    queryKey: dataSource ? dataSource.queryKey : [resource],
-    queryFn: dataSource ? dataSource.fetch : () => api.list(resource),
+    queryKey: dataSource ? dataSource.queryKey : [resource, listParams],
+    queryFn: dataSource
+      ? dataSource.fetch
+      : () => api.list(resource, listParams),
     select: useMemo(
       () => selectRows ?? ((d: unknown) => d as Row[]),
       [selectRows]

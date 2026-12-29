@@ -261,23 +261,27 @@ def _http409(detail: str):
 
 
 async def _validate_vlan_unique(session: AsyncSession, obj, entity_id) -> None:
-    """Enforce GLOBAL uniqueness of ``vlan_id`` across all sites (decision Q1).
+    """Enforce per-site uniqueness of ``vlan_id`` (issue #33 multi-site).
 
-    A VLAN number may exist on only one site. Raises a clean 409 explaining the
-    conflict instead of surfacing a raw unique-index violation.
+    The same VLAN number may now exist on DIFFERENT sites (each site keeps its
+    own L2 numbering plan); within one site it must stay unique. Raises a
+    clean 409 explaining the conflict instead of surfacing a raw
+    unique-index violation.
     """
     vlan_id = getattr(obj, "vlan_id", None)
     if vlan_id is None:
         return
+    site_id = getattr(obj, "site_id", None)
     stmt = select(models.Vlan).where(models.Vlan.vlan_id == vlan_id)
+    if site_id is not None:
+        stmt = stmt.where(models.Vlan.site_id == site_id)
     if entity_id is not None:
         stmt = stmt.where(models.Vlan.id != entity_id)
     existing = (await session.execute(stmt)).scalars().first()
     if existing is not None:
         raise _http409(
-            f"VLAN ID {vlan_id} is already in use globally"
-            f" (site #{existing.site_id})."
-            " VLAN IDs must be unique across all sites."
+            f"VLAN ID {vlan_id} is already in use on site #{existing.site_id}."
+            " VLAN IDs must be unique within each site."
         )
 
 
@@ -1007,12 +1011,23 @@ async def _log(
 
 
 async def list_items(
-    session: AsyncSession, model, limit: int = 1000, offset: int = 0
+    session: AsyncSession,
+    model,
+    limit: int = 1000,
+    offset: int = 0,
+    site_id: int | None = None,
 ) -> list:
+    """List rows; optionally narrowed to one site (issue #33).
+
+    ``site_id`` is only applied to models that actually have a ``site_id``
+    column — for every other model the parameter is ignored, so callers can
+    pass it blindly off a shared query param without per-resource branching.
+    """
     order_col = inspect(model).columns["id"]
-    result = await session.execute(
-        select(model).order_by(order_col).limit(limit).offset(offset)
-    )
+    stmt = select(model).order_by(order_col)
+    if site_id is not None and "site_id" in _columns(model):
+        stmt = stmt.where(model.site_id == site_id)
+    result = await session.execute(stmt.limit(limit).offset(offset))
     return list(result.scalars().all())
 
 

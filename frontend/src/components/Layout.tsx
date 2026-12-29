@@ -31,6 +31,7 @@ import {
   Library,
   Map,
   FileText,
+  FileSpreadsheet,
   Search,
   ChevronLeft,
   ChevronRight,
@@ -101,6 +102,7 @@ const NAV_GROUPS: {
       { to: "/stencil-library", label: "Stencil Library", icon: Library },
       { to: "/hardware-spec-detail", label: "Hardware Spec Detail", icon: Cpu },
       { to: "/external-data-seeding", label: "External Data Seeding", icon: Database },
+      { to: "/import", label: "Bulk Import", icon: FileSpreadsheet },
     ],
   },
   {

@@ -5,17 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import Topology from "./Topology";
 import { api } from "../api";
 
-// Mock react-zoom-pan-pinch
-vi.mock("react-zoom-pan-pinch", () => ({
-  TransformWrapper: ({ children }: any) => {
-    if (typeof children === 'function') {
-      const utils = { zoomIn: vi.fn(), zoomOut: vi.fn(), resetTransform: vi.fn() };
-      return children(utils);
-    }
-    return <div data-testid="transform-wrapper">{children}</div>;
-  },
-  TransformComponent: ({ children }: any) => <div data-testid="transform-component">{children}</div>,
-}));
+
 
 // Mock lucide-react icons we use, preserve other exports
 vi.mock("lucide-react", async (importOriginal) => {
@@ -94,9 +84,9 @@ describe("Topology page", () => {
         <Topology />
       </MemoryRouter>
     );
-    await waitFor(() => expect(screen.getByTitle(/Switch 1/)).toBeTruthy());
-    expect(screen.getByTitle(/Server 2/)).toBeTruthy();
-    const svg = screen.getByTestId("transform-component").querySelector("svg");
+    await waitFor(() => expect(screen.getByTestId('node-network-devices-1')).toBeTruthy());
+    expect(screen.getByTestId('node-physical-servers-2')).toBeTruthy();
+    const svg = screen.getByTestId("topology-svg");
     expect(svg).toBeTruthy();
   });
 
@@ -110,7 +100,7 @@ describe("Topology page", () => {
     const siteInput = screen.getByLabelText(/Site ID:/);
     fireEvent.change(siteInput, { target: { value: "5" } });
     await waitFor(() => expect(api.topology).toHaveBeenCalledTimes(2));
-    expect((api.topology as any).mock.calls[1][0]).toEqual({ site_id: 5 });
+    expect((api.topology as any).mock.calls[1][0]).toEqual({ site_id: 5, edge_kind: ["cable", "interface", "vm_host", "vlan"] });
   });
 
   it("toggles edge kind", async () => {
@@ -138,8 +128,8 @@ describe("Topology page", () => {
         <Topology />
       </MemoryRouter>
     );
-    await waitFor(() => screen.getByTitle(/Switch/));
-    const nodeGroup = screen.getByTitle(/Switch/).closest("g");
+    await waitFor(() => screen.getByTestId('node-network-devices-123'));
+    const nodeGroup = screen.getByTestId('node-network-devices-123').closest("g");
     fireEvent.click(nodeGroup!);
     expect(mockNavigate).toHaveBeenCalledWith("/devices/network_devices/123");
   });

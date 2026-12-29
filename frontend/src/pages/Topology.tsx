@@ -1,7 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import { api, TopologyGraph, TopologyNode, TopologyEdge } from "../api";
+import { api, TopologyGraph, TopologyNode } from "../api";
 import { TYPE_HEX } from "../components/RackDiagramSVG";
 import { Filter, Search, Loader2 } from "lucide-react";
 
@@ -39,6 +38,12 @@ export default function Topology() {
   const [rackId, setRackId] = useState<number | "">("");
   const [deviceType, setDeviceType] = useState<string>("");
   const [edgeKinds, setEdgeKinds] = useState<string[]>(DEFAULT_EDGE_KINDS);
+
+  // Zoom/pan state
+  const [viewBox, setViewBox] = useState({ x: 0, y: 0, width: 1000, height: 800 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const svgContainerRef = useRef<SVGSVGElement>(null);
 
   // Available sites/racks for filter dropdowns (simplified: we could fetch from API)
   // For now, we'll just use numeric input.
@@ -82,7 +87,9 @@ export default function Topology() {
   // Handle node click: navigate to device dashboard
   const handleNodeClick = (node: TopologyNode) => {
     // node.id is like "network-devices-123"
-    const [typeSlug, id] = node.id.split("-");
+    const lastHyphenIndex = node.id.lastIndexOf("-");
+    const typeSlug = node.id.slice(0, lastHyphenIndex);
+    const id = node.id.slice(lastHyphenIndex + 1);
     // Convert kebab-case to underscore for route (as used in DeviceDashboard)
     const routeType = typeSlug.replace(/-/g, "_");
     navigate(`/devices/${routeType}/${id}`);
@@ -103,6 +110,58 @@ export default function Topology() {
     setRackId("");
     setDeviceType("");
     setEdgeKinds(DEFAULT_EDGE_KINDS);
+  };
+
+  // Zoom/pan handlers
+  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 1.1 : 0.9; // zoom out if scrolling down
+    const svg = svgContainerRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+    const svgX = viewBox.x + (mouseX / rect.width) * viewBox.width;
+    const svgY = viewBox.y + (mouseY / rect.height) * viewBox.height;
+    const newWidth = viewBox.width * delta;
+    const newHeight = viewBox.height * delta;
+    const newX = svgX - (mouseX / rect.width) * newWidth;
+    const newY = svgY - (mouseY / rect.height) * newHeight;
+    setViewBox({ x: newX, y: newY, width: newWidth, height: newHeight });
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return; // left click only
+    e.preventDefault();
+    setIsDragging(true);
+    setDragStart({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!isDragging) return;
+    e.preventDefault();
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    const scaleX = viewBox.width / (svgContainerRef.current?.getBoundingClientRect().width || 1000);
+    const scaleY = viewBox.height / (svgContainerRef.current?.getBoundingClientRect().height || 800);
+    setViewBox(prev => ({
+      ...prev,
+      x: prev.x - dx * scaleX,
+      y: prev.y - dy * scaleY,
+    }));
+    setDragStart({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleMouseLeave = () => {
+    setIsDragging(false);
+  };
+
+  const resetView = () => {
+    setViewBox({ x: 0, y: 0, width: 1000, height: 800 });
   };
 
   if (error) {
@@ -228,19 +287,21 @@ export default function Topology() {
                 Click a node to go to its device dashboard.
               </div>
             </div>
-            <TransformWrapper
-              initialScale={1}
-              minScale={0.1}
-              maxScale={4}
-              limitToBounds={false}
-              wheel={{ step: 0.1 }}
-            >
-              <TransformComponent>
+            
+              
                 <svg
+                  ref={svgContainerRef}
                   width="100%"
                   height="600"
-                  viewBox="0 0 1000 800"
+                  viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
                   className="border border-slate-100 bg-slate-50"
+                  onWheel={handleWheel}
+                  onMouseDown={handleMouseDown}
+                  onMouseMove={handleMouseMove}
+                  onMouseUp={handleMouseUp}
+                  onMouseLeave={handleMouseLeave}
+                  style={{ cursor: isDragging ? 'grabbing' : 'default' }}
+                  data-testid="topology-svg"
                 >
                   {/* Edges first (under nodes) */}
                   {graph.edges.map(edge => {
@@ -274,6 +335,7 @@ export default function Topology() {
                         transform={`translate(${pos.x},${pos.y})`}
                         className="cursor-pointer hover:opacity-90"
                         onClick={() => handleNodeClick(node)}
+                        data-testid={`node-${node.id}`}
                       >
                         <circle
                           r={20}
@@ -295,8 +357,8 @@ export default function Topology() {
                     );
                   })}
                 </svg>
-              </TransformComponent>
-            </TransformWrapper>
+              
+            
           </>
         ) : null}
       </div>

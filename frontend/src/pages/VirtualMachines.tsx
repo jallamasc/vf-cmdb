@@ -1,5 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import EntityGrid from "../components/EntityGrid";
+import SiteFilter from "../components/SiteFilter";
 import {
   useLookups,
   textCol,
@@ -22,6 +23,8 @@ const LK = [
 
 export default function VirtualMachines() {
   const { map, isLoading } = useLookups(LK);
+  // Issue #33 — site scoping for this listing.
+  const [siteFilter, setSiteFilter] = useState<number | "">("");
   // Round 6 QA — a real catalogue-backed `theme_name` + one-click picker.
   // `friendly_name` below is now just a plain free-text alias ("Alt
   // Name") since `theme_name` is the real catalogue-picked field.
@@ -57,6 +60,8 @@ export default function VirtualMachines() {
         title="Virtual Machines"
         description="Guest VMs hosted on physical servers. Short name auto-generates from role, OS and sequence. Click a short name to open that VM’s dashboard. Pick a Fantastic Name from the themed catalogue with the 🎭 button."
         columns={columns}
+        toolbarExtra={<SiteFilter value={siteFilter} onChange={setSiteFilter} />}
+        listParams={siteFilter === "" ? undefined : { site_id: siteFilter }}
       />
       {theme.picker}
     </>

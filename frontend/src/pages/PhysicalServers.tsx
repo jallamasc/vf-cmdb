@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import EntityGrid from "../components/EntityGrid";
+import SiteFilter from "../components/SiteFilter";
 import DevicePhotoPanel from "../components/DevicePhotoPanel";
 import {
   useLookups,
@@ -30,6 +31,8 @@ export default function PhysicalServers() {
   const { map, isLoading } = useLookups(LK);
   // Phase 5 Task 23 (Req 19.1) — photo manager for the selected server.
   const [selected, setSelected] = useState<Row | null>(null);
+  // Issue #33 — site scoping for this listing.
+  const [siteFilter, setSiteFilter] = useState<number | "">("");
   const handleSelection = useCallback(
     (rows: Row[]) => setSelected(rows.length === 1 ? rows[0] : null),
     []
@@ -85,6 +88,8 @@ export default function PhysicalServers() {
         columns={columns}
         panel={<DevicePhotoPanel resource="physical-servers" selected={selected} />}
         onSelectionChanged={handleSelection}
+        toolbarExtra={<SiteFilter value={siteFilter} onChange={setSiteFilter} />}
+        listParams={siteFilter === "" ? undefined : { site_id: siteFilter }}
       />
       {theme.picker}
     </>

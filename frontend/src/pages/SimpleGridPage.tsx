@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
+import SiteFilter from "../components/SiteFilter";
 import DevicePhotoPanel from "../components/DevicePhotoPanel";
 import { StencilPanel } from "../components/StencilField";
 import {
@@ -39,6 +40,9 @@ interface Config {
    * with a catalogue-backed picker (Cable is the one Kind here that
    * doesn't — see naming.py/models.py comments for why). */
   themeName?: boolean;
+  /** Issue #33 — rows are site-scoped: show the shared SiteFilter and
+   * pass the selection to the server as a `site_id` query param. */
+  siteFilter?: boolean;
 }
 
 const CONFIGS: Record<Kind, Config> = {
@@ -94,6 +98,7 @@ const CONFIGS: Record<Kind, Config> = {
       textCol("notes", "Notes"),
     ],
     defaults: { device_type: "pdu" },
+    siteFilter: true,
     photoPanel: true,
     stencilPanel: true,
     themeName: true,
@@ -149,6 +154,7 @@ const CONFIGS: Record<Kind, Config> = {
       textCol("notes", "Notes"),
     ],
     defaults: { total_units: 42 },
+    siteFilter: true,
     stencilPanel: true,
     themeName: true,
   },
@@ -204,6 +210,8 @@ export default function SimpleGridPage({ kind }: { kind: Kind }) {
   // (Req 10.2-10.4) — same selection drives the stencil-override panel too.
   const needsSelection = cfg.photoPanel || cfg.stencilPanel;
   const [selected, setSelected] = useState<Row | null>(null);
+  // Issue #33 — site scoping (racks + power only).
+  const [siteFilter, setSiteFilter] = useState<number | "">("");
   const handleSelection = useCallback(
     (rows: Row[]) => setSelected(rows.length === 1 ? rows[0] : null),
     []
@@ -235,6 +243,8 @@ export default function SimpleGridPage({ kind }: { kind: Kind }) {
             </div>
           ) : undefined
         }
+        toolbarExtra={cfg.siteFilter ? <SiteFilter value={siteFilter} onChange={setSiteFilter} /> : undefined}
+        listParams={cfg.siteFilter && siteFilter !== "" ? { site_id: siteFilter } : undefined}
         onSelectionChanged={needsSelection ? handleSelection : undefined}
       />
       {cfg.themeName && theme.picker}

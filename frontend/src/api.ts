@@ -447,8 +447,19 @@ export const api = {
     a.remove();
   },
 
-  list: (resource: string): Promise<Row[]> =>
-    fetch(`${BASE}/${resource}?limit=5000`).then(handle),
+  // Issue #33 — optional query params (e.g. `{ site_id: 2 }`) narrow the
+  // listing server-side. Undefined values are skipped so callers can pass a
+  // partial filter object without building a query string by hand.
+  list: (
+    resource: string,
+    params?: Record<string, string | number | undefined>
+  ): Promise<Row[]> => {
+    const qs = new URLSearchParams({ limit: "5000" });
+    for (const [k, v] of Object.entries(params ?? {})) {
+      if (v !== undefined) qs.set(k, String(v));
+    }
+    return fetch(`${BASE}/${resource}?${qs}`).then(handle);
+  },
   get: (resource: string, id: number): Promise<Row> =>
     fetch(`${BASE}/${resource}/${id}`).then(handle),
   create: (resource: string, payload: Row): Promise<Row> =>

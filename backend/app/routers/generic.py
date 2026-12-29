@@ -25,10 +25,16 @@ async def list_resource(
     resource: str,
     limit: int = Query(1000, le=5000),
     offset: int = 0,
+    site_id: int | None = Query(None),
     session: AsyncSession = Depends(get_session),
 ) -> list[dict[str, Any]]:
     model = _model_or_404(resource)
-    items = await crud.list_items(session, model, limit=limit, offset=offset)
+    # Issue #33 — optional site scoping. Ignored for models without a
+    # site_id column (crud.list_items handles that), so every resource can
+    # accept the same query param.
+    items = await crud.list_items(
+        session, model, limit=limit, offset=offset, site_id=site_id
+    )
     return [crud.to_dict(i) for i in items]
 
 

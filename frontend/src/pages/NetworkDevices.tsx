@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ICellRendererParams } from "ag-grid-community";
 import EntityGrid from "../components/EntityGrid";
+import SiteFilter from "../components/SiteFilter";
 import SequenceGapHelper from "../components/SequenceGapHelper";
 import ThemeNamePicker, { ThemeSelection } from "../components/ThemeNamePicker";
 import DevicePhotoPanel from "../components/DevicePhotoPanel";
@@ -35,6 +36,8 @@ export default function NetworkDevices() {
   const [pickerRow, setPickerRow] = useState<Row | null>(null);
   // Phase 5 Task 23 (Req 19.1) — photo manager for the selected device.
   const [selected, setSelected] = useState<Row | null>(null);
+  // Issue #33 — site scoping for this listing.
+  const [siteFilter, setSiteFilter] = useState<number | "">("");
   const handleSelection = useCallback(
     (rows: Row[]) => setSelected(rows.length === 1 ? rows[0] : null),
     []
@@ -139,6 +142,8 @@ export default function NetworkDevices() {
           columns={columns}
           panel={<DevicePhotoPanel resource="network-devices" selected={selected} />}
           onSelectionChanged={handleSelection}
+          toolbarExtra={<SiteFilter value={siteFilter} onChange={setSiteFilter} />}
+          listParams={siteFilter === "" ? undefined : { site_id: siteFilter }}
         />
       </div>
       <ThemeNamePicker

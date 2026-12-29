@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
+import SiteFilter from "../components/SiteFilter";
 import { StencilPanel } from "../components/StencilField";
 import {
   useLookups,
@@ -32,6 +33,8 @@ export default function ContainersApps() {
   // DeviceDashboard route), so its own grid's selection panel is the entry
   // point for the stencil override this page's model now carries (Task 26).
   const [selected, setSelected] = useState<Row | null>(null);
+  // Issue #33 — site scoping for this listing.
+  const [siteFilter, setSiteFilter] = useState<number | "">("");
   const handleSelection = useCallback(
     (rows: Row[]) => setSelected(rows.length === 1 ? rows[0] : null),
     []
@@ -71,6 +74,8 @@ export default function ContainersApps() {
         description="Containerised workloads and applications running on VMs or servers. Pick a Fantastic Name from the themed catalogue with the 🎭 button."
         columns={columns}
         newRowDefaults={{ container_type: "cn" }}
+        toolbarExtra={<SiteFilter value={siteFilter} onChange={setSiteFilter} />}
+        listParams={siteFilter === "" ? undefined : { site_id: siteFilter }}
         panel={
           <StencilPanel
             resource="containers-apps"

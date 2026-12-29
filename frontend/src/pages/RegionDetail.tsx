@@ -6,8 +6,9 @@ import { api, Row } from "../api";
 import { roCol, fkCol, generatedCol, useLookups } from "../lib/columns";
 
 const INPUT_CLASS =
-  "w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none " +
-  "focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 disabled:bg-slate-50";
+  "w-full border border-border bg-surface rounded-md px-2 py-1 text-sm text-text " +
+  "focus:outline-none focus:ring-2 focus:ring-primary-500/40 focus:border-primary-500 " +
+  "disabled:bg-surface-raised focus-visible:outline-none";
 
 /**
  * Bug fix (round 4) — "On the details of the regions I can't add or modify
@@ -17,6 +18,9 @@ const INPUT_CLASS =
  * This is a lighter-weight version of that same "commit on blur" pattern —
  * Region is a flat `LookupMixin` row, not a device schema, so it doesn't
  * need that component's per-device-type machinery.
+ *
+ * Issue #28a — the save/saved feedback now lives in an aria-live region so
+ * screen readers hear the outcome, and every colour comes from the tokens.
  */
 function OverviewField({
   label,
@@ -68,8 +72,8 @@ function OverviewField({
   if (!editable) {
     return (
       <div className="flex justify-between gap-3">
-        <dt className="text-slate-500">{label}</dt>
-        <dd className="text-right font-mono">{String(region[field] ?? "—")}</dd>
+        <dt className="text-text-secondary">{label}</dt>
+        <dd className="text-right font-mono text-text">{String(region[field] ?? "—")}</dd>
       </div>
     );
   }
@@ -78,13 +82,18 @@ function OverviewField({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between">
-        <label htmlFor={inputId} className="text-xs font-medium text-slate-500">
+        <label htmlFor={inputId} className="text-xs font-medium text-text-secondary">
           {label}
         </label>
-        {status === "saved" && <span className="text-[10px] text-green-600">saved</span>}
-        {status && status !== "saved" && (
-          <span className="text-[10px] text-red-600">{status}</span>
-        )}
+        {/* Save outcome is announced politely; errors as alerts. */}
+        <span aria-live="polite" className="text-[11px]">
+          {status === "saved" && <span className="text-success font-medium">saved</span>}
+          {status && status !== "saved" && (
+            <span role="alert" className="text-error font-medium">
+              {status}
+            </span>
+          )}
+        </span>
       </div>
       {kind === "textarea" ? (
         <textarea
@@ -111,12 +120,51 @@ function OverviewField({
           }}
         />
       )}
-      {help && <p className="text-[11px] text-slate-400">{help}</p>}
+      {help && <p className="text-[11px] text-text-muted">{help}</p>}
     </div>
   );
 }
 
 const RegionMap = lazy(() => import("../components/RegionMap"));
+
+/** Skeleton mirroring this page: header, two panels, sites grid. */
+function RegionSkeleton() {
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">Loading region…</span>
+      <div className="mb-4 space-y-2">
+        <div className="vf-skeleton h-6 w-80 max-w-full rounded-md" />
+        <div className="vf-skeleton h-4 w-52 rounded-md" />
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+        <div className="vf-skeleton rounded-lg border border-border h-72" />
+        <div className="vf-skeleton rounded-lg border border-border h-72" />
+      </div>
+      <div className="vf-skeleton rounded-lg border border-border h-64" />
+    </div>
+  );
+}
+
+function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col gap-3 border border-error bg-error-subtle rounded-md px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="text-sm text-text">
+        <span className="font-semibold">Could not load this region.</span>{" "}
+        <span className="text-text-secondary">{message}</span>
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="shrink-0 rounded-md border border-error bg-surface px-3 py-1.5 text-sm font-medium text-text hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
 
 /**
  * Naming-convention modifications (item 4) — a dedicated detail page for one
@@ -137,7 +185,7 @@ export default function RegionDetail() {
   const regionId = Number(id);
   const qc = useQueryClient();
 
-  const { data: region, isLoading } = useQuery({
+  const { data: region, isLoading, isError, error } = useQuery({
     queryKey: ["regions", regionId],
     queryFn: () => api.get("regions", regionId),
     enabled: !Number.isNaN(regionId),
@@ -155,13 +203,43 @@ export default function RegionDetail() {
   ]);
 
   if (isLoading || lookupsLoading) {
-    return <div className="text-slate-500 py-8 text-center">Loading…</div>;
+    return <RegionSkeleton />;
+  }
+  if (isError) {
+    return (
+      <div>
+        <ErrorState
+          message={(error as Error)?.message ?? "Unknown error"}
+          onRetry={refetchRegion}
+        />
+        <p className="mt-3 text-sm text-text-secondary">
+          Back to{" "}
+          <Link
+            to="/naming"
+            className="text-primary-700 underline decoration-transparent hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+          >
+            Naming Conventions
+          </Link>
+          .
+        </p>
+      </div>
+    );
   }
   if (!region) {
     return (
-      <div className="px-3 py-2 bg-red-100 text-red-800 rounded text-sm">
-        Region #{id} not found — it may have been deleted. Back to{" "}
-        <Link to="/naming" className="underline">
+      <div
+        role="alert"
+        className="border border-error bg-error-subtle rounded-md px-4 py-3 text-sm text-text"
+      >
+        <span className="font-semibold">Region #{id} not found</span>
+        <span className="text-text-secondary">
+          {" "}
+          — it may have been deleted. Back to{" "}
+        </span>
+        <Link
+          to="/naming"
+          className="text-primary-700 underline decoration-transparent hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+        >
           Naming Conventions
         </Link>
         .
@@ -173,24 +251,27 @@ export default function RegionDetail() {
 
   return (
     <div className="flex flex-col h-full">
-      <nav className="text-xs text-slate-500 mb-1">
-        <Link to="/naming" className="hover:underline">
+      <nav className="text-xs text-text-muted mb-1" aria-label="Breadcrumb">
+        <Link
+          to="/naming"
+          className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 rounded"
+        >
           Naming Conventions
         </Link>{" "}
         / Regions
       </nav>
-      <h1 className="text-xl font-semibold mb-1">
+      <h1 className="text-xl font-semibold text-text mb-1">
         {region.theme_name ? `${region.theme_name} — ` : ""}
         {region.full_name}
       </h1>
-      <p className="text-sm text-slate-500 mb-3">
+      <p className="text-sm text-text-secondary mb-3">
         Abbreviation <span className="font-mono">{String(region.abbreviation ?? "—")}</span>
         {region.description ? ` — ${region.description}` : ""}
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-        <div className="border border-slate-200 rounded-lg p-4 bg-white">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-2">
+        <section className="border border-border rounded-lg p-4 bg-surface shadow-sm">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-text-secondary mb-2">
             Overview
           </h2>
           <div className="space-y-3">
@@ -207,8 +288,8 @@ export default function RegionDetail() {
                 same as the Naming Conventions grid. */}
             <dl>
               <div className="flex justify-between gap-3">
-                <dt className="text-xs font-medium text-slate-500 self-center">Abbreviation</dt>
-                <dd className="text-right font-mono text-sm">{region.abbreviation ?? "—"}</dd>
+                <dt className="text-xs font-medium text-text-secondary self-center">Abbreviation</dt>
+                <dd className="text-right font-mono text-sm text-text">{region.abbreviation ?? "—"}</dd>
               </div>
             </dl>
             <OverviewField
@@ -229,14 +310,18 @@ export default function RegionDetail() {
               kind="textarea"
             />
           </div>
-        </div>
-        <div className="border border-slate-200 rounded-lg p-2 bg-white">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-2 px-2 pt-1">
+        </section>
+        <section className="border border-border rounded-lg p-2 bg-surface shadow-sm">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-text-secondary mb-2 px-2 pt-1">
             Location
           </h2>
           {hasCoordinates ? (
             <Suspense
-              fallback={<div className="text-sm text-slate-400 px-2 pb-2">Loading map…</div>}
+              fallback={
+                <div className="text-sm text-text-muted px-2 pb-2" role="status">
+                  Loading map…
+                </div>
+              }
             >
               <RegionMap
                 regions={[region]}
@@ -246,12 +331,12 @@ export default function RegionDetail() {
               />
             </Suspense>
           ) : (
-            <p className="text-sm text-slate-400 px-2 pb-2">
+            <p className="text-sm text-text-muted px-2 pb-2">
               No coordinates set yet — set one from the Regions grid's map in
               Naming Conventions.
             </p>
           )}
-        </div>
+        </section>
       </div>
 
       <div className="flex-1 min-h-0">

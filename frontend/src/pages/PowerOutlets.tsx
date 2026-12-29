@@ -43,7 +43,19 @@ export default function PowerOutlets() {
     ],
     [map, theme.column]
   );
-  if (isLoading) return <div className="text-slate-500">Loading…</div>;
+  if (isLoading)
+    return (
+      // Skeleton before the first load; EntityGrid covers its own
+      // empty/error states once mounted.
+      <div role="status" aria-live="polite">
+        <span className="sr-only">Loading power outlets…</span>
+        <div className="space-y-3">
+          <div className="vf-skeleton h-8 w-72 rounded-md" />
+          <div className="vf-skeleton h-12 w-full rounded-md" />
+          <div className="vf-skeleton h-96 w-full rounded-lg border border-border" />
+        </div>
+      </div>
+    );
   return (
     <>
       <EntityGrid

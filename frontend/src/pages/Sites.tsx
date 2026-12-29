@@ -118,7 +118,8 @@ export default function Sites() {
             type="button"
             onClick={() => setPickerRow(p.data)}
             title="Pick a fantastic name from a themed catalogue"
-            className="px-2 py-0.5 text-xs rounded border border-slate-300 bg-white hover:bg-slate-100"
+            aria-label="Pick a fantastic name from the themed catalogue"
+            className="px-2 py-0.5 text-xs rounded border border-border bg-surface hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
           >
             🎭 Pick
           </button>
@@ -152,7 +153,19 @@ export default function Sites() {
     []
   );
 
-  if (isLoading) return <div className="text-slate-500">Loading…</div>;
+  if (isLoading)
+    return (
+      // Skeleton before the first load; EntityGrid holds its own geometry on
+      // later reloads and covers its own empty/error states.
+      <div role="status" aria-live="polite">
+        <span className="sr-only">Loading sites…</span>
+        <div className="space-y-3">
+          <div className="vf-skeleton h-8 w-72 rounded-md" />
+          <div className="vf-skeleton h-12 w-full rounded-md" />
+          <div className="vf-skeleton h-96 w-full rounded-lg border border-border" />
+        </div>
+      </div>
+    );
   return (
     <>
       <EntityGrid

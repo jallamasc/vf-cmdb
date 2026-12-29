@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, Row } from "../api";
 import AbbrevField, { CASE_MODES } from "../components/AbbrevField";
@@ -27,6 +27,17 @@ function useList(slug: string) {
   return useQuery({ queryKey: [slug], queryFn: () => api.list(slug) });
 }
 
+const inputCls =
+  "border border-border bg-surface rounded-md px-2 py-1.5 text-sm text-text w-full " +
+  "focus:outline-none focus:ring-2 focus:ring-primary-500/40 focus:border-primary-500 " +
+  "disabled:bg-surface-raised focus-visible:outline-none";
+
+/**
+ * Field labels its control via htmlFor/id (issue #28a a11y pass): the id is
+ * injected into the control with cloneElement so plain inputs/selects get a
+ * programmatic label. Composite fields (AbbrevField, CityAirportField) label
+ * their own inputs and ignore the extra prop.
+ */
 function Field({
   label,
   children,
@@ -34,30 +45,38 @@ function Field({
   label: string;
   children: React.ReactNode;
 }) {
+  const uid = useId();
+  const child =
+    React.isValidElement(children) && children.props.id == null
+      ? React.cloneElement(children as React.ReactElement<{ id?: string }>, { id: uid })
+      : children;
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-xs font-medium text-slate-600">{label}</label>
-      {children}
+      <label htmlFor={uid} className="text-xs font-medium text-text-secondary">
+        {label}
+      </label>
+      {child}
     </div>
   );
 }
-
-const inputCls =
-  "border border-slate-300 rounded px-2 py-1.5 text-sm w-full";
 
 function Select({
   value,
   onChange,
   rows,
   placeholder,
+  id,
 }: {
   value: string;
   onChange: (v: string) => void;
   rows: Row[];
   placeholder: string;
+  /** Forwarded from Field's label association (issue #28a). */
+  id?: string;
 }) {
   return (
     <select
+      id={id}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={inputCls}
@@ -97,6 +116,10 @@ function CaseSelect({
 // A collapsible card wrapping a hierarchy level: its Quick Add form + list.
 // ``renderForm`` receives an ``onDone`` callback that closes the inline form
 // after a successful create.
+//
+// Issue #28a — the card toggle and the Quick Add toggle are real disclosure
+// controls: aria-expanded + labelled state, token colours, focus rings.
+// (Tests locate each card via its `.shadow-sm` wrapper — kept.)
 function LevelCard({
   title,
   subtitle,
@@ -113,33 +136,43 @@ function LevelCard({
   const [open, setOpen] = useState(true);
   const [adding, setAdding] = useState(false);
   return (
-    <div className="border border-slate-200 rounded-lg bg-white mb-4 shadow-sm">
-      <div className="flex items-center justify-between px-4 py-3">
+    <div className="border border-border rounded-lg bg-surface mb-4 shadow-sm">
+      <div className="flex items-center justify-between px-4 py-3 gap-3">
         <button
+          type="button"
           onClick={() => setOpen((o) => !o)}
-          className="flex items-center gap-2 text-left"
+          aria-expanded={open}
+          aria-controls={`${title.toLowerCase()}-level-content`}
+          className="flex items-center gap-2 text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
         >
-          <span className="text-slate-400 text-xs">{open ? "▼" : "▶"}</span>
-          <span className="font-semibold text-slate-800">{title}</span>
-          <span className="text-[11px] bg-slate-200 text-slate-600 rounded-full px-2 py-0.5">
+          <span className="text-text-muted text-xs" aria-hidden="true">
+            {open ? "▼" : "▶"}
+          </span>
+          <span className="font-semibold text-text">{title}</span>
+          <span
+            className="text-[11px] bg-surface-raised text-text-secondary rounded-full px-2 py-0.5 tabular-nums"
+            aria-label={`${count} record${count === 1 ? "" : "s"}`}
+          >
             {count}
           </span>
         </button>
         <button
+          type="button"
           onClick={() => {
             setOpen(true);
             setAdding((a) => !a);
           }}
-          className="px-2.5 py-1 bg-blue-600 text-white rounded text-xs hover:bg-blue-700"
+          aria-expanded={adding}
+          className={`px-2.5 py-1 bg-primary-600 text-white rounded text-xs font-medium hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2`}
         >
           {adding ? "Close" : "+ Quick Add"}
         </button>
       </div>
       {open && (
-        <div className="px-4 pb-4">
-          <p className="text-xs text-slate-500 mb-3">{subtitle}</p>
+        <div className="px-4 pb-4" id={`${title.toLowerCase()}-level-content`}>
+          <p className="text-xs text-text-secondary mb-3">{subtitle}</p>
           {adding && (
-            <div className="border border-blue-100 bg-blue-50/40 rounded-md p-3 mb-3">
+            <div className="border border-primary-200 bg-primary-50/40 rounded-md p-3 mb-3">
               {renderForm(() => setAdding(false))}
             </div>
           )}
@@ -171,11 +204,18 @@ function useCreate(
 
 function SimpleList({ rows, render }: { rows: Row[]; render: (r: Row) => string }) {
   if (rows.length === 0)
-    return <div className="text-xs text-slate-400 italic">No records yet.</div>;
+    return (
+      // Empty state names the level and points at the Quick Add form above.
+      <div className="vf-empty-state border border-dashed border-border rounded-md">
+        <p className="text-xs text-text-muted">
+          No records yet — use Quick Add above to create the first one.
+        </p>
+      </div>
+    );
   return (
-    <ul className="divide-y divide-slate-100 border border-slate-100 rounded">
+    <ul className="divide-y divide-border border border-border rounded">
       {rows.map((r) => (
-        <li key={r.id} className="px-3 py-1.5 text-sm text-slate-700">
+        <li key={r.id} className="px-3 py-1.5 text-sm text-text">
           {render(r)}
         </li>
       ))}
@@ -213,12 +253,13 @@ function ThemeNameEditor({ resource, row }: { resource: string; row: Row }) {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="Fantastic name (nickname)"
+        aria-label={`Fantastic name for ${row.name ?? row.code ?? `row #${row.id}`}`}
       />
       <button
         type="button"
         onClick={() => save.mutate({ theme_name: value || null })}
         disabled={save.isPending}
-        className="px-2.5 py-1 text-xs rounded bg-slate-800 text-white disabled:opacity-50 shrink-0"
+        className="px-2.5 py-1 text-xs rounded bg-neutral-800 text-white disabled:opacity-50 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
       >
         {save.isPending ? "Saving…" : "Save"}
       </button>
@@ -230,7 +271,8 @@ function ThemeNameEditor({ resource, row }: { resource: string; row: Row }) {
       <button
         type="button"
         onClick={() => setPickerOpen(true)}
-        className="px-2.5 py-1 text-xs rounded border border-slate-300 bg-white hover:bg-slate-100 shrink-0"
+        aria-label="Pick a fantastic name from the themed catalogue"
+        className="px-2.5 py-1 text-xs rounded border border-border bg-surface hover:bg-surface-raised shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
       >
         🎭 Pick
       </button>
@@ -261,11 +303,18 @@ function BlueprintList({
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [namingId, setNamingId] = useState<number | null>(null);
   if (rows.length === 0)
-    return <div className="text-xs text-slate-400 italic">No records yet.</div>;
+    return (
+      // Empty state names the level and points at the Quick Add form above.
+      <div className="vf-empty-state border border-dashed border-border rounded-md">
+        <p className="text-xs text-text-muted">
+          No records yet — use Quick Add above to create the first one.
+        </p>
+      </div>
+    );
   return (
-    <ul className="divide-y divide-slate-100 border border-slate-100 rounded">
+    <ul className="divide-y divide-border border border-border rounded">
       {rows.map((r) => (
-        <li key={r.id} className="px-3 py-1.5 text-sm text-slate-700">
+        <li key={r.id} className="px-3 py-1.5 text-sm text-text">
           <div className="flex items-center justify-between gap-2">
             <span>
               {r.theme_name ? (
@@ -277,26 +326,28 @@ function BlueprintList({
               <button
                 type="button"
                 onClick={() => setNamingId((id) => (id === r.id ? null : r.id))}
-                className="px-2 py-0.5 text-xs rounded border border-slate-300 bg-white hover:bg-slate-100"
+                aria-expanded={namingId === r.id}
+                className="px-2 py-0.5 text-xs rounded border border-border bg-surface hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
               >
                 {namingId === r.id ? "Hide fantastic name" : "🎭 Fantastic name"}
               </button>
               <button
                 type="button"
                 onClick={() => setExpandedId((id) => (id === r.id ? null : r.id))}
-                className="px-2 py-0.5 text-xs rounded border border-slate-300 bg-white hover:bg-slate-100"
+                aria-expanded={expandedId === r.id}
+                className="px-2 py-0.5 text-xs rounded border border-border bg-surface hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
               >
                 {expandedId === r.id ? "Hide blueprint" : "Blueprint"}
               </button>
             </div>
           </div>
           {namingId === r.id && (
-            <div className="mt-2 pt-2 border-t border-slate-100">
+            <div className="mt-2 pt-2 border-t border-border">
               <ThemeNameEditor resource={resource} row={r} />
             </div>
           )}
           {expandedId === r.id && (
-            <div className="mt-2 pt-2 border-t border-slate-100">
+            <div className="mt-2 pt-2 border-t border-border">
               <BlueprintField resource={resource} row={r} />
             </div>
           )}
@@ -362,8 +413,8 @@ export default function Hierarchy() {
 
   return (
     <div className="max-w-4xl">
-      <h1 className="text-xl font-semibold mb-1">Physical Hierarchy</h1>
-      <p className="text-sm text-slate-500 mb-4">
+      <h1 className="text-xl font-semibold text-text mb-1">Physical Hierarchy</h1>
+      <p className="text-sm text-text-secondary mb-4">
         Build the physical chain{" "}
         <b>Site → Datacenter → Floor → Room → Section → Rack</b> with inline
         Quick Add forms. Room and Section are optional — a rack may sit
@@ -374,7 +425,10 @@ export default function Hierarchy() {
       </p>
 
       {err && (
-        <div className="mb-3 px-3 py-2 bg-red-100 text-red-800 rounded text-sm">
+        <div
+          role="alert"
+          className="mb-3 border border-error bg-error-subtle rounded-md px-3 py-2 text-sm text-text"
+        >
           {err}
         </div>
       )}
@@ -551,13 +605,13 @@ const FIELD_LABELS: Record<string, string> = {
 function PreviewLine({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="flex items-baseline gap-2">
-      <span className="w-28 shrink-0 text-[11px] uppercase tracking-wide text-slate-400">
+      <span className="w-28 shrink-0 text-[11px] uppercase tracking-wide text-text-muted">
         {label}
       </span>
       {value ? (
-        <code className="font-mono text-sm text-slate-800 break-all">{value}</code>
+        <code className="font-mono text-sm text-text break-all">{value}</code>
       ) : (
-        <span className="text-xs italic text-slate-400">
+        <span className="text-xs italic text-text-muted">
           not enough information yet
         </span>
       )}
@@ -616,21 +670,26 @@ function NamePreviewCard({
   const { preview, loading, error } = useNamePreview(entityType, params);
 
   return (
-    <div className="rounded-md border border-slate-200 bg-white/70 px-3 py-2">
+    <div className="rounded-md border border-border bg-surface px-3 py-2">
       <div className="mb-1.5 flex items-center gap-2">
-        <span className="text-xs font-semibold text-slate-600">
+        <span className="text-xs font-semibold text-text-secondary">
           Live name preview
         </span>
-        {loading && <span className="text-[11px] text-slate-400">updating…</span>}
+        {/* The preview's async status is announced to screen readers. */}
+        <span role="status" aria-live="polite" className="text-[11px]">
+          {loading && <span className="text-text-muted">updating…</span>}
+        </span>
         {!loading && preview?.complete && (
-          <span className="rounded-full bg-green-100 px-2 py-0.5 text-[10px] text-green-700">
+          <span className="rounded-full bg-success-subtle px-2 py-0.5 text-[10px] font-medium text-text">
             complete
           </span>
         )}
       </div>
 
       {error && (
-        <p className="text-xs text-red-700">Preview unavailable: {error}</p>
+        <p role="alert" className="text-xs text-error font-medium">
+          Preview unavailable: {error}
+        </p>
       )}
 
       {!error && preview && (
@@ -648,7 +707,7 @@ function NamePreviewCard({
               )}
             </>
           ) : (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-text-secondary">
               This level is not part of the auto-naming chain — it keeps the
               name and code you type here.
             </p>
@@ -657,7 +716,9 @@ function NamePreviewCard({
             <PreviewLine label="Location" value={preview.path} />
           )}
           {preview.missing.length > 0 && (
-            <p className="mt-1 text-[11px] text-amber-700">
+            // Amber tint behind the text rather than amber text — raw
+            // --color-warning on white is below AA for small text.
+            <p className="mt-1 text-[11px] font-medium text-text bg-warning-subtle rounded px-2 py-0.5 w-fit">
               Still missing:{" "}
               {preview.missing
                 .map((f) => FIELD_LABELS[f] ?? f)
@@ -668,7 +729,7 @@ function NamePreviewCard({
       )}
 
       {!error && !preview && !loading && (
-        <p className="text-xs italic text-slate-400">
+        <p className="text-xs italic text-text-muted">
           Pick the values above to see the generated name.
         </p>
       )}
@@ -691,7 +752,7 @@ function SubmitRow({
       <button
         type="submit"
         disabled={disabled || pending}
-        className="px-3 py-1.5 bg-green-600 text-white rounded text-sm hover:bg-green-700 disabled:opacity-50"
+        className="px-3 py-1.5 bg-primary-600 text-white rounded-md text-sm font-medium hover:bg-primary-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed"
       >
         {pending ? "Saving…" : "Create"}
       </button>
@@ -852,7 +913,7 @@ function FloorForm({
           placeholder="e.g. Ironforge"
         />
       </Field>
-      <label className="col-span-2 flex items-center gap-2 text-sm text-slate-600 vf-mode-toggle-cell px-2 py-1 rounded w-fit">
+      <label className="col-span-2 flex items-center gap-2 text-sm font-medium text-text vf-mode-toggle-cell px-2 py-1 rounded-md w-fit cursor-pointer">
         <input
           type="checkbox"
           checked={autoCode}
@@ -1015,7 +1076,7 @@ function SectionForm({
           placeholder="e.g. Ironforge"
         />
       </Field>
-      <label className="col-span-2 flex items-center gap-2 text-sm text-slate-600 vf-mode-toggle-cell px-2 py-1 rounded w-fit">
+      <label className="col-span-2 flex items-center gap-2 text-sm font-medium text-text vf-mode-toggle-cell px-2 py-1 rounded-md w-fit cursor-pointer">
         <input
           type="checkbox"
           checked={autoCode}

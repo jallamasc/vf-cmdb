@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, Row } from "../api";
 import PowerDiagramSVG, { PowerOutletRow } from "../components/PowerDiagramSVG";
@@ -44,7 +44,7 @@ export default function PowerDeviceView() {
     queryKey: ["datacenter-floors"],
     queryFn: () => api.list("datacenter-floors"),
   });
-  const { data: racks, isLoading } = useQuery({
+  const { data: racks, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["racks"],
     queryFn: () => api.list("racks"),
   });
@@ -225,14 +225,62 @@ export default function PowerDeviceView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [device]);
 
-  if (isLoading) return <div className="text-slate-500">Loading power devices…</div>;
+  // Racks gate the page; hold a skeleton, then give a failure a Retry.
+  if (isLoading)
+    return (
+      <div>
+        <h1 className="text-xl font-semibold text-text">Power Device View</h1>
+        <div role="status" aria-live="polite" className="mt-4">
+          <span className="sr-only">Loading power devices…</span>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div key={i} className="vf-skeleton rounded-lg border border-border h-80" />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  if (isError)
+    return (
+      <div>
+        <h1 className="text-xl font-semibold text-text">Power Device View</h1>
+        <div
+          role="alert"
+          className="mt-4 flex flex-col gap-3 border border-error bg-error-subtle rounded-md px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-sm text-text">
+            <span className="font-semibold">Could not load the power devices.</span>{" "}
+            <span className="text-text-secondary">
+              {(error as Error)?.message ?? "Unknown error"}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="shrink-0 rounded-md border border-error bg-surface px-3 py-1.5 text-sm font-medium text-text hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
   if (!devices || devices.length === 0)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-2">Power Device View</h1>
-        <p className="text-slate-500">
-          No power devices defined yet. Add power devices from the Sites &amp; Physical section.
-        </p>
+        <h1 className="text-xl font-semibold text-text mb-2">Power Device View</h1>
+        <div className="vf-empty-state border border-dashed border-border rounded-lg">
+          <p className="text-sm font-medium">No power devices defined yet.</p>
+          <p className="text-xs mt-1 max-w-md">
+            Power devices (PDUs, UPS units) are created on the{" "}
+            <Link
+              to="/power"
+              className="text-primary-700 underline decoration-transparent hover:decoration-current font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+            >
+              Power
+            </Link>{" "}
+            list and mounted into a rack — then their outlets appear here.
+          </p>
+        </div>
       </div>
     );
 
@@ -258,8 +306,8 @@ export default function PowerDeviceView() {
   return (
     <div>
       <div className="mb-4">
-        <h1 className="text-xl font-semibold">Power Device View</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-xl font-semibold text-text">Power Device View</h1>
+        <p className="text-sm text-text-secondary">
           Each dot is a power outlet. Hollow = free, filled = cabled. Click an outlet
           to connect, edit, or remove its connection.
         </p>
@@ -329,18 +377,23 @@ export default function PowerDeviceView() {
         ]}
       />
       {hasDrillDownSelection && (
-        <p className="text-xs text-slate-500 -mt-3 mb-4">
+        <p className="text-xs text-text-secondary -mt-3 mb-4" role="status">
           Showing <span className="font-semibold">{shown.length}</span> power device
           {shown.length === 1 ? "" : "s"}
         </p>
       )}
 
       {!hasDrillDownSelection ? (
-        <p className="text-slate-500">
+        <p className="text-text-secondary">
           Select a rack (or a specific power device) above to view its diagram.
         </p>
       ) : shown.length === 0 ? (
-        <p className="text-slate-500">No power devices match the selected filters.</p>
+        <div className="vf-empty-state border border-dashed border-border rounded-lg">
+          <p className="text-sm font-medium">No power devices match the selected filters.</p>
+          <p className="text-xs mt-1">
+            Reset the Site / Datacenter / Floor / Rack levels above to widen the view.
+          </p>
+        </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {shown.map((d) => {
@@ -361,8 +414,8 @@ export default function PowerDeviceView() {
                 a.face === FACE
             ) as AnchorRow[];
             return (
-              <div key={d.id} className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
-                <div className="mb-2 text-[11px] text-slate-500">{breadcrumbFor(d) || "Unassigned location"}</div>
+              <div key={d.id} className="bg-surface border border-border rounded-lg p-4 shadow-sm">
+                <div className="mb-2 text-[11px] text-text-secondary">{breadcrumbFor(d) || "Unassigned location"}</div>
                 <PowerDiagramSVG
                   device={d}
                   outlets={

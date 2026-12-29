@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, Row } from "../api";
 import RackDiagramSVG, { PORT_TYPE_HEX, RackPort } from "../components/RackDiagramSVG";
@@ -49,7 +49,7 @@ function nameOf(row: Row | undefined, fallback: string) {
 }
 
 export default function RackView() {
-  const { data: racks, isLoading } = useQuery({
+  const { data: racks, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["racks"],
     queryFn: () => api.list("racks"),
   });
@@ -443,14 +443,66 @@ export default function RackView() {
     return true;
   }
 
-  if (isLoading) return <div className="text-slate-500">Loading racks…</div>;
+  // Racks are the page's primary object: hold a rack-shaped skeleton while
+  // they load, and give a failed load a Retry instead of a blank screen.
+  if (isLoading)
+    return (
+      <div>
+        <h1 className="text-xl font-semibold text-text">Rack Elevation View</h1>
+        <div role="status" aria-live="polite" className="mt-4">
+          <span className="sr-only">Loading racks…</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div
+                key={i}
+                className="vf-skeleton rounded-lg border border-border h-96"
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  if (isError)
+    return (
+      <div>
+        <h1 className="text-xl font-semibold text-text">Rack Elevation View</h1>
+        <div
+          role="alert"
+          className="mt-4 flex flex-col gap-3 border border-error bg-error-subtle rounded-md px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-sm text-text">
+            <span className="font-semibold">Could not load the racks.</span>{" "}
+            <span className="text-text-secondary">
+              {(error as Error)?.message ?? "Unknown error"}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="shrink-0 rounded-md border border-error bg-surface px-3 py-1.5 text-sm font-medium text-text hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
   if (!racks || racks.length === 0)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-2">Rack View</h1>
-        <p className="text-slate-500">
-          No racks defined yet. Add racks from the Sites &amp; Physical section.
-        </p>
+        <h1 className="text-xl font-semibold text-text mb-2">Rack Elevation View</h1>
+        <div className="vf-empty-state border border-dashed border-border rounded-lg">
+          <p className="text-sm font-medium">No racks defined yet.</p>
+          <p className="text-xs mt-1 max-w-md">
+            A rack sits in the physical hierarchy — create one on the{" "}
+            <Link
+              to="/hierarchy"
+              className="text-primary-700 underline decoration-transparent hover:decoration-current font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+            >
+              Physical Hierarchy
+            </Link>{" "}
+            page, then it will appear here.
+          </p>
+        </div>
       </div>
     );
 
@@ -490,30 +542,32 @@ export default function RackView() {
     <div>
       <div className="mb-4 flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold">Rack Elevation View</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl font-semibold text-text">Rack Elevation View</h1>
+          <p className="text-sm text-text-secondary">
             {face === "front"
               ? "Front elevation of each rack, unit by unit. Colour indicates device type."
               : "Back of rack. Coloured dots are ports (blue=copper, orange=fiber, yellow=power). Click a port to connect it."}
           </p>
         </div>
-        {/* Req 12 — the face toggle must be unmissable, not a subtle control. */}
+        {/* Req 12 — the face toggle must be unmissable, not a subtle control.
+            Issue #28a: real pressed-state semantics + keyboard focus ring. */}
         <div className="flex flex-col items-end gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
             Viewing
           </span>
-          <div className="inline-flex rounded-lg border-2 border-slate-800 overflow-hidden text-sm shadow-sm">
+          <div className="inline-flex rounded-lg border-2 border-neutral-800 overflow-hidden text-sm shadow-sm">
             {(["front", "back"] as const).map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setFace(f)}
                 title={`Show the ${f} of each rack`}
+                aria-pressed={face === f}
                 className={
-                  "px-5 py-2 capitalize font-semibold flex items-center gap-1.5 transition-colors " +
+                  "px-5 py-2 capitalize font-semibold flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-inset " +
                   (face === f
-                    ? "bg-slate-800 text-white"
-                    : "bg-white text-slate-600 hover:bg-slate-100")
+                    ? "bg-neutral-800 text-white"
+                    : "bg-surface text-text-secondary hover:bg-surface-raised hover:text-text")
                 }
               >
                 <span aria-hidden="true">{f === "front" ? "▣" : "▤"}</span>
@@ -521,7 +575,7 @@ export default function RackView() {
               </button>
             ))}
           </div>
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-text-muted">
             Click to flip — the back shows ports &amp; cabling
           </span>
         </div>
@@ -576,25 +630,31 @@ export default function RackView() {
           },
         ]}
       />
-      <p className="text-xs text-slate-500 -mt-3 mb-4">
+      {/* The result count is the async feedback for the breadcrumb filters —
+          announced politely when it changes. */}
+      <p className="text-xs text-text-secondary -mt-3 mb-4" role="status">
         Showing <span className="font-semibold">{shown.length}</span> rack
         {shown.length === 1 ? "" : "s"}
       </p>
 
-      {/* Legend — device types (front) or port types (back) */}
-      <div className="flex flex-wrap gap-3 mb-5 text-xs">
+      {/* Legend — device types (front) or port types (back). The swatch
+          colours come from RackDiagramSVG's own palettes (shared component,
+          outside this crew's file set) so the legend always matches what the
+          diagram actually paints. */}
+      <div className="flex flex-wrap gap-3 mb-5 text-xs" aria-label="Colour legend">
         {face === "front"
           ? Object.entries(TYPE_COLORS).map(([k, c]) => (
-              <span key={k} className="flex items-center gap-1">
-                <span className={`inline-block w-3 h-3 rounded border ${c}`} />
+              <span key={k} className="flex items-center gap-1 text-text-secondary">
+                <span className={`inline-block w-3 h-3 rounded border ${c}`} aria-hidden="true" />
                 {k}
               </span>
             ))
           : Object.entries(PORT_TYPE_HEX).map(([k, hex]) => (
-              <span key={k} className="flex items-center gap-1">
+              <span key={k} className="flex items-center gap-1 text-text-secondary">
                 <span
-                  className="inline-block w-3 h-3 rounded-full border border-slate-700"
+                  className="inline-block w-3 h-3 rounded-full border border-neutral-700"
                   style={{ backgroundColor: hex }}
+                  aria-hidden="true"
                 />
                 {k}
               </span>
@@ -602,24 +662,27 @@ export default function RackView() {
       </div>
 
       {shown.length === 0 ? (
-        <p className="text-slate-500">
-          No racks match the selected filters.
-        </p>
+        <div className="vf-empty-state border border-dashed border-border rounded-lg">
+          <p className="text-sm font-medium">No racks match the selected filters.</p>
+          <p className="text-xs mt-1">
+            Reset the Site / Datacenter / Floor / Rack levels above to widen the view.
+          </p>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {shown.map((r) => (
             <div
               key={r.id}
-              className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm"
+              className="bg-surface border border-border rounded-lg p-4 shadow-sm"
             >
               <div className="mb-2">
-                <div className="text-sm font-semibold text-slate-800">
+                <div className="text-sm font-semibold text-text">
                   {nameOf(r, "Rack")}
-                  <span className="text-slate-400 text-xs ml-2 font-normal">
+                  <span className="text-text-muted text-xs ml-2 font-normal tabular-nums">
                     {r.total_units || 42}U
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-text-secondary">
                   {breadcrumb(r) || "Unassigned location"}
                 </div>
               </div>

@@ -2,8 +2,9 @@ import { useMemo, useState, useCallback } from "react";
 import { useMutation, useQueryClient, useQueries } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import { api } from "../api";
-import {
-  textCol,
+import { LoadError, TableSkeleton } from "../components/StatusStates";
+import PageHeader from "../components/PageHeader";
+import {  textCol,
   roCol,
   numCol,
   fkCol,
@@ -13,79 +14,6 @@ import {
 interface DeviceOpt {
   id: number;
   abbreviation: string;
-}
-
-// ---------------------------------------------------------------------------
-// Async-state primitives (loading / error) — Issue #28 part B.
-// ---------------------------------------------------------------------------
-
-/** Shimmering placeholder rows announced politely to screen readers. */
-function TableSkeleton({ label }: { label: string }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="rounded-md border p-4 space-y-2.5"
-      style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}
-    >
-      <span className="sr-only">{label}</span>
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-4 rounded animate-pulse"
-          aria-hidden="true"
-          style={{
-            width: `${94 - (i % 4) * 14}%`,
-            background: "var(--color-neutral-200)",
-            opacity: 1 - i * 0.12,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/** Error state with a working retry; text carries the meaning, colour accents. */
-function LoadError({
-  what,
-  message,
-  onRetry,
-}: {
-  what: string;
-  message?: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div
-      role="alert"
-      className="rounded-md border p-4"
-      style={{
-        borderColor: "var(--color-error)",
-        background: "var(--color-error-subtle)",
-        color: "var(--color-text)",
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="inline-block h-2.5 w-2.5 rounded-full"
-          style={{ background: "var(--color-error)" }}
-        />
-        <p className="text-sm font-semibold">Couldn&apos;t load {what}</p>
-      </div>
-      <p className="mt-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        {message ?? "The backend didn't respond. Check your connection and try again."}
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
-        style={{ background: "var(--color-error)", color: "#ffffff" }}
-      >
-        Try again
-      </button>
-    </div>
-  );
 }
 
 /**
@@ -165,8 +93,8 @@ function BulkPortCreator({
         type="button"
         onClick={() => setOpen(true)}
         aria-expanded={false}
-        className="px-2.5 py-1 text-sm rounded hover:opacity-90"
-        style={{ background: "var(--color-primary-600)", color: "#ffffff" }}
+        className="px-2.5 py-1 text-sm rounded hover:opacity-90 bg-primary-600 text-white"
+        
       >
         + Generate ports
       </button>
@@ -181,18 +109,15 @@ function BulkPortCreator({
 
   return (
     <div
-      className="rounded-md p-3 flex items-end gap-3 flex-wrap"
-      style={{
-        border: "1px solid var(--color-primary-300)",
-        background: "var(--color-info-subtle)",
-      }}
+      className="rounded-md p-3 flex items-end gap-3 flex-wrap border border-primary-300 bg-info-subtle"
+      
     >
-      <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+      <label className="flex flex-col gap-1 text-xs text-text-secondary" >
         Device
         <select
           value={deviceId}
           onChange={(e) => setDeviceId(e.target.value === "" ? "" : Number(e.target.value))}
-          className="rounded px-2 py-1 text-sm"
+          className="rounded px-3 py-1.5 text-sm"
           style={fieldStyle}
         >
           <option value="">— select device —</option>
@@ -203,18 +128,18 @@ function BulkPortCreator({
           ))}
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+      <label className="flex flex-col gap-1 text-xs text-text-secondary" >
         Start port
         <input
           type="number"
           min={1}
           value={startPort}
           onChange={(e) => setStartPort(e.target.value)}
-          className="rounded px-2 py-1 text-sm w-24"
+          className="rounded px-3 py-1.5 text-sm w-24"
           style={fieldStyle}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+      <label className="flex flex-col gap-1 text-xs text-text-secondary" >
         Count
         <input
           type="number"
@@ -222,16 +147,16 @@ function BulkPortCreator({
           max={500}
           value={count}
           onChange={(e) => setCount(e.target.value)}
-          className="rounded px-2 py-1 text-sm w-24"
+          className="rounded px-3 py-1.5 text-sm w-24"
           style={fieldStyle}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+      <label className="flex flex-col gap-1 text-xs text-text-secondary" >
         Mode
         <select
           value={mode}
           onChange={(e) => setMode(e.target.value)}
-          className="rounded px-2 py-1 text-sm"
+          className="rounded px-3 py-1.5 text-sm"
           style={fieldStyle}
         >
           <option value="access">access</option>
@@ -247,8 +172,8 @@ function BulkPortCreator({
           generate.mutate();
         }}
         disabled={generate.isPending || !deviceId || !count}
-        className="px-3 py-1.5 text-sm rounded disabled:opacity-50"
-        style={{ background: "var(--color-success)", color: "#0b3b2a" }}
+        className="px-3 py-1.5 text-sm rounded disabled:opacity-50 bg-success text-success-text"
+        
       >
         {generate.isPending ? "Generating…" : "Generate"}
       </button>
@@ -256,12 +181,8 @@ function BulkPortCreator({
         type="button"
         onClick={() => setOpen(false)}
         aria-expanded={true}
-        className="px-2.5 py-1.5 text-sm rounded"
-        style={{
-          border: "1px solid var(--color-border)",
-          background: "var(--color-surface)",
-          color: "var(--color-text)",
-        }}
+        className="px-2.5 py-1.5 text-sm rounded border border-border bg-surface text-text"
+        
       >
         Close
       </button>
@@ -354,14 +275,14 @@ export default function PortConfig() {
   if (isError)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-3">Device Port Configuration</h1>
+        <PageHeader title="Device Port Configuration" />
         <LoadError what="ports" onRetry={retry} />
       </div>
     );
   if (isLoading)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-3">Device Port Configuration</h1>
+        <PageHeader title="Device Port Configuration" />
         <TableSkeleton label="Loading ports" />
       </div>
     );
@@ -380,20 +301,16 @@ export default function PortConfig() {
       toolbarExtra={
         <div className="flex items-center gap-3 flex-wrap">
           <label
-            className="text-sm flex items-center gap-1.5"
-            style={{ color: "var(--color-text-secondary)" }}
+            className="text-sm flex items-center gap-1.5 text-text-secondary"
+            
           >
             Device:
             <select
               aria-label="Filter by device"
               value={deviceFilter}
               onChange={(e) => setDeviceFilter(e.target.value === "" ? "" : Number(e.target.value))}
-              className="rounded px-2 py-1 text-sm"
-              style={{
-                border: "1px solid var(--color-border)",
-                background: "var(--color-surface)",
-                color: "var(--color-text)",
-              }}
+              className="rounded px-3 py-1.5 text-sm border border-border bg-surface text-text"
+              
             >
               <option value="">All devices</option>
               {deviceOpts.map((d) => (

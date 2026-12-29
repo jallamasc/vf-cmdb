@@ -2,14 +2,18 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, TopologyGraph, TopologyNode } from "../api";
 import { TYPE_HEX } from "../components/RackDiagramSVG";
+import { LoadError, TableSkeleton, EmptyState } from "../components/StatusStates";
+import PageHeader from "../components/PageHeader";
 import { Filter, Search, Loader2, ZoomIn, ZoomOut, Maximize } from "lucide-react";
 
-// Map edge kind to stroke color
+// Map edge kind to stroke color (issue #64 — tokens, not hexes; the legend
+// below derives from the same map). Violet has no token in the palette yet,
+// so it stays a literal until one is added.
 const EDGE_KIND_COLORS: Record<string, string> = {
-  cable: "#6b7280", // gray
-  interface: "#3b82f6", // blue
-  vm_host: "#10b981", // green
-  vlan: "#8b5cf6", // violet
+  cable: "var(--color-neutral-500)",
+  interface: "var(--color-info)",
+  vm_host: "var(--color-success)",
+  vlan: "#8b5cf6",
 };
 
 // Default edge kinds to include
@@ -174,32 +178,7 @@ export default function Topology() {
   if (error) {
     return (
       <div className="p-8">
-        <div
-          role="alert"
-          className="rounded-md border p-4"
-          style={{
-            borderColor: "var(--color-error)",
-            background: "var(--color-error-subtle)",
-            color: "var(--color-text)",
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="inline-block h-2.5 w-2.5 rounded-full"
-              style={{ background: "var(--color-error)" }}
-            />
-            <h2 className="font-semibold">Error loading topology</h2>
-          </div>
-          <p className="mt-1 text-sm">{error}</p>
-          <button
-            onClick={fetchTopology}
-            className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
-            style={{ background: "var(--color-error)", color: "#ffffff" }}
-          >
-            Retry
-          </button>
-        </div>
+        <LoadError what="the topology" message={error} onRetry={fetchTopology} />
       </div>
     );
   }
@@ -207,63 +186,51 @@ export default function Topology() {
   return (
     <div className="p-4 md:p-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold" style={{ color: "var(--color-text)" }}>Topology Diagram</h1>
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+        <h1 className="text-2xl font-bold text-text" >Topology Diagram</h1>
+        <p className="text-sm text-text-secondary" >
           Visual map of connections derived from cables, interfaces, VM‑host relationships and VLAN membership.
         </p>
       </div>
 
       {/* Filters toolbar */}
       <div
-        className="mb-6 flex flex-wrap items-center gap-4 rounded-lg p-4"
-        style={{ border: "1px solid var(--color-border)", background: "var(--color-surface-raised)" }}
+        className="mb-6 flex flex-wrap items-center gap-4 rounded-lg p-4 border border-border bg-surface-raised"
+        
       >
         <div className="flex items-center gap-2">
-          <Filter size={16} aria-hidden="true" style={{ color: "var(--color-text-secondary)" }} />
-          <span className="text-sm font-medium" style={{ color: "var(--color-text)" }}>Filters</span>
+          <Filter size={16} aria-hidden="true" className="text-text-secondary" />
+          <span className="text-sm font-medium text-text" >Filters</span>
         </div>
         <div className="flex flex-wrap gap-3">
-          <label className="flex items-center gap-1.5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          <label className="flex items-center gap-1.5 text-sm text-text-secondary" >
             Site ID:
             <input
               type="number"
               placeholder="All"
               value={siteId}
               onChange={(e) => setSiteId(e.target.value === "" ? "" : Number(e.target.value))}
-              className="w-24 rounded px-2 py-1 text-sm"
-              style={{
-                border: "1px solid var(--color-border)",
-                background: "var(--color-surface)",
-                color: "var(--color-text)",
-              }}
+              className="w-24 rounded px-3 py-1.5 text-sm border border-border bg-surface text-text"
+              
             />
           </label>
-          <label className="flex items-center gap-1.5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          <label className="flex items-center gap-1.5 text-sm text-text-secondary" >
             Rack ID:
             <input
               type="number"
               placeholder="All"
               value={rackId}
               onChange={(e) => setRackId(e.target.value === "" ? "" : Number(e.target.value))}
-              className="w-24 rounded px-2 py-1 text-sm"
-              style={{
-                border: "1px solid var(--color-border)",
-                background: "var(--color-surface)",
-                color: "var(--color-text)",
-              }}
+              className="w-24 rounded px-3 py-1.5 text-sm border border-border bg-surface text-text"
+              
             />
           </label>
-          <label className="flex items-center gap-1.5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          <label className="flex items-center gap-1.5 text-sm text-text-secondary" >
             Device type:
             <select
               value={deviceType}
               onChange={(e) => setDeviceType(e.target.value)}
-              className="rounded px-2 py-1 text-sm"
-              style={{
-                border: "1px solid var(--color-border)",
-                background: "var(--color-surface)",
-                color: "var(--color-text)",
-              }}
+              className="rounded px-3 py-1.5 text-sm border border-border bg-surface text-text"
+              
             >
               <option value="">All</option>
               <option value="network-devices">Network Devices</option>
@@ -276,9 +243,9 @@ export default function Topology() {
             </select>
           </label>
           <div className="flex items-center gap-2" role="group" aria-label="Edge kinds shown">
-            <span className="text-sm" style={{ color: "var(--color-text)" }}>Edge kinds:</span>
+            <span className="text-sm text-text" >Edge kinds:</span>
             {Object.keys(EDGE_KIND_COLORS).map(kind => (
-              <label key={kind} className="flex items-center gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+              <label key={kind} className="flex items-center gap-1 text-sm text-text-secondary" >
                 <input
                   type="checkbox"
                   checked={edgeKinds.includes(kind)}
@@ -291,20 +258,16 @@ export default function Topology() {
           </div>
           <button
             onClick={resetFilters}
-            className="rounded px-3 py-1 text-sm"
-            style={{
-              border: "1px solid var(--color-border)",
-              background: "var(--color-surface)",
-              color: "var(--color-text)",
-            }}
+            className="rounded px-3 py-1 text-sm border border-border bg-surface text-text"
+            
           >
             Reset
           </button>
           <button
             onClick={fetchTopology}
             disabled={loading}
-            className="flex items-center gap-1 rounded px-3 py-1 text-sm disabled:opacity-50"
-            style={{ background: "var(--color-primary-600)", color: "#ffffff" }}
+            className="flex items-center gap-1 rounded px-3 py-1 text-sm disabled:opacity-50 bg-primary-600 text-white"
+            
           >
             {loading ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Search size={14} aria-hidden="true" />}
             Refresh
@@ -314,27 +277,28 @@ export default function Topology() {
 
       {/* Main graph area */}
       <div
-        className="rounded-lg p-4"
-        style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)", boxShadow: "var(--shadow-sm)" }}
+        className="rounded-lg p-4 border border-border bg-surface shadow-sm"
+        
       >
         {loading && !graph ? (
           <div className="flex h-96 items-center justify-center" role="status" aria-live="polite">
-            <Loader2 size={32} className="animate-spin" aria-hidden="true" style={{ color: "var(--color-text-muted)" }} />
-            <span className="ml-3" style={{ color: "var(--color-text-secondary)" }}>Loading topology…</span>
+            <TableSkeleton label="Loading topology" rows={6} columns={5} />
           </div>
         ) : graph && graph.nodes.length === 0 ? (
-          <div className="flex h-96 flex-col items-center justify-center" style={{ color: "var(--color-text-secondary)" }}>
-            <p className="mb-2 font-medium">No nodes found.</p>
-            <p className="text-sm">Try adjusting filters or adding devices and cables.</p>
+          <div className="flex h-96 flex-col items-center justify-center">
+            <EmptyState
+              title="No nodes found."
+              description="Try adjusting filters or adding devices and cables."
+            />
           </div>
         ) : graph ? (
           <>
             <div className="mb-4 flex items-center justify-between flex-wrap gap-2">
-              <div className="text-sm" role="status" aria-live="polite" style={{ color: "var(--color-text-secondary)" }}>
+              <div className="text-sm text-text-secondary" role="status" aria-live="polite" >
                 Showing {graph.nodes.length} nodes, {graph.edges.length} edges.
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>
+                <span className="text-sm text-text-muted" >
                   Click a node to go to its device dashboard.
                 </span>
                 {/* Zoom/pan control surface — every control keyboard-reachable
@@ -347,36 +311,24 @@ export default function Topology() {
                   <button
                     type="button"
                     onClick={() => zoomBy(0.9)}
-                    className="flex items-center gap-1 rounded px-2 py-1 text-xs"
-                    style={{
-                      border: "1px solid var(--color-border)",
-                      background: "var(--color-surface)",
-                      color: "var(--color-text)",
-                    }}
+                    className="flex items-center gap-1 rounded px-3 py-1.5 text-xs border border-border bg-surface text-text"
+                    
                   >
                     <ZoomIn size={14} aria-hidden="true" /> Zoom in
                   </button>
                   <button
                     type="button"
                     onClick={() => zoomBy(1.1)}
-                    className="flex items-center gap-1 rounded px-2 py-1 text-xs"
-                    style={{
-                      border: "1px solid var(--color-border)",
-                      background: "var(--color-surface)",
-                      color: "var(--color-text)",
-                    }}
+                    className="flex items-center gap-1 rounded px-3 py-1.5 text-xs border border-border bg-surface text-text"
+                    
                   >
                     <ZoomOut size={14} aria-hidden="true" /> Zoom out
                   </button>
                   <button
                     type="button"
                     onClick={resetView}
-                    className="flex items-center gap-1 rounded px-2 py-1 text-xs"
-                    style={{
-                      border: "1px solid var(--color-border)",
-                      background: "var(--color-surface)",
-                      color: "var(--color-text)",
-                    }}
+                    className="flex items-center gap-1 rounded px-3 py-1.5 text-xs border border-border bg-surface text-text"
+                    
                   >
                     <Maximize size={14} aria-hidden="true" /> Fit view
                   </button>
@@ -415,7 +367,7 @@ export default function Topology() {
                     y1={src.y}
                     x2={tgt.x}
                     y2={tgt.y}
-                    stroke={EDGE_KIND_COLORS[edge.kind] || "#94a3b8"}
+                    stroke={EDGE_KIND_COLORS[edge.kind] || "var(--color-neutral-400)"}
                     strokeWidth={2}
                     strokeDasharray={edge.kind === "vlan" ? "4,4" : "none"}
                     opacity={0.7}
@@ -428,7 +380,7 @@ export default function Topology() {
                 const pos = nodePositions[node.id];
                 if (!pos) return null;
                 const category = SLUG_TO_CATEGORY[node.device_type] || "generic";
-                const color = TYPE_HEX[category]?.fill || "#9ca3af";
+                const color = TYPE_HEX[category]?.fill || "var(--color-neutral-400)";
                 return (
                   <g
                     key={node.id}
@@ -451,7 +403,7 @@ export default function Topology() {
                     <circle
                       r={20}
                       fill={color}
-                      stroke="#1f2937"
+                      stroke="var(--color-neutral-800)"
                       strokeWidth={1.5}
                     />
                     <text
@@ -475,16 +427,16 @@ export default function Topology() {
       {/* Legend — one legend for the whole page: node fill (dots) and edge
           kind (line samples), each swatch labelled in text. */}
       <div
-        className="mt-6 rounded-lg p-4"
-        style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
+        className="mt-6 rounded-lg p-4 border border-border bg-surface"
+        
       >
-        <h3 className="mb-3 text-sm font-semibold" style={{ color: "var(--color-text)" }}>Legend</h3>
+        <h3 className="mb-3 text-sm font-semibold text-text" >Legend</h3>
         <div className="flex flex-wrap gap-6">
           <div>
-            <h4 className="mb-2 text-xs font-medium" style={{ color: "var(--color-text-secondary)" }}>Node colors</h4>
+            <h4 className="mb-2 text-xs font-medium text-text-secondary" >Node colors</h4>
             <div className="flex flex-wrap gap-2">
               {Object.entries(TYPE_HEX).map(([type, { fill }]) => (
-                <div key={type} className="flex items-center gap-1.5 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+                <div key={type} className="flex items-center gap-1.5 text-xs text-text-secondary" >
                   <div
                     aria-hidden="true"
                     className="h-3 w-3 rounded-full"
@@ -496,10 +448,10 @@ export default function Topology() {
             </div>
           </div>
           <div>
-            <h4 className="mb-2 text-xs font-medium" style={{ color: "var(--color-text-secondary)" }}>Edge colors</h4>
+            <h4 className="mb-2 text-xs font-medium text-text-secondary" >Edge colors</h4>
             <div className="flex flex-wrap gap-2">
               {Object.entries(EDGE_KIND_COLORS).map(([kind, color]) => (
-                <div key={kind} className="flex items-center gap-1.5 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+                <div key={kind} className="flex items-center gap-1.5 text-xs text-text-secondary" >
                   <svg width="16" height="8" aria-hidden="true">
                     <line
                       x1="1"

@@ -5,6 +5,8 @@ import EntityGrid from "../components/EntityGrid";
 import SiteFilter from "../components/SiteFilter";
 import { api } from "../api";
 import { textCol, roCol, numCol, fkCol, selectCol } from "../lib/columns";
+import { LoadError, TableSkeleton } from "../components/StatusStates";
+import PageHeader from "../components/PageHeader";
 
 /**
  * Phase 5 Task 4 — Subnets used to be a hand-written, entirely read-only pair
@@ -15,79 +17,6 @@ import { textCol, roCol, numCol, fkCol, selectCol } from "../lib/columns";
  * utilization and "next free IP") survive as AG-Grid cell renderers instead
  * of being dropped.
  */
-
-// ---------------------------------------------------------------------------
-// Async-state primitives (loading / error) — Issue #28 part B.
-// ---------------------------------------------------------------------------
-
-/** Shimmering placeholder rows announced politely to screen readers. */
-function TableSkeleton({ label }: { label: string }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="rounded-md border p-4 space-y-2.5"
-      style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}
-    >
-      <span className="sr-only">{label}</span>
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-4 rounded animate-pulse"
-          aria-hidden="true"
-          style={{
-            width: `${94 - (i % 4) * 14}%`,
-            background: "var(--color-neutral-200)",
-            opacity: 1 - i * 0.12,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/** Error state with a working retry; text carries the meaning, colour accents. */
-function LoadError({
-  what,
-  message,
-  onRetry,
-}: {
-  what: string;
-  message?: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div
-      role="alert"
-      className="rounded-md border p-4"
-      style={{
-        borderColor: "var(--color-error)",
-        background: "var(--color-error-subtle)",
-        color: "var(--color-text)",
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="inline-block h-2.5 w-2.5 rounded-full"
-          style={{ background: "var(--color-error)" }}
-        />
-        <p className="text-sm font-semibold">Couldn&apos;t load {what}</p>
-      </div>
-      <p className="mt-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        {message ?? "The backend didn't respond. Check your connection and try again."}
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
-        style={{ background: "var(--color-error)", color: "#ffffff" }}
-      >
-        Try again
-      </button>
-    </div>
-  );
-}
 
 /**
  * Same lookup batch as `useLookups`, but this page also needs the error +
@@ -119,8 +48,8 @@ function UtilBar({ pct }: { pct: number }) {
   return (
     <span
       aria-hidden="true"
-      className="w-24 rounded overflow-hidden inline-block align-middle h-3"
-      style={{ background: "var(--color-neutral-200)" }}
+      className="w-24 rounded overflow-hidden inline-block align-middle h-3 bg-neutral-200"
+      
     >
       <span className="block h-3" style={{ width: `${Math.min(pct, 100)}%`, background: fill }} />
     </span>
@@ -136,18 +65,18 @@ function UtilizationCell(p: ICellRendererParams) {
     enabled: hasCidr && subnetId != null,
     retry: false,
   });
-  if (!hasCidr) return <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>no CIDR</span>;
+  if (!hasCidr) return <span className="text-xs text-text-muted" >no CIDR</span>;
   if (!util)
     return isError ? (
-      <span className="text-xs" role="alert" style={{ color: "var(--color-error)" }}>
+      <span className="text-xs text-error" role="alert" >
         utilisation unavailable
       </span>
     ) : (
       <span
-        className="text-xs"
+        className="text-xs text-text-muted"
         role="status"
         aria-label="Calculating utilisation"
-        style={{ color: "var(--color-text-muted)" }}
+        
       >
         …
       </span>
@@ -155,7 +84,7 @@ function UtilizationCell(p: ICellRendererParams) {
   return (
     <span className="flex items-center gap-2">
       <UtilBar pct={util.utilization_pct} />
-      <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+      <span className="text-xs text-text-secondary" >
         {util.used}/{util.total_usable} ({util.utilization_pct}%)
       </span>
     </span>
@@ -177,17 +106,17 @@ function NextFreeIpCell(p: ICellRendererParams) {
         onClick={() => nextMut.mutate()}
         disabled={!hasCidr || subnetId == null}
         aria-label={hasCidr && subnetId != null ? `Get next free IP for subnet ${subnetId}` : "No CIDR — next free IP unavailable"}
-        className="px-2 py-1 text-xs rounded hover:opacity-90 disabled:opacity-40"
-        style={{ background: "var(--color-info)", color: "#ffffff" }}
+        className="px-3 py-1.5 text-xs rounded hover:opacity-90 disabled:opacity-40 bg-primary-600 text-white"
+        
       >
         Next free IP
       </button>
       {nextIp && (
         <span
-          className="ml-2 font-mono text-sm"
+          className="ml-2 font-mono text-sm text-success"
           role="status"
           aria-live="polite"
-          style={{ color: "var(--color-success)" }}
+          
         >
           {nextIp}
         </span>
@@ -246,7 +175,7 @@ export default function Subnets() {
   if (isError)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-3">Subnets (IPAM)</h1>
+        <PageHeader title="Subnets (IPAM)" />
         <LoadError what="subnets" onRetry={retry} />
       </div>
     );
@@ -254,8 +183,8 @@ export default function Subnets() {
   return (
     <div>
       <div className="mb-4">
-        <h1 className="text-xl font-semibold mb-1">Subnets (IPAM)</h1>
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+        <PageHeader title="Subnets (IPAM)" />
+        <p className="text-sm text-text-secondary" >
           Add, edit, and delete subnets directly in the grid. Live utilisation is
           calculated from IP assignments and role slots. Use “Next free IP” to
           grab the lowest unused address.
@@ -271,11 +200,14 @@ export default function Subnets() {
           type="button"
           onClick={() => setTab("v4")}
           aria-pressed={tab === "v4"}
-          className="px-3 py-1.5 rounded text-sm"
-          style={
+          className={
+          
             tab === "v4"
-              ? { background: "var(--color-primary-600)", color: "#ffffff" }
-              : { background: "var(--color-neutral-100)", color: "var(--color-text)", border: "1px solid var(--color-border)" }
+
+              ? "px-3 py-1.5 rounded-md text-sm bg-primary-600 text-white"
+
+              : "px-3 py-1.5 rounded-md text-sm bg-neutral-100 text-text border border-border"
+
           }
         >
           IPv4
@@ -284,11 +216,14 @@ export default function Subnets() {
           type="button"
           onClick={() => setTab("v6")}
           aria-pressed={tab === "v6"}
-          className="px-3 py-1.5 rounded text-sm"
-          style={
+          className={
+          
             tab === "v6"
-              ? { background: "var(--color-primary-600)", color: "#ffffff" }
-              : { background: "var(--color-neutral-100)", color: "var(--color-text)", border: "1px solid var(--color-border)" }
+
+              ? "px-3 py-1.5 rounded-md text-sm bg-primary-600 text-white"
+
+              : "px-3 py-1.5 rounded-md text-sm bg-neutral-100 text-text border border-border"
+
           }
         >
           IPv6

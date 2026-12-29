@@ -4,35 +4,38 @@ import ConnectionDot from "./ConnectionDot";
 import { CableRow, ConnectionResolution, resolveConnection } from "../lib/connections";
 import { resolveCategoryIcon } from "../lib/deviceIcons";
 
-// Hex colour map for SVG fills, keyed by device type. Mirrors the Tailwind
-// TYPE_COLORS used elsewhere in the app but expressed as concrete hex codes so
-// they can be used directly as SVG fill/stroke values.
+// Colour map for SVG fills, keyed by device type (issue #64). The values are
+// `--rack-*` design tokens (styles/tokens.css) rather than hardcoded hexes, so
+// RackView's legend — which derives its swatch classes from these keys — and
+// the diagram can never silently desync. The token names are `var()` strings,
+// which modern browsers resolve anywhere a CSS colour is accepted (SVG
+// presentation attributes included).
 export const TYPE_HEX: Record<string, { fill: string; stroke: string }> = {
-  server: { fill: "#bfdbfe", stroke: "#60a5fa" }, // blue-200 / blue-400
-  switch: { fill: "#a7f3d0", stroke: "#34d399" }, // emerald-200 / emerald-400
-  router: { fill: "#99f6e4", stroke: "#2dd4bf" }, // teal-200 / teal-400
-  firewall: { fill: "#fecdd3", stroke: "#fb7185" }, // rose-200 / rose-400
-  pdu: { fill: "#fde68a", stroke: "#fbbf24" }, // amber-200 / amber-400
-  ups: { fill: "#fed7aa", stroke: "#fb923c" }, // orange-200 / orange-400
-  patchpanel: { fill: "#ddd6fe", stroke: "#a78bfa" }, // violet-200 / violet-400
-  storage: { fill: "#a5f3fc", stroke: "#22d3ee" }, // cyan-200 / cyan-400
+  server: { fill: "var(--rack-server-fill)", stroke: "var(--rack-server-stroke)" },
+  switch: { fill: "var(--rack-switch-fill)", stroke: "var(--rack-switch-stroke)" },
+  router: { fill: "var(--rack-router-fill)", stroke: "var(--rack-router-stroke)" },
+  firewall: { fill: "var(--rack-firewall-fill)", stroke: "var(--rack-firewall-stroke)" },
+  pdu: { fill: "var(--rack-pdu-fill)", stroke: "var(--rack-pdu-stroke)" },
+  ups: { fill: "var(--rack-ups-fill)", stroke: "var(--rack-ups-stroke)" },
+  patchpanel: { fill: "var(--rack-patchpanel-fill)", stroke: "var(--rack-patchpanel-stroke)" },
+  storage: { fill: "var(--rack-storage-fill)", stroke: "var(--rack-storage-stroke)" },
   // Phase 5 Task 21 — a rack-placed Generic_Entity (admin-defined asset
   // type), regardless of which specific Entity_Type_Def it is.
-  generic: { fill: "#e9d5ff", stroke: "#c084fc" }, // purple-200 / purple-400
-  empty: { fill: "#f8fafc", stroke: "#e2e8f0" }, // slate-50 / slate-200
+  generic: { fill: "var(--rack-generic-fill)", stroke: "var(--rack-generic-stroke)" },
+  empty: { fill: "var(--rack-empty-fill)", stroke: "var(--rack-empty-stroke)" },
 };
 
-// FEAT-6 (6A/6C): connector-dot colour by port type.
+// FEAT-6 (6A/6C): connector-dot colour by port type — same tokens.
 export const PORT_TYPE_HEX: Record<string, string> = {
-  copper: "#2563eb", // blue-600
-  fiber: "#f97316", // orange-500
-  power: "#eab308", // yellow-500
+  copper: "var(--rack-port-copper)",
+  fiber: "var(--rack-port-fiber)",
+  power: "var(--rack-port-power)",
 };
 
 // Phase 4 Req 20: shared by ConnectionDot so every graphical view (rack,
 // patch panel, power) colours its port dots identically.
 export function portColor(portType?: string | null): string {
-  return PORT_TYPE_HEX[(portType ?? "").toLowerCase()] ?? "#94a3b8"; // slate-400 fallback
+  return PORT_TYPE_HEX[(portType ?? "").toLowerCase()] ?? "var(--rack-port-unknown)";
 }
 
 // Geometry constants for the SVG rack elevation.
@@ -184,7 +187,7 @@ export default function RackDiagramSVG({
         y={y + U_HEIGHT / 2 + 3}
         fontSize={8}
         textAnchor="end"
-        fill="#94a3b8"
+        fill="var(--color-neutral-400)"
         fontFamily="monospace"
       >
         {u}
@@ -266,7 +269,7 @@ export default function RackDiagramSVG({
                   x={RAIL_X + 4}
                   y={y + 3}
                   size={12}
-                  color="#475569"
+                  color="var(--color-neutral-600)"
                   strokeWidth={1.75}
                 />
               );
@@ -276,7 +279,7 @@ export default function RackDiagramSVG({
               y={y + rectH / 2 + 3}
               fontSize={9}
               textAnchor="middle"
-              fill="#1e293b"
+              fill="var(--color-neutral-800)"
               fontFamily="sans-serif"
             >
               {label}
@@ -349,14 +352,14 @@ export default function RackDiagramSVG({
           width={Math.min(DEVICE_W - 8, hoverText.length * 6 + 12)}
           height={14}
           rx={3}
-          fill="#0f172a"
+          fill="var(--color-neutral-900)"
           opacity={0.9}
         />
         <text
           x={RAIL_X + 14}
           y={yForU(hovered.unit_number ?? 1) - 1}
           fontSize={9}
-          fill="#f8fafc"
+          fill="var(--color-neutral-50)"
           fontFamily="sans-serif"
         >
           {hoverText}
@@ -379,7 +382,7 @@ export default function RackDiagramSVG({
         width={DEVICE_W + 16}
         height={total * U_HEIGHT + 4}
         fill="none"
-        stroke="#475569"
+        stroke="var(--color-neutral-600)"
         strokeWidth={2}
         rx={3}
       />
@@ -389,7 +392,7 @@ export default function RackDiagramSVG({
         y1={TOP_PAD - 2}
         x2={RAIL_X - 2}
         y2={TOP_PAD + total * U_HEIGHT + 2}
-        stroke="#94a3b8"
+        stroke="var(--color-neutral-400)"
         strokeWidth={1}
       />
       <line
@@ -397,7 +400,7 @@ export default function RackDiagramSVG({
         y1={TOP_PAD - 2}
         x2={RAIL_X + DEVICE_W + 2}
         y2={TOP_PAD + total * U_HEIGHT + 2}
-        stroke="#94a3b8"
+        stroke="var(--color-neutral-400)"
         strokeWidth={1}
       />
       {emptyRows}

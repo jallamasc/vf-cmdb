@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { FileSpreadsheet, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
+import PageHeader from "../components/PageHeader";
 
 interface EntityMeta {
   slug: string;
@@ -133,7 +134,7 @@ export default function ImportWizard() {
     <div className="p-8">
       <div className="mb-6 flex items-center gap-3">
         <FileSpreadsheet size={28} className="text-primary-600" aria-hidden="true" />
-        <h1 className="text-2xl font-bold text-text">Bulk Import</h1>
+        <PageHeader title="Bulk Import" />
       </div>
 
       <div className="max-w-6xl rounded-lg border border-border bg-surface-raised p-6 shadow-sm">
@@ -239,7 +240,7 @@ export default function ImportWizard() {
                       <button
                         type="button"
                         onClick={loadEntities}
-                        className="px-2 py-0.5 text-xs rounded border border-border bg-surface hover:bg-surface-raised shrink-0"
+                        className="px-3 py-1.5 text-xs rounded border border-border bg-surface hover:bg-surface-raised shrink-0"
                       >
                         Try again
                       </button>

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import { api, Row } from "../api";
 import { roCol, fkCol, generatedCol, useLookups } from "../lib/columns";
+import PageHeader from "../components/PageHeader";
 
 const INPUT_CLASS =
   "w-full border border-border bg-surface rounded-md px-2 py-1 text-sm text-text " +
@@ -260,14 +261,20 @@ export default function RegionDetail() {
         </Link>{" "}
         / Regions
       </nav>
-      <h1 className="text-xl font-semibold text-text mb-1">
-        {region.theme_name ? `${region.theme_name} — ` : ""}
-        {region.full_name}
-      </h1>
-      <p className="text-sm text-text-secondary mb-3">
-        Abbreviation <span className="font-mono">{String(region.abbreviation ?? "—")}</span>
-        {region.description ? ` — ${region.description}` : ""}
-      </p>
+      <PageHeader
+        title={
+          <>
+            {region.theme_name ? `${region.theme_name} — ` : ""}
+            {region.full_name}
+          </>
+        }
+        subtitle={
+          <>
+            Abbreviation <span className="font-mono">{String(region.abbreviation ?? "—")}</span>
+            {region.description ? ` — ${region.description}` : ""}
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
         <section className="border border-border rounded-lg p-4 bg-surface shadow-sm">

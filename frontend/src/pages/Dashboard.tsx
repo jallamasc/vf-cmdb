@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
+import PageHeader from "../components/PageHeader";
 
 const LABELS: Record<string, string> = {
   sites: "Sites",
@@ -129,7 +130,7 @@ export default function Dashboard() {
   if (isLoading) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold text-text mb-1">Dashboard</h1>
+        <PageHeader title="Dashboard" />
         <p className="text-sm text-text-secondary mb-6">
           Virtualfactor infrastructure at a glance.
         </p>
@@ -140,7 +141,7 @@ export default function Dashboard() {
   if (isError) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold text-text mb-1">Dashboard</h1>
+        <PageHeader title="Dashboard" />
         <p className="text-sm text-text-secondary mb-6">
           Virtualfactor infrastructure at a glance.
         </p>
@@ -154,7 +155,7 @@ export default function Dashboard() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-text mb-1">Dashboard</h1>
+      <PageHeader title="Dashboard" />
       <p className="text-sm text-text-secondary mb-6">
         Virtualfactor infrastructure at a glance.
       </p>

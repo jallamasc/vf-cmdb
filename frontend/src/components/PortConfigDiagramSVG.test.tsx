@@ -22,9 +22,11 @@ describe("PortConfigDiagramSVG", () => {
     const { container } = render(<PortConfigDiagramSVG device={device} ports={ports} />);
     const circles = Array.from(container.querySelectorAll("circle"));
     const strokes = circles.map((c) => c.getAttribute("stroke"));
-    // fiber (#f97316) for port 1, copper (#2563eb) for ports 2/3.
-    expect(strokes).toContain("#f97316");
-    expect(strokes.filter((s) => s === "#2563eb").length).toBe(2);
+    // fiber for port 1, copper for ports 2/3. Issue #64 — the colours moved
+    // from hardcoded hexes to the shared --rack-port-* tokens, so the
+    // assertion now checks the token reference the diagram/legend both use.
+    expect(strokes).toContain("var(--rack-port-fiber)");
+    expect(strokes.filter((s) => s === "var(--rack-port-copper)").length).toBe(2);
   });
 
   it("renders a settings (gear) glyph per port only when onSettingsClick is given", () => {

@@ -108,6 +108,36 @@
   --color-warning-subtle: #fffbeb;
   --color-error-subtle: #fef2f2;
   --color-info-subtle: #eff6ff;
+
+  /* Text colour for status *text* on the subtle backgrounds. --color-error
+     (#ef4444) is fine for dots/icons (3:1) but only 3.44:1 as text on
+     --color-error-subtle — below AA; #b91c1c is 5.91:1 on #fef2f2. */
+  --color-error-text: #b91c1c;
+
+  /* Text colour for a solid success fill (--color-success #10b981): the ink
+     used by the network pages' confirm/CTA buttons. #0b3b2a on #10b981 is
+     4.95:1 — AA for the small button labels. */
+  --color-success-text: #0b3b2a;
+
+  /* Rack elevation palette (issue #64). One source for RackDiagramSVG's
+     fills/strokes AND RackView's legend swatches — previously the diagram
+     hardcoded hexes and the legend mirrored them as Tailwind classes. */
+  --rack-server-fill: #bfdbfe;    --rack-server-stroke: #60a5fa;    /* blue-200/400 */
+  --rack-switch-fill: #a7f3d0;    --rack-switch-stroke: #34d399;    /* emerald-200/400 */
+  --rack-router-fill: #99f6e4;    --rack-router-stroke: #2dd4bf;    /* teal-200/400 */
+  --rack-firewall-fill: #fecdd3;  --rack-firewall-stroke: #fb7185;  /* rose-200/400 */
+  --rack-pdu-fill: #fde68a;       --rack-pdu-stroke: #fbbf24;       /* amber-200/400 */
+  --rack-ups-fill: #fed7aa;       --rack-ups-stroke: #fb923c;       /* orange-200/400 */
+  --rack-patchpanel-fill: #ddd6fe; --rack-patchpanel-stroke: #a78bfa; /* violet-200/400 */
+  --rack-storage-fill: #a5f3fc;   --rack-storage-stroke: #22d3ee;   /* cyan-200/400 */
+  --rack-generic-fill: #e9d5ff;   --rack-generic-stroke: #c084fc;   /* purple-200/400 */
+  --rack-empty-fill: #f8fafc;     --rack-empty-stroke: #e2e8f0;     /* slate-50/200 */
+  /* Connector-dot colours by port type (copper/fiber/power), plus the dot
+     colour for an unknown port type (was a hardcoded #94a3b8). */
+  --rack-port-copper: #2563eb;    /* blue-600 */
+  --rack-port-fiber: #f97316;     /* orange-500 */
+  --rack-port-power: #eab308;     /* yellow-500 */
+  --rack-port-unknown: #94a3b8;   /* slate-400 */
 }
 
 /* Dark mode colors (via prefers-color-scheme) */
@@ -158,6 +188,16 @@
     --color-warning-subtle: rgba(245, 158, 11, 0.15);
     --color-error-subtle: rgba(239, 68, 68, 0.15);
     --color-info-subtle: rgba(59, 130, 246, 0.15);
+
+    /* Error text on the dark subtle error background (≈#31202b composited):
+       #fca5a5 is ≥ 7:1 there; the light-mode #b91c1c would be ~1.8:1. */
+    --color-error-text: #fca5a5;
+
+    /* Rack elevation palette is shared with light mode (soft pastel fills on
+       a dark card read the same as on a light one); only the empty slot
+       shifts so unmounted units stay visible against the dark surface. */
+    --rack-empty-fill: rgba(255, 255, 255, 0.04);
+    --rack-empty-stroke: rgba(255, 255, 255, 0.15);
   }
 }
 
@@ -206,6 +246,12 @@
   --color-warning-subtle: rgba(245, 158, 11, 0.15);
   --color-error-subtle: rgba(239, 68, 68, 0.15);
   --color-info-subtle: rgba(59, 130, 246, 0.15);
+
+  --color-error-text: #fca5a5;
+  --color-success-text: #0b3b2a;
+
+  --rack-empty-fill: rgba(255, 255, 255, 0.04);
+  --rack-empty-stroke: rgba(255, 255, 255, 0.15);
 }
 
 [data-theme="light"] {

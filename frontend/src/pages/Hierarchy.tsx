@@ -19,6 +19,7 @@ import ThemeNamePicker from "../components/ThemeNamePicker";
 import { NAMING_MODE_VALUES } from "../lib/namingMode";
 import { useNamePreview } from "../lib/useNamePreview";
 import type { ColDef } from "ag-grid-community";
+import PageHeader from "../components/PageHeader";
 
 // ---------------------------------------------------------------------------
 // Small building blocks
@@ -413,7 +414,7 @@ export default function Hierarchy() {
 
   return (
     <div className="max-w-4xl">
-      <h1 className="text-xl font-semibold text-text mb-1">Physical Hierarchy</h1>
+      <PageHeader title="Physical Hierarchy" />
       <p className="text-sm text-text-secondary mb-4">
         Build the physical chain{" "}
         <b>Site → Datacenter → Floor → Room → Section → Rack</b> with inline

@@ -34,12 +34,15 @@ describe("ConnectionDot", () => {
     expect(dot.getAttribute("fill")).toBe(PORT_TYPE_HEX.fiber);
   });
 
-  it("colours by port type, falling back to slate for an unknown type", () => {
+  it("colours by port type, falling back to the unknown-port token for an unknown type", () => {
     const { container } = renderDot(
       <ConnectionDot cx={10} cy={10} portType="mystery" connected={false} />
     );
     const circle = container.querySelector("circle");
-    expect(circle!.getAttribute("stroke")).toBe("#94a3b8");
+    // Issue #64 — the fallback moved from a hardcoded hex to the same
+    // --rack-port-unknown token the rack legend and diagram use; the dot
+    // colours from that token rather than a literal that could desync.
+    expect(circle!.getAttribute("stroke")).toBe("var(--rack-port-unknown)");
   });
 
   it("fires onClick when clicked", () => {

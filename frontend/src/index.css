@@ -200,8 +200,13 @@ body {
 /* ---------------------------------------------------------------------------
    State primitives: focus, loading, empty, error
 --------------------------------------------------------------------------- */
-/* Focus visible styles (WCAG 2.2 AA) */
-.focus-visible {
+/* Focus visible styles (WCAG 2.2 AA).
+   This is the real pseudo-class, applied globally: previously it existed only
+   as a `.focus-visible` *class* nobody used, so most redesigned controls fell
+   back to the browser's default (or invisible) focus indicator. One ring for
+   every control in the product — outline, never box-shadow, so forced-colors
+   and high-contrast modes keep it. */
+:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
@@ -218,7 +223,11 @@ body {
   }
 }
 
-/* Loading skeleton animation */
+/* Loading skeleton animation.
+   `.vf-skeleton` is the shimmer base; the line/table/card variants compose it
+   into the shape of the content they stand in for, so pages never hand-roll a
+   shimmer with `animate-pulse` + inline styles again. Shimmer automatically
+   stops under `prefers-reduced-motion: reduce` via the global rule above. */
 .vf-skeleton {
   background: linear-gradient(90deg,
     var(--color-surface-raised) 25%,
@@ -233,6 +242,51 @@ body {
   100% { background-position: -200% 0; }
 }
 
+/* Variant: one text line (a bar). Pair with width utilities (w-16, w-4/5…). */
+.vf-skeleton-line {
+  display: inline-block;
+  height: 0.875rem;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg,
+    var(--color-neutral-100) 25%,
+    var(--color-neutral-200) 50%,
+    var(--color-neutral-100) 75%);
+  background-size: 200% 100%;
+  animation: vf-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.vf-skeleton-line-header {
+  height: 0.75rem;
+  background: linear-gradient(90deg,
+    var(--color-neutral-200) 25%,
+    var(--color-neutral-300) 50%,
+    var(--color-neutral-200) 75%);
+  background-size: 200% 100%;
+}
+
+.vf-skeleton-line-title {
+  height: 1rem;
+  width: 40%;
+}
+
+/* Variant: a data table skeleton (bordered surface, the rows are laid out by
+   the component; this owns the container look). */
+.vf-skeleton-table {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-4);
+}
+
+/* Variant: a content card skeleton (the block around a CardSkeleton). */
+.vf-skeleton-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-4);
+  box-shadow: var(--shadow-sm);
+}
+
 /* Empty state container */
 .vf-empty-state {
   display: flex;
@@ -244,14 +298,53 @@ body {
   text-align: center;
 }
 
-/* Error banner */
+/* Error banner.
+   The text used to render in --color-error (#ef4444) on the subtle error
+   background (#fef2f2) = 3.44:1, below WCAG 2.2 AA (4.5:1) for normal text.
+   It now uses --color-error-text (#b91c1c) = 5.91:1 on the same background —
+   AA-safe. The dot/icon still take --color-error: graphics only need 3:1. */
 .vf-error-banner {
   background: var(--color-error-subtle);
   border: 1px solid var(--color-error);
-  color: var(--color-error);
+  color: var(--color-error-text);
   padding: var(--spacing-4);
   border-radius: var(--radius-md);
 }
+
+/* Rack legend swatches (issue #64). RackView derives these class names from
+   RackDiagramSVG's palette keys (`vf-rack-swatch vf-rack-swatch-<type>`), so
+   the legend and the diagram colour from the same --rack-* tokens. */
+.vf-rack-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-sm);
+  border-width: 1px;
+  border-style: solid;
+}
+.vf-rack-swatch-server    { background: var(--rack-server-fill);    border-color: var(--rack-server-stroke); }
+.vf-rack-swatch-switch    { background: var(--rack-switch-fill);    border-color: var(--rack-switch-stroke); }
+.vf-rack-swatch-router    { background: var(--rack-router-fill);    border-color: var(--rack-router-stroke); }
+.vf-rack-swatch-firewall  { background: var(--rack-firewall-fill);  border-color: var(--rack-firewall-stroke); }
+.vf-rack-swatch-pdu       { background: var(--rack-pdu-fill);       border-color: var(--rack-pdu-stroke); }
+.vf-rack-swatch-ups       { background: var(--rack-ups-fill);       border-color: var(--rack-ups-stroke); }
+.vf-rack-swatch-patchpanel { background: var(--rack-patchpanel-fill); border-color: var(--rack-patchpanel-stroke); }
+.vf-rack-swatch-storage   { background: var(--rack-storage-fill);   border-color: var(--rack-storage-stroke); }
+.vf-rack-swatch-generic   { background: var(--rack-generic-fill);   border-color: var(--rack-generic-stroke); }
+.vf-rack-swatch-empty     { background: var(--rack-empty-fill);     border-color: var(--rack-empty-stroke); }
+
+/* Back-face legend: round port-type dots, colours from the same tokens. */
+.vf-rack-port-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-neutral-400);
+}
+.vf-rack-port-swatch-copper  { background: var(--rack-port-copper); }
+.vf-rack-port-swatch-fiber   { background: var(--rack-port-fiber); }
+.vf-rack-port-swatch-power   { background: var(--rack-port-power); }
+.vf-rack-port-swatch-unknown { background: var(--rack-port-unknown); }
 
 /* Busy button spinner */
 .vf-button-busy {

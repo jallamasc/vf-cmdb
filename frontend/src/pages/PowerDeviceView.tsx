@@ -9,6 +9,7 @@ import ConnectionInfoPanel from "../components/ConnectionInfoPanel";
 import BreadcrumbNav, { ALL, BreadcrumbFilter } from "../components/BreadcrumbNav";
 import { CableRow, ConnectionResolution } from "../lib/connections";
 import { AnchorRow } from "../lib/anchors";
+import PageHeader from "../components/PageHeader";
 
 type Filter = BreadcrumbFilter;
 
@@ -229,7 +230,7 @@ export default function PowerDeviceView() {
   if (isLoading)
     return (
       <div>
-        <h1 className="text-xl font-semibold text-text">Power Device View</h1>
+        <PageHeader title="Power Device View" />
         <div role="status" aria-live="polite" className="mt-4">
           <span className="sr-only">Loading power devices…</span>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -243,7 +244,7 @@ export default function PowerDeviceView() {
   if (isError)
     return (
       <div>
-        <h1 className="text-xl font-semibold text-text">Power Device View</h1>
+        <PageHeader title="Power Device View" />
         <div
           role="alert"
           className="mt-4 flex flex-col gap-3 border border-error bg-error-subtle rounded-md px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
@@ -267,7 +268,7 @@ export default function PowerDeviceView() {
   if (!devices || devices.length === 0)
     return (
       <div>
-        <h1 className="text-xl font-semibold text-text mb-2">Power Device View</h1>
+        <PageHeader title="Power Device View" />
         <div className="vf-empty-state border border-dashed border-border rounded-lg">
           <p className="text-sm font-medium">No power devices defined yet.</p>
           <p className="text-xs mt-1 max-w-md">
@@ -306,7 +307,7 @@ export default function PowerDeviceView() {
   return (
     <div>
       <div className="mb-4">
-        <h1 className="text-xl font-semibold text-text">Power Device View</h1>
+        <PageHeader title="Power Device View" />
         <p className="text-sm text-text-secondary">
           Each dot is a power outlet. Hollow = free, filled = cabled. Click an outlet
           to connect, edit, or remove its connection.

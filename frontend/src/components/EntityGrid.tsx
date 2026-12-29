@@ -7,6 +7,7 @@ import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-quartz.css";
 import { api, Row } from "../api";
 import { fuzzyMatchesAny } from "../lib/fuzzy";
+import { LoadError, TableSkeleton } from "./StatusStates";
 
 /**
  * A column the backend declares ``nullable=False`` on. EntityGrid uses these
@@ -255,7 +256,7 @@ export default function EntityGrid({
   const rowsQueryKey: unknown[] = dataSource
     ? dataSource.queryKey
     : [resource, listParams];
-  const { data, isLoading, isError, error: queryError } = useQuery({
+  const { data, isLoading, isError, error: queryError, refetch } = useQuery({
     queryKey: rowsQueryKey,
     queryFn: dataSource
       ? dataSource.fetch
@@ -513,12 +514,19 @@ export default function EntityGrid({
     selected.forEach((r) => deleteMut.mutate(r.id));
   };
 
+  // Issue #64 — one control family for every grid toolbar: same radius,
+  // height and focus ring from the design tokens. The shared strings live in
+  // one constant per variant so the buttons cannot drift apart again.
+  const BTN = "px-3 py-1.5 border border-border bg-surface text-text rounded-md text-sm hover:bg-surface-raised";
+  const BTN_PRIMARY = "px-3 py-1.5 bg-primary-600 text-white rounded-md text-sm hover:bg-primary-700";
+  const BTN_DANGER = "px-3 py-1.5 bg-error text-white rounded-md text-sm hover:opacity-90";
+
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <h1 className="text-xl font-semibold">{title}</h1>
-          {description && <p className="text-sm text-slate-500">{description}</p>}
+          <h1 className="text-2xl font-semibold text-text">{title}</h1>
+          {description && <p className="text-sm text-text-secondary">{description}</p>}
         </div>
         <div className="flex gap-2">
           <input
@@ -527,7 +535,7 @@ export default function EntityGrid({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Fuzzy search…"
             aria-label="Fuzzy search this table"
-            className="px-3 py-1.5 border border-slate-300 rounded text-sm w-48 focus:outline-none focus:ring-2 focus:ring-blue-400"
+            className="px-3 py-1.5 border border-border bg-surface text-text rounded-md text-sm w-48 focus:outline-none"
           />
           {toolbarExtra}
           {/* Issue #29 — inventory export from the listing toolbar. The export
@@ -550,7 +558,7 @@ export default function EntityGrid({
                   ? "Export is not available on this filtered tab: it would download the whole table, not the slice shown. Whole-table exports live on the entity's own listing page."
                   : undefined
               }
-              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-40 disabled:cursor-not-allowed"
+              className={`${BTN} disabled:opacity-40 disabled:cursor-not-allowed`}
             >
               Export CSV
             </button>
@@ -564,7 +572,7 @@ export default function EntityGrid({
                   ? "Export is not available on this filtered tab: it would download the whole table, not the slice shown. Whole-table exports live on the entity's own listing page."
                   : undefined
               }
-              className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-40 disabled:cursor-not-allowed"
+              className={`${BTN} disabled:opacity-40 disabled:cursor-not-allowed`}
             >
               Export XLSX
             </button>
@@ -572,14 +580,14 @@ export default function EntityGrid({
           <button
             onClick={handleAutoFit}
             title="Resize every column to fit its widest value"
-            className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded text-sm hover:bg-slate-50"
+            className={BTN}
           >
             Auto-fit columns
           </button>
           {allowAdd && (
             <button
               onClick={handleAdd}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded text-sm hover:bg-blue-700"
+              className={BTN_PRIMARY}
             >
               + Add row
             </button>
@@ -587,7 +595,7 @@ export default function EntityGrid({
           {allowDelete && (
             <button
               onClick={handleDelete}
-              className="px-3 py-1.5 bg-red-600 text-white rounded text-sm hover:bg-red-700"
+              className={BTN_DANGER}
             >
               Delete selected
             </button>
@@ -598,10 +606,10 @@ export default function EntityGrid({
       {toast && (
         <div
           role="alert"
-          className={`mb-2 px-3 py-2 rounded text-sm flex items-start gap-2 ${
+          className={`mb-2 px-3 py-2 rounded-md text-sm flex items-start gap-2 ${
             toast.kind === "error"
-              ? "bg-red-100 text-red-800"
-              : "bg-blue-50 text-blue-800"
+              ? "bg-error-subtle text-error-text"
+              : "bg-info-subtle text-info"
           }`}
         >
           <span className="flex-1">{toast.message}</span>
@@ -619,18 +627,19 @@ export default function EntityGrid({
 
       {/* Only useful when the user can actually create rows here. */}
       {allowAdd && requiredFields.length > 0 && (
-        <p className="text-xs text-slate-400 mb-1">
+        <p className="text-xs text-text-muted mb-1">
           Required by the database:{" "}
           {requiredFields.map((r) => r.label).join(", ")}.
         </p>
       )}
 
-      {isLoading && <div className="text-slate-500 py-8 text-center">Loading…</div>}
+      {isLoading && <TableSkeleton label={`Loading ${title}`} rows={6} columns={4} />}
       {isError && (
-        <div className="px-3 py-2 bg-red-100 text-red-800 rounded text-sm">
-          Failed to load:{" "}
-          {friendlyError((queryError as Error)?.message ?? "", columns, requiredFields)}
-        </div>
+        <LoadError
+          what={title.toLowerCase()}
+          message={friendlyError((queryError as Error)?.message ?? "", columns, requiredFields)}
+          onRetry={() => refetch()}
+        />
       )}
 
       {!isLoading && !isError && (
@@ -666,9 +675,9 @@ export default function EntityGrid({
         </div>
       )}
       {footerHint !== undefined ? (
-        footerHint && <p className="text-xs text-slate-400 mt-2">{footerHint}</p>
+        footerHint && <p className="text-xs text-text-muted mt-2">{footerHint}</p>
       ) : (
-        <p className="text-xs text-slate-400 mt-2">
+        <p className="text-xs text-text-muted mt-2">
           Click a cell to edit · Enter to save · Esc to cancel · cells marked
           with ▼ open a dropdown · long values wrap instead of being cut off,
           and “Auto-fit columns” widens every column to its content. Every

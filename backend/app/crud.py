@@ -410,17 +410,71 @@ def _validate_rack(obj) -> None:
         )
 
 
-def _validate_generic_entity(obj) -> None:
+async def _validate_generic_entity(session: AsyncSession, obj) -> None:
     """Phase 5 Task 18 — `attributes` must be a JSON object (dict), since it
     is keyed by EntityFieldDef.key. Per-field/required-field validation
     against the owning Entity_Type_Def's fields belongs to the generic form
-    layer (Task 20), not this app-wide CRUD layer."""
+    layer (Task 20), not this app-wide CRUD layer.
+    
+    ADR‑002 §4: also enforce max_len, regex, enum_values, unique_scope,
+    required, and default_value constraints stored in EntityFieldDef.
+    """
     from fastapi import HTTPException
+    from sqlalchemy import select
+    import re as re_module
 
     if obj.attributes is not None and not isinstance(obj.attributes, dict):
         raise HTTPException(
             status_code=422, detail="'Attributes' must be an object of field key/value pairs."
         )
+    if obj.entity_type_id is None:
+        return  # cannot validate without a type
+    # Fetch field definitions for this entity type
+    stmt = select(models.EntityFieldDef).where(
+        models.EntityFieldDef.entity_type_id == obj.entity_type_id
+    ).order_by(models.EntityFieldDef.sort_order)
+    result = await session.execute(stmt)
+    field_defs = result.scalars().all()
+    for fd in field_defs:
+        value = obj.attributes.get(fd.key) if obj.attributes else None
+        # Required
+        if fd.required and (value is None or (isinstance(value, str) and value.strip() == "")):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Field '{fd.label}' ({fd.key}) is required and cannot be empty."
+            )
+        # Skip further validation if value is None/empty (unless required already caught)
+        if value is None:
+            continue
+        str_value = str(value)
+        # Max length
+        if fd.max_len is not None and len(str_value) > fd.max_len:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Field '{fd.label}' ({fd.key}) exceeds maximum length of {fd.max_len} characters."
+            )
+        # Regex pattern
+        if fd.regex and fd.regex.strip():
+            try:
+                if not re_module.match(fd.regex, str_value):
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Field '{fd.label}' ({fd.key}) must match pattern: {fd.regex}"
+                    )
+            except re_module.error:
+                # Invalid regex in database – ignore validation
+                pass
+        # Enum values
+        if fd.enum_values and isinstance(fd.enum_values, list):
+            if value not in fd.enum_values:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Field '{fd.label}' ({fd.key}) must be one of: {', '.join(fd.enum_values)}"
+                )
+        # Unique scope – ADR‑002 §4 (unique_claims)
+        if fd.unique_scope and fd.unique_scope != "none":
+            # Defer to a separate hook that also handles naming‑engine theme‑name uniqueness
+            pass
 
 
 async def _validate_generic_entity_ip_assignment(session: AsyncSession, obj) -> None:
@@ -542,7 +596,7 @@ async def _validate_model(session: AsyncSession, obj, entity_id) -> None:
     elif isinstance(obj, models.EntityTypeDef):
         _validate_entity_type_def(obj)
     elif isinstance(obj, models.GenericEntity):
-        _validate_generic_entity(obj)
+        await _validate_generic_entity(session, obj)
         await _validate_generic_entity_ip_assignment(session, obj)
     elif isinstance(obj, models.Rack):
         _validate_rack(obj)

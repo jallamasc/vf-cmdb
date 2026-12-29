@@ -1007,7 +1007,13 @@ STENCIL_RESOURCES = {
     "racks": models.Rack,
 }
 
-_SVG_HEADERS = {"Cache-Control": "public, max-age=86400"}
+_SVG_HEADERS = {
+    "Cache-Control": "public, max-age=86400",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-XSS-Protection": "1; mode=block",
+}
 
 
 def _parse_owner_slug(model_slug: str) -> tuple[str, int] | None:
@@ -1170,7 +1176,13 @@ _PHOTO_MEDIA_TYPES = {
     "gif": "image/gif",
     "webp": "image/webp",
 }
-_PHOTO_HEADERS = {"Cache-Control": "public, max-age=86400"}
+_PHOTO_HEADERS = {
+    "Cache-Control": "public, max-age=86400",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-XSS-Protection": "1; mode=block",
+}
 
 
 def _photo_model(resource: str):

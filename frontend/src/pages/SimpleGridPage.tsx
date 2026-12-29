@@ -39,7 +39,8 @@ interface Config {
   /** Round 6 QA — this resource has a real theme_name/theme_category pair
    * with a catalogue-backed picker (Cable is the one Kind here that
    * doesn't — see naming.py/models.py comments for why). */
-  themeName?: boolean;  /** Issue #33 — rows are site-scoped: show the shared SiteFilter and
+  themeName?: boolean;
+  /** Issue #33 — rows are site-scoped: show the shared SiteFilter and
    * pass the selection to the server as a `site_id` query param. */
   siteFilter?: boolean;
 }

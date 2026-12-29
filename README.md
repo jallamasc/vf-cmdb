@@ -421,10 +421,20 @@ with:
 
 ## Adding a second site
 
-The CMDB is multi-site end to end (issue #33): every listing — devices,
-subnets, VLANs, racks, power devices — carries a **Site** filter in its
-toolbar, and the same scoping is available server-side on every generic
-listing endpoint as `GET /api/v1/{resource}?site_id=<id>`.
+The CMDB is multi-site end to end (issue #33): most listings — devices,
+racks, cables, patch panels — carry a **Site** filter in their toolbar, and
+the same scoping is available server-side on every generic listing endpoint
+as `GET /api/v1/{resource}?site_id=<id>`. A few honest exceptions:
+
+- **Power devices** have no listing-level Site filter (they are scoped by
+  their parent rack, which already belongs to a site); the `?site_id=`
+  query param still works on the endpoint.
+- **IPAM listings (subnets, VLANs)** filter client-side — the toolbar
+  Site select narrows the already-loaded rows in the browser rather than
+  round-tripping to the server.
+- **Entities without a `site_id` column** (sites themselves, lookups,
+  naming catalogue entries) ignore the `?site_id=` param by design — there
+  is nothing to scope.
 
 To put a second site into service:
 

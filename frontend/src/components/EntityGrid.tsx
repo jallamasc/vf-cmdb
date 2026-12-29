@@ -249,8 +249,16 @@ export default function EntityGrid({
   }, [toast]);
 
   const selectRows = dataSource?.select;
+  // The cache key for this grid's row source. It must be computed ONCE and
+  // reused everywhere (useQuery, setQueryData, invalidateQueries) —
+  // `useQuery` keys the list as `[resource, listParams]`, so an optimistic
+  // patch written under the bare `[resource]` key is invisible to the grid
+  // (issue #33 fix round: inline saves stopped showing up until a refetch).
+  const rowsQueryKey: unknown[] = dataSource
+    ? dataSource.queryKey
+    : [resource, listParams];
   const { data, isLoading, isError, error: queryError } = useQuery({
-    queryKey: dataSource ? dataSource.queryKey : [resource, listParams],
+    queryKey: rowsQueryKey,
     queryFn: dataSource
       ? dataSource.fetch
       : () => api.list(resource, listParams),
@@ -337,8 +345,9 @@ export default function EntityGrid({
         return;
       }
       // Req 1.1 — patch just the saved row instead of invalidating (and
-      // refetching) the whole table.
-      qc.setQueryData<Row[]>([resource], (old) =>
+      // refetching) the whole table. Same key as useQuery above, otherwise
+      // the optimistic patch lands in an orphan cache entry.
+      qc.setQueryData<Row[]>(rowsQueryKey, (old) =>
         old?.map((r) => (r.id === id ? { ...r, ...payload } : r))
       );
     },

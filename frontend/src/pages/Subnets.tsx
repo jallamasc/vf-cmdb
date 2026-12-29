@@ -112,7 +112,8 @@ export default function Subnets() {
   const [tab, setTab] = useState<"v4" | "v6">("v4");
 
   // Issue #33 — site scoping for this listing.
-  const [siteFilter, setSiteFilter] = useState<number | "">("");  const v4Columns = useSubnetColumns("v4");
+  const [siteFilter, setSiteFilter] = useState<number | "">("");
+  const v4Columns = useSubnetColumns("v4");
   const v6Columns = useSubnetColumns("v6");
 
   return (

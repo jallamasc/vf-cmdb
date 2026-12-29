@@ -12,7 +12,7 @@ Create Date: 2026-12-29
 """
 
 from alembic import op
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 
 
 revision = "0040_vlan_number_per_site"
@@ -53,13 +53,22 @@ def downgrade() -> None:
     if not inspect(conn).has_table("vlans"):
         return
     # Recreate the global unique only when no duplicate VLAN numbers exist.
+    # Failing loudly (instead of silently returning) matters: a downgrade that
+    # leaves the schema short of what revision 0039 declares while alembic
+    # still stamps the revision makes the version table lie. Data-safe — we
+    # never delete or dedupe rows; the operator resolves the duplicates.
     dupes = conn.execute(
-        __import__("sqlalchemy").text(
+        text(
             "SELECT COUNT(*) FROM ("
             " SELECT vlan_id FROM vlans WHERE vlan_id IS NOT NULL"
             " GROUP BY vlan_id HAVING COUNT(*) > 1) d"
         )
-    ).scalar()
+    ).scalar() or 0
     if dupes:
-        return
+        raise RuntimeError(
+            f"Cannot downgrade {revision}: {dupes} duplicate vlan_id "
+            "(global-unique) groups exist in vlans. Resolve the duplicate "
+            "VLAN numbers per site first — no rows will be removed by this "
+            "migration."
+        )
     op.create_unique_constraint("uq_vlan_global_vlanid", "vlans", ["vlan_id"])

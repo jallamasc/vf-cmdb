@@ -277,7 +277,32 @@ Network Devices, Workstations, etc.) can be fetched on demand via the
 Add `BW_SESSION=` to `.env` (optional; the CLI can also be unlocked interactively).
 See `.env.example` for details.
 
-## 9. What to check monthly
+## 9. Topology diagram
+
+The CMDB includes a visual network topology map accessible via the **Topology Diagram** link in the “Network & IPAM” navigation group.
+
+**Features**:
+- Nodes represent devices (network devices, physical servers, virtual machines, workstations, power devices, patch panels, generic entities) and VLANs.
+- Edges represent four connection kinds:
+  - **cable**: physical patch cords between ports (derived from the Cable table).
+  - **interface**: logical connections between devices via DeviceInterface.connected_* fields.
+  - **vm_host**: virtual machine to host server relationships.
+  - **vlan**: VLAN membership (interface‑to‑VLAN).
+- Interactive SVG canvas with zoom/pan (mouse wheel and drag).
+- Filter by site, rack, device type, and edge kind.
+- Click a node to navigate to that device’s dashboard.
+- Legend explains node colors (matching rack‑view categories) and edge colors.
+
+**Data sources**: The diagram is read‑only; it does not modify any data. Nodes are derived from the inventory tables present in the CMDB; edges are derived from Cable, DeviceInterface, VirtualMachine.host_server_id, and InterfaceVlanMembership tables. One physical cable yields exactly one edge, regardless of whether it is represented via the new port‑id columns (`a_port_id`/`b_port_id`) or the legacy polymorphic columns (`port_a_type`/`port_a_id` etc.). Filters respect site/rack constraints: a node missing from the filtered set excludes its edges.
+
+**API endpoint**: `GET /api/v1/topology` with optional query parameters `site_id`, `rack_id`, `device_type`, `edge_kind[]`. Returns JSON with `nodes` and `edges` arrays.
+
+**Limitations**:
+- The layout is a simple grid; no automatic force‑directed placement.
+- Large graphs may become cluttered; use filters to focus.
+- The diagram is intended for moderate-size inventories; for large inventories, use the `site_id`, `rack_id`, and `device_type` filters to limit the graph. The `limit` parameter (default 5000, max 10000) caps the graph: node queries and every edge query are both bounded by the returned node set (with a hard per-query row ceiling), so a small `limit` cannot trigger an unbounded scan.
+
+## 10. What to check monthly
 
 - [ ] `systemctl --user list-timers 'vf-cmdb-*'` — the daily update timer scheduled
 - [ ] `systemctl --user is-active vf-cmdb-update.path` — one-click watcher active

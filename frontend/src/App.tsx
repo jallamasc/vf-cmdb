@@ -28,6 +28,7 @@ import DeviceDashboard from "./pages/DeviceDashboard";
 import CablesViewer from "./pages/CablesViewer";
 import SimpleGridPage from "./pages/SimpleGridPage";
 import RegionDetail from "./pages/RegionDetail";
+import Topology from "./pages/Topology";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import ImportWizard from "./pages/ImportWizard";
 import { Map, Library, Cpu, Database, FileText } from "lucide-react";
@@ -58,6 +59,7 @@ export default function App() {
         <Route path="network-devices" element={<NetworkDevices />} />
         <Route path="port-config-view" element={<PortConfigView />} />
         <Route path="port-config" element={<PortConfig />} />
+        <Route path="topology" element={<Topology />} />
         <Route path="naming" element={<Naming />} />
         <Route path="reference-data" element={<ReferenceData />} />
         <Route path="entity-types" element={<EntityTypeBuilder />} />

@@ -12,6 +12,7 @@ import {
   numCol,
   fkCol,
   selectCol,
+  boolCol,
   namingComputedCol,
   modeToggleCol,
   withThemeDisplay,
@@ -21,7 +22,16 @@ import { NAMING_MODE_VALUES } from "../lib/namingMode";
 import { Row } from "../api";
 import type { ColDef } from "ag-grid-community";
 
-type Kind = "patch-panels" | "power" | "cables" | "racks" | "alert-rules" | "alert-deliveries";
+type Kind =
+  | "patch-panels"
+  | "power"
+  | "cables"
+  | "racks"
+  | // Issue #61 — the two generic-CRUD network relations that had no surface.
+  "subnet-role-assignments"
+  | "interface-vlan-memberships"
+  | "alert-rules"
+  | "alert-deliveries";
 
 interface Config {
   resource: string;
@@ -161,6 +171,44 @@ const CONFIGS: Record<Kind, Config> = {
     siteFilter: true,
     stencilPanel: true,
     themeName: true,
+  },
+  // Issue #61 — slim listings for the two generic-CRUD network relations
+  // that had no page and no DeviceDashboard tab (the dashboard tab list is
+  // backend-driven and these aren't device relations, so a listing is the
+  // smaller honest change than wiring backend relation plumbing).
+  "subnet-role-assignments": {
+    resource: "subnet-role-assignments",
+    title: "Subnet Role Assignments",
+    description:
+      "Reserved roles inside a subnet: gateways, HSRP/VRRP VIPs, static reservations. A row pins a role — optionally a slot number and an address — to one subnet; locked rows (the gateway, typically) are protected from deletion.",
+    lookups: ["subnets-ipv4", "subnets-ipv6"],
+    build: (l) => [
+      roCol("id", "ID", 70),
+      fkCol("subnet_ipv4_id", "IPv4 Subnet", l["subnets-ipv4"]),
+      fkCol("subnet_ipv6_id", "IPv6 Subnet", l["subnets-ipv6"]),
+      textCol("role", "Role", 140),
+      numCol("slot_number", "Slot No."),
+      textCol("ipv4_address", "IPv4 Address", 160),
+      textCol("ipv6_address", "IPv6 Address", 200),
+      textCol("label", "Label"),
+      boolCol("is_locked", "Locked"),
+      textCol("notes", "Notes"),
+    ],
+    defaults: { role: "reserved" },
+  },
+  "interface-vlan-memberships": {
+    resource: "interface-vlan-memberships",
+    title: "Interface VLAN Memberships",
+    description:
+      "Which VLANs each device interface carries — one row per (interface, VLAN) pair. Tagged=false marks the interface's untagged/native VLAN. The same pairs are editable inline on the switch port panels.",
+    lookups: ["device-interfaces", "vlans"],
+    build: (l) => [
+      roCol("id", "ID", 70),
+      fkCol("interface_id", "Interface", l["device-interfaces"], { width: 240 }),
+      fkCol("vlan_id", "VLAN", l.vlans),
+      boolCol("tagged", "Tagged"),
+    ],
+    defaults: { tagged: true },
   },
   "alert-rules": {
     resource: "alert-rules",

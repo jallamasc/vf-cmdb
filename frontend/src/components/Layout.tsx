@@ -27,8 +27,6 @@ import {
   Settings,
   Layers,
   FolderTree,
-  Cpu,
-  Library,
   Map,
   FileText,
   FileSpreadsheet,
@@ -70,6 +68,10 @@ const NAV_GROUPS: {
       { to: "/subnets", label: "Subnets (IPAM)", icon: Route },
       { to: "/ipam", label: "IPAM by Site", icon: MapPinned },
       { to: "/ip-assignments", label: "IP Assignments", icon: Hash },
+      // Issue #61 — the two generic-CRUD relations that had no surface
+      // anywhere; slim listings next to the other IPAM tables.
+      { to: "/subnet-role-assignments", label: "Subnet Role Assignments", icon: Hash },
+      { to: "/interface-vlan-memberships", label: "Interface VLAN Members", icon: Network },
       { to: "/network-devices", label: "Network Devices", icon: Router },
       { to: "/port-config-view", label: "Port Configuration View", icon: Settings2 },
       { to: "/port-config", label: "Device Port Config (list)", icon: Settings },
@@ -100,9 +102,10 @@ const NAV_GROUPS: {
       { to: "/naming", label: "Naming Conventions", icon: Tag },
       { to: "/reference-data", label: "Reference Data", icon: Database },
       { to: "/entity-types", label: "Entity Type Builder", icon: Layers },
-      { to: "/region-map", label: "Region Map", icon: Map },
-      { to: "/stencil-library", label: "Stencil Library", icon: Library },
-      { to: "/hardware-spec-detail", label: "Hardware Spec Detail", icon: Cpu },
+      // Issue #61 — the stale Region Map / Stencil Library / Hardware Spec
+      // Detail entries were removed: those capabilities are inline panels
+      // (RegionMap in RegionDetail, StencilLibraryPicker / HardwareSpecPanel
+      // on device-type rows) with no standalone page to link to.
       { to: "/external-data-seeding", label: "External Data Seeding", icon: Database },
       { to: "/import", label: "Bulk Import", icon: FileSpreadsheet },
     ],

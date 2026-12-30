@@ -123,6 +123,8 @@ const NAV_GROUPS: {
     items: [
       { to: "/naming", label: "Naming Conventions", icon: Tag },
       { to: "/reference-data", label: "Reference Data", icon: Database },
+      // Issue #78 — management surface for the curated brands list.
+      { to: "/brands", label: "Brands", icon: Tag },
       { to: "/entity-types", label: "Entity Type Builder", icon: Layers },
       // Issue #61 — the stale Region Map / Stencil Library / Hardware Spec
       // Detail entries were removed: those capabilities are inline panels

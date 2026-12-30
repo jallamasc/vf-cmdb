@@ -31,7 +31,7 @@ import RegionDetail from "./pages/RegionDetail";
 import Topology from "./pages/Topology";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import ImportWizard from "./pages/ImportWizard";
-import { Map, Library, Cpu, Database, FileText } from "lucide-react";
+import { Database, FileText } from "lucide-react";
 
 export default function App() {
   return (
@@ -56,6 +56,16 @@ export default function App() {
         <Route path="subnets" element={<Subnets />} />
         <Route path="ipam" element={<IPAM />} />
         <Route path="ip-assignments" element={<IpAssignments />} />
+        {/* Issue #61 — the two generic-CRUD network relations that had no
+            surface anywhere: slim listings on the established grid page. */}
+        <Route
+          path="subnet-role-assignments"
+          element={<SimpleGridPage kind="subnet-role-assignments" />}
+        />
+        <Route
+          path="interface-vlan-memberships"
+          element={<SimpleGridPage kind="interface-vlan-memberships" />}
+        />
         <Route path="network-devices" element={<NetworkDevices />} />
         <Route path="port-config-view" element={<PortConfigView />} />
         <Route path="port-config" element={<PortConfig />} />
@@ -74,10 +84,13 @@ export default function App() {
         {/* Naming-convention modifications (item 4): per-region detail page,
             linked from the Regions grid in Naming Conventions. */}
         <Route path="regions/:id" element={<RegionDetail />} />
-        {/* Placeholder pages for new navigation destinations */}
-        <Route path="region-map" element={<PlaceholderPage title="Region Map" icon={Map} />} />
-        <Route path="stencil-library" element={<PlaceholderPage title="Stencil Library" icon={Library} />} />
-        <Route path="hardware-spec-detail" element={<PlaceholderPage title="Hardware Spec Detail" icon={Cpu} />} />
+        {/* Issue #61 — the stale `/region-map`, `/stencil-library` and
+            `/hardware-spec-detail` placeholders were removed rather than
+            re-pointed: their real capability (`RegionMap`,
+            `StencilLibraryPicker`, `HardwareSpecPanel`) is an inline panel
+            that needs a selected device model / region / spec row as
+            context, so there is no meaningful standalone surface to route
+            to. The nav entries that led here are removed too (Layout.tsx). */}
         <Route path="external-data-seeding" element={<PlaceholderPage title="External Data Seeding" icon={Database} />} />
         <Route path="audit-log" element={<PlaceholderPage title="Audit Log" icon={FileText} />} />
       </Route>

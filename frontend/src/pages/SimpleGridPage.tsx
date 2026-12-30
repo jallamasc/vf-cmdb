@@ -12,16 +12,26 @@ import {
   numCol,
   fkCol,
   selectCol,
+  boolCol,
   namingComputedCol,
   modeToggleCol,
   withThemeDisplay,
 } from "../lib/columns";
 import { useThemePicker } from "../lib/useThemePicker";
 import { NAMING_MODE_VALUES } from "../lib/namingMode";
-import { Row } from "../api";
-import type { ColDef } from "ag-grid-community";
+import { api, Row } from "../api";
+import type { ColDef, ICellRendererParams } from "ag-grid-community";
 
-type Kind = "patch-panels" | "power" | "cables" | "racks" | "alert-rules" | "alert-deliveries";
+type Kind =
+  | "patch-panels"
+  | "power"
+  | "cables"
+  | "racks"
+  | // Issue #61 — the two generic-CRUD network relations that had no surface.
+  "subnet-role-assignments"
+  | "interface-vlan-memberships"
+  | "alert-rules"
+  | "alert-deliveries";
 
 interface Config {
   resource: string;
@@ -47,6 +57,9 @@ interface Config {
   /** Issue #28 part C — alerting reads as rules → deliveries: each page
    * cross-links its other half. */
   alertLink?: { to: string; label: string };
+  /** Issue #63 — per-row "Send test" button (POST …/test-dispatch) with
+   * the outcome surfaced inline in an aria-live region. */
+  testDispatch?: boolean;
 }
 
 const CONFIGS: Record<Kind, Config> = {
@@ -162,6 +175,44 @@ const CONFIGS: Record<Kind, Config> = {
     stencilPanel: true,
     themeName: true,
   },
+  // Issue #61 — slim listings for the two generic-CRUD network relations
+  // that had no page and no DeviceDashboard tab (the dashboard tab list is
+  // backend-driven and these aren't device relations, so a listing is the
+  // smaller honest change than wiring backend relation plumbing).
+  "subnet-role-assignments": {
+    resource: "subnet-role-assignments",
+    title: "Subnet Role Assignments",
+    description:
+      "Reserved roles inside a subnet: gateways, HSRP/VRRP VIPs, static reservations. A row pins a role — optionally a slot number and an address — to one subnet; locked rows (the gateway, typically) are protected from deletion.",
+    lookups: ["subnets-ipv4", "subnets-ipv6"],
+    build: (l) => [
+      roCol("id", "ID", 70),
+      fkCol("subnet_ipv4_id", "IPv4 Subnet", l["subnets-ipv4"]),
+      fkCol("subnet_ipv6_id", "IPv6 Subnet", l["subnets-ipv6"]),
+      textCol("role", "Role", 140),
+      numCol("slot_number", "Slot No."),
+      textCol("ipv4_address", "IPv4 Address", 160),
+      textCol("ipv6_address", "IPv6 Address", 200),
+      textCol("label", "Label"),
+      boolCol("is_locked", "Locked"),
+      textCol("notes", "Notes"),
+    ],
+    defaults: { role: "reserved" },
+  },
+  "interface-vlan-memberships": {
+    resource: "interface-vlan-memberships",
+    title: "Interface VLAN Memberships",
+    description:
+      "Which VLANs each device interface carries — one row per (interface, VLAN) pair. Tagged=false marks the interface's untagged/native VLAN. The same pairs are editable inline on the switch port panels.",
+    lookups: ["device-interfaces", "vlans"],
+    build: (l) => [
+      roCol("id", "ID", 70),
+      fkCol("interface_id", "Interface", l["device-interfaces"], { width: 240 }),
+      fkCol("vlan_id", "VLAN", l.vlans),
+      boolCol("tagged", "Tagged"),
+    ],
+    defaults: { tagged: true },
+  },
   "alert-rules": {
     resource: "alert-rules",
     title: "Alert Rules",
@@ -181,6 +232,9 @@ const CONFIGS: Record<Kind, Config> = {
     ],
     defaults: { enabled: true },
     alertLink: { to: "/alert-deliveries", label: "Delivery log →" },
+    // Issue #63 — the last API-only endpoint outside the machine-facing
+    // ones gets its one-click caller here.
+    testDispatch: true,
   },
   "alert-deliveries": {
     resource: "alert-deliveries",
@@ -241,9 +295,81 @@ export default function SimpleGridPage({ kind }: { kind: Kind }) {
   const [selected, setSelected] = useState<Row | null>(null);
   // Issue #33 — site scoping (racks + power only).
   const [siteFilter, setSiteFilter] = useState<number | "">("");
+  // Issue #63 — outcome of the last "Send test" click on the alert-rules
+  // grid, announced through the toolbar's aria-live region.
+  const [testState, setTestState] = useState<{
+    ruleId: number;
+    kind: "sending" | "ok" | "error";
+    message: string;
+  } | null>(null);
   const handleSelection = useCallback(
     (rows: Row[]) => setSelected(rows.length === 1 ? rows[0] : null),
     []
+  );
+  // Issue #63 — POST …/alert-rules/{id}/test-dispatch. The backend answers
+  // 202 {message, change_log_id} once the dispatch is ACCEPTED and then
+  // delivers asynchronously, so the success copy points at the delivery
+  // log instead of claiming a delivery happened.
+  const runTest = useCallback(async (ruleId: number, ruleName: string) => {
+    setTestState({
+      ruleId,
+      kind: "sending",
+      message: `Sending test dispatch for “${ruleName}”…`,
+    });
+    try {
+      const res = await api.testDispatch(ruleId);
+      setTestState({
+        ruleId,
+        kind: "ok",
+        message:
+          `Test accepted for “${ruleName}”: ${res.message} ` +
+          `(change log #${res.change_log_id}). The delivery outcome appears ` +
+          `on the delivery log shortly.`,
+      });
+    } catch (err) {
+      setTestState({
+        ruleId,
+        kind: "error",
+        message:
+          `Test dispatch FAILED for “${ruleName}”: ` +
+          `${err instanceof Error ? err.message : String(err)}. ` +
+          `Nothing was sent; check the backend logs and retry.`,
+      });
+    }
+  }, []);
+  // Issue #63 — a field-less action column (skipped by field-visibility
+  // filtering, like the other cellRenderer-only columns) so each rule row
+  // carries its own one-click "Send test".
+  const sendTestColumn = useMemo(
+    (): ColDef => ({
+      colId: "send-test",
+      headerName: "Test",
+      editable: false,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      width: 110,
+      cellRenderer: (p: ICellRendererParams) => {
+        const id = p.data?.id;
+        if (id == null) return null;
+        const busy =
+          testState != null &&
+          testState.ruleId === id &&
+          testState.kind === "sending";
+        return (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => runTest(id, p.data?.name || `rule #${id}`)}
+            className="rounded border border-border bg-surface px-2 py-0.5 text-xs font-medium text-primary-700 hover:bg-surface-raised hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50 disabled:cursor-wait"
+            aria-label={`Send test dispatch for rule ${p.data?.name || id}`}
+          >
+            {busy ? "Sending…" : "Send test"}
+          </button>
+        );
+      },
+    }),
+    [runTest, testState]
   );
   if (isLoading && cfg.lookups.length)
     return <GridSkeleton label={cfg.title.toLowerCase()} />;
@@ -253,7 +379,7 @@ export default function SimpleGridPage({ kind }: { kind: Kind }) {
         resource={cfg.resource}
         title={cfg.title}
         description={cfg.description}
-        columns={columns}
+        columns={cfg.testDispatch ? [...columns, sendTestColumn] : columns}
         newRowDefaults={cfg.defaults}
         panel={
           needsSelection ? (
@@ -282,6 +408,22 @@ export default function SimpleGridPage({ kind }: { kind: Kind }) {
               >
                 {cfg.alertLink.label}
               </Link>
+            )}
+            {cfg.testDispatch && (
+              // Issue #63 — the region exists before the first click so a
+              // screen reader is already subscribed when the message lands.
+              <div
+                aria-live="polite"
+                role="status"
+                className={
+                  "text-sm max-w-md whitespace-normal " +
+                  (testState?.kind === "error"
+                    ? "text-red-700"
+                    : "text-text-secondary")
+                }
+              >
+                {testState?.message}
+              </div>
             )}
           </>
         }

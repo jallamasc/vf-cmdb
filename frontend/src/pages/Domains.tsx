@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import type { RequiredField } from "../components/EntityGrid";
-import { EmptyState } from "../components/KernelStates";
+import { EmptyState } from "../components/StatusStates";
 import {
   useLookups,
   textCol,
@@ -70,7 +70,7 @@ export default function Domains() {
         empty ? (
           <EmptyState
             title="No domains defined yet"
-            hint="Add the first scope with “+ Add row” — e.g. kind “premises” and the site's code. Naming rules and generic entities reference domains by this code."
+            description="Add the first scope with “+ Add row” — e.g. kind “premises” and the site's code. Naming rules and generic entities reference domains by this code."
           />
         ) : undefined
       }

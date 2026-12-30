@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import type { RequiredField } from "../components/EntityGrid";
-import { EmptyState } from "../components/KernelStates";
+import { EmptyState } from "../components/StatusStates";
 import { useLookups, textCol, roCol, selectCol, numCol, fkCol } from "../lib/columns";
 import { api } from "../api";
 
@@ -66,7 +66,7 @@ export default function UniqueClaims() {
         empty ? (
           <EmptyState
             title="No unique claims recorded yet"
-            hint="Claims are usually written automatically when a record with a unique_scope field is created. Add one with “+ Add row” to reserve a value by hand."
+            description="Claims are usually written automatically when a record with a unique_scope field is created. Add one with “+ Add row” to reserve a value by hand."
           />
         ) : undefined
       }

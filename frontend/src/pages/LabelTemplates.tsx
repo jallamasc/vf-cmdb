@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import type { RequiredField } from "../components/EntityGrid";
-import { EmptyState } from "../components/KernelStates";
+import { EmptyState } from "../components/StatusStates";
 import {
   textCol,
   roCol,
@@ -79,7 +79,7 @@ export default function LabelTemplates() {
         empty ? (
           <EmptyState
             title="No label templates defined yet"
-            hint="Add one with “+ Add row” — pick the tape media and the object kind it labels, then list the printed lines as a JSON array of tokens."
+            description="Add one with “+ Add row” — pick the tape media and the object kind it labels, then list the printed lines as a JSON array of tokens."
           />
         ) : undefined
       }

@@ -14,7 +14,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import type { RequiredField } from "../components/EntityGrid";
-import { EmptyState } from "../components/KernelStates";
+import { EmptyState } from "../components/StatusStates";
 import { textCol, roCol, selectCol, boolCol, numCol } from "../lib/columns";
 import { api } from "../api";
 import type { NamingRuleDryRun, Row } from "../api";
@@ -108,7 +108,7 @@ export default function NamingRules() {
           empty ? (
             <EmptyState
               title="No naming rules defined yet"
-              hint="Add a rule with “+ Add row” — pick the entity type it names and a rule kind (short_name, long_name, tia_path or label), then write its token template."
+              description="Add a rule with “+ Add row” — pick the entity type it names and a rule kind (short_name, long_name, tia_path or label), then write its token template."
             />
           ) : undefined
         }

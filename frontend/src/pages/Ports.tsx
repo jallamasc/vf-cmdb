@@ -13,7 +13,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import type { RequiredField } from "../components/EntityGrid";
-import { EmptyState } from "../components/KernelStates";
+import { EmptyState } from "../components/StatusStates";
 import { textCol, roCol, selectCol, numCol } from "../lib/columns";
 import { api } from "../api";
 
@@ -67,7 +67,7 @@ export default function Ports() {
         empty ? (
           <EmptyState
             title="No kernel ports recorded yet"
-            hint="Add one with “+ Add row” — point Owner Type at a registry slug (e.g. network-devices) and Owner ID at that row's id, then name the port as printed on the device."
+            description="Add one with “+ Add row” — point Owner Type at a registry slug (e.g. network-devices) and Owner ID at that row's id, then name the port as printed on the device."
           />
         ) : undefined
       }

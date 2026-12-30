@@ -20,6 +20,8 @@ import NetworkDevices from "./pages/NetworkDevices";
 import PortConfig from "./pages/PortConfig";
 import Naming from "./pages/Naming";
 import ReferenceData from "./pages/ReferenceData";
+// Issue #78 — the curated brand list gets its own management surface.
+import Brands from "./pages/Brands";
 // Issue #60 — ADR-002 kernel resources get first-class UI surfaces.
 import Domains from "./pages/Domains";
 import NamingRules from "./pages/NamingRules";
@@ -78,6 +80,7 @@ export default function App() {
         <Route path="topology" element={<Topology />} />
         <Route path="naming" element={<Naming />} />
         <Route path="reference-data" element={<ReferenceData />} />
+        <Route path="brands" element={<Brands />} />
         {/* Issue #60 — ADR-002 kernel resources, next to the reference-data
             surfaces they extend (every route has a nav entry in Layout). */}
         <Route path="domains" element={<Domains />} />

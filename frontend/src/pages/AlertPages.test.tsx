@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import SimpleGridPage from "./SimpleGridPage";
 import { api } from "../api";
 
+import { expectNoCriticalA11yViolations } from "../test/a11y";
 let capturedProps: any[] = [];
 
 vi.mock("../components/EntityGrid", () => ({
@@ -128,4 +129,23 @@ describe("Alert rules — test dispatch (issue #63)", () => {
     expect(msg).toHaveTextContent("503 upstream unavailable");
     expect(msg).toHaveTextContent(/Nothing was sent/);
   });
+});
+
+// ---------------------------------------------------------------------------
+// Issue #84 — axe a11y gate: assert ZERO critical WCAG 2.2 AA violations.
+// Serious findings are reported (console.warn) without failing, so the
+// gate stays a signal rather than noise.
+// ---------------------------------------------------------------------------
+describe("Alert pages a11y gate (issue #84)", () => {
+  it.each(["alert-rules", "alert-deliveries"] as const)(
+    "renders %s with zero critical axe violations",
+    async (kind) => {
+      const { container } = wrap(<SimpleGridPage kind={kind} />);
+      await waitFor(() =>
+        expect(capturedProps.some((p) => p.resource === kind)).toBe(true)
+      );
+    await new Promise((r) => setTimeout(r, 10));
+      await expectNoCriticalA11yViolations(container, `AlertPages:${kind}`);
+    }
+  );
 });

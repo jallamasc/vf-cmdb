@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import RackView from "./RackView";
 
+import { expectNoCriticalA11yViolations } from "../test/a11y";
 const FIXTURES: Record<string, any[]> = {
   sites: [{ id: 1, simple_name: "Site1" }],
   datacenters: [{ id: 1, site_id: 1, vf_long_name: "DC1" }],
@@ -154,5 +155,18 @@ describe("RackView — Room/Section-aware breadcrumb resolution (Req 21.1/22.1)"
     expect(
       screen.getAllByText("Site1 / DC1 / Floor1 / Room1 (DC1-F1 S1)").length
     ).toBeGreaterThan(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Issue #84 — axe a11y gate: assert ZERO critical WCAG 2.2 AA violations.
+// Serious findings are reported (console.warn) without failing, so the
+// gate stays a signal rather than noise.
+// ---------------------------------------------------------------------------
+describe("RackView a11y gate (issue #84)", () => {
+  it("renders with zero critical axe violations", async () => {
+    const { container } = wrap(<RackView />);
+    await waitFor(() => expect(screen.getAllByText("RACK-FLOOR").length).toBeGreaterThan(0));
+    await expectNoCriticalA11yViolations(container, "RackView");
   });
 });

@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import PortConfig from "./PortConfig";
 import { api } from "../api";
 
+import { expectNoCriticalA11yViolations } from "../test/a11y";
 let capturedProps: any = null;
 
 vi.mock("../components/EntityGrid", () => ({
@@ -172,5 +173,23 @@ describe("PortConfig — bulk port generation", () => {
     fireEvent.click(await screen.findByText("+ Generate ports"));
     const generateBtn = screen.getByText("Generate") as HTMLButtonElement;
     expect(generateBtn.disabled).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Issue #84 — axe a11y gate: assert ZERO critical WCAG 2.2 AA violations.
+// Serious findings are reported (console.warn) without failing, so the
+// gate stays a signal rather than noise.
+// ---------------------------------------------------------------------------
+describe("PortConfig a11y gate (issue #84)", () => {
+  it("renders the list and the generate panel with zero critical axe violations", async () => {
+    const { container } = wrap();
+    await waitFor(() => expect(capturedProps).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 10));
+    await expectNoCriticalA11yViolations(container, "PortConfig");
+
+    // The "+ Generate ports" panel is the page's other surface.
+    fireEvent.click(await screen.findByText("+ Generate ports"));
+    await expectNoCriticalA11yViolations(container, "PortConfig (generate panel)");
   });
 });

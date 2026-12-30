@@ -4,6 +4,7 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ImportWizard from "./ImportWizard";
 
+import { expectNoCriticalA11yViolations } from "../test/a11y";
 // Mock fetch globally
 const mockFetch = vi.fn();
 global.fetch = mockFetch;
@@ -210,5 +211,26 @@ describe("ImportWizard", () => {
       expect(screen.getByText(/Import Complete/i)).toBeInTheDocument()
     );
     expect(screen.getByText(/Imported 1 row/i)).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Issue #84 — axe a11y gate: assert ZERO critical WCAG 2.2 AA violations.
+// Serious findings are reported (console.warn) without failing, so the
+// gate stays a signal rather than noise.
+// ---------------------------------------------------------------------------
+describe("ImportWizard a11y gate (issue #84)", () => {
+  it("renders step 1 with zero critical axe violations", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => [
+        { slug: "organizations", name: "Organizations" },
+        { slug: "sites", name: "Sites" },
+      ],
+    });
+    const { container } = wrap(<ImportWizard />);
+    await screen.findByText(/Select Entity Type & Upload File/i);
+    await new Promise((r) => setTimeout(r, 10));
+    await expectNoCriticalA11yViolations(container, "ImportWizard");
   });
 });

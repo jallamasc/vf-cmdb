@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import UniqueClaims from "./UniqueClaims";
 import { api } from "../api";
 
+import { expectNoCriticalA11yViolations } from "../test/a11y";
 let capturedProps: any = null;
 
 vi.mock("../components/EntityGrid", () => ({
@@ -77,5 +78,19 @@ describe("UniqueClaims — kernel page (ADR-002)", () => {
   it("shows the empty state when the table has no rows", async () => {
     wrap();
     await screen.findByText("No unique claims recorded yet");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Issue #84 — axe a11y gate: assert ZERO critical WCAG 2.2 AA violations.
+// Serious findings are reported (console.warn) without failing, so the
+// gate stays a signal rather than noise.
+// ---------------------------------------------------------------------------
+describe("UniqueClaims a11y gate (issue #84)", () => {
+  it("renders with zero critical axe violations", async () => {
+    const { container } = wrap();
+    await waitFor(() => expect(capturedProps).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 10));
+    await expectNoCriticalA11yViolations(container, "UniqueClaims");
   });
 });

@@ -12,6 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import LabelTemplates from "./LabelTemplates";
 import { api } from "../api";
 
+import { expectNoCriticalA11yViolations } from "../test/a11y";
 let capturedProps: any = null;
 // Set by the `lines` edit tests to forward the EntityGrid mock to the real
 // component; cleared again in beforeEach so the other tests keep the stub.
@@ -211,5 +212,19 @@ describe("LabelTemplates — kernel page (ADR-002)", () => {
         /not valid JSON/i
       );
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Issue #84 — axe a11y gate: assert ZERO critical WCAG 2.2 AA violations.
+// Serious findings are reported (console.warn) without failing, so the
+// gate stays a signal rather than noise.
+// ---------------------------------------------------------------------------
+describe("LabelTemplates a11y gate (issue #84)", () => {
+  it("renders with zero critical axe violations", async () => {
+    const { container } = wrap();
+    await waitFor(() => expect(capturedProps).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 10));
+    await expectNoCriticalA11yViolations(container, "LabelTemplates");
   });
 });

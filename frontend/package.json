@@ -30,6 +30,7 @@
     "@types/react-simple-maps": "3.0.6",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.19",
+    "axe-core": "^4.14.1",
     "happy-dom": "^20.14.0",
     "jsdom": "^30.0.1",
     "postcss": "^8.4.39",

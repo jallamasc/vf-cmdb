@@ -10,6 +10,7 @@ import ipaddress as _ipaddress
 from typing import Any
 
 from sqlalchemy import func, inspect, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import abbrev, alerting, bitwarden_client, ip_auto_sync, lifecycle_sync, models, naming
@@ -1159,6 +1160,62 @@ async def update_item(
     return obj
 
 
+def _referencing_columns(table_name: str) -> list[tuple[str, str]]:
+    """(referencing_table, referencing_column) pairs whose FKs point at ``table_name``.
+
+    Derived directly from the SQLAlchemy metadata (issue #81), so every FK in
+    the schema — present or future — is picked up automatically; there is no
+    hand-maintained table map to fall out of date. Used by
+    ``_explain_fk_delete_refusal`` to build the actionable 409 message.
+    """
+    pairs: set[tuple[str, str]] = set()
+    for table in models.Base.metadata.tables.values():
+        for fk in table.foreign_keys:
+            if fk.column.table.name == table_name:
+                pairs.add((table.name, fk.parent.name))
+    return sorted(pairs)
+
+
+async def _explain_fk_delete_refusal(
+    session: AsyncSession, model, item_id: int
+) -> None:
+    """Raise the 409 for a delete the FKs refuse (issue #81).
+
+    Runs AFTER the failed commit has been rolled back, on a fresh
+    transaction. Where the blockers can be determined cheaply — every
+    (table, column) whose FK references this row and still holds values — the
+    message names them with counts ("network_devices.brand_id (3 rows)"); if
+    nothing resolves, it still says plainly that the row is referenced and
+    must be detached first. The lookup is parameterised (the item id binds as
+    a query parameter); no SQL is ever concatenated.
+    """
+    blockers: dict[str, list[tuple[str, int]]] = {}
+    for table_name, col_name in _referencing_columns(model.__tablename__):
+        table = models.Base.metadata.tables[table_name]
+        stmt = select(func.count()).select_from(table).where(table.c[col_name] == item_id)
+        n = (await session.execute(stmt)).scalar() or 0
+        if n:
+            blockers.setdefault(table_name, []).append((col_name, n))
+    entity = model.__name__
+    if blockers:
+        parts = [
+            f"{table_name}.{col_name} ({n} row{'s' if n != 1 else ''})"
+            for table_name, cols in sorted(blockers.items())
+            for col_name, n in cols
+        ]
+        detail = (
+            f"Cannot delete this {entity}: it is still referenced by "
+            + ", ".join(parts)
+            + ". Remove those references (reassign or delete them) first."
+        )
+    else:
+        detail = (
+            f"Cannot delete this {entity}: other records still reference it. "
+            "Remove those references first."
+        )
+    raise _http409(detail)
+
+
 async def delete_item(
     session: AsyncSession, model, item_id: int, source: str = "web_ui"
 ) -> bool:
@@ -1190,7 +1247,25 @@ async def delete_item(
     if isinstance(obj, models.GenericEntity):
         await _retire_unique_claims_for_generic_entity(session, obj)
     await session.delete(obj)
-    await session.commit()
+    # Issue #81 — a FK the database refuses (e.g. a brand still referenced by
+    # network_devices/physical_servers/workstations) used to surface as a bare
+    # 500 at commit. Catch it, roll back (which also discards the changelog
+    # entry — no ghost audit rows), and answer 409 explaining what to do.
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        # Only re-explain FK violations (asyncpg: ForeignKeyViolationError /
+        # "violates foreign key constraint"); any other integrity failure
+        # (unique/check — not reachable through DELETE, but be safe) keeps the
+        # original 500.
+        orig_str = str(getattr(exc, "orig", exc) or exc)
+        if not (
+            "foreign key" in orig_str.lower()
+            or type(getattr(exc, "orig", None)).__name__ == "ForeignKeyViolationError"
+        ):
+            raise
+        await _explain_fk_delete_refusal(session, model, item_id)
     return True
 
 

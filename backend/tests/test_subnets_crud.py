@@ -11,7 +11,7 @@ delete outright.
 from __future__ import annotations
 
 import pytest
-from sqlalchemy.exc import IntegrityError
+from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import crud, models
@@ -48,8 +48,12 @@ async def test_delete_subnet_with_ip_assignment_does_not_orphan_it(session, db_e
     # PendingRollbackError.
     subnet_id, assignment_id = subnet.id, assignment.id
 
-    with pytest.raises(IntegrityError):
+    # Issue #81 — the refusal is now an actionable 409 naming the blocker
+    # (was: a raw IntegrityError → bare HTTP 500).
+    with pytest.raises(HTTPException) as exc:
         await crud.delete_item(session, models.SubnetIpv4, subnet_id)
+    assert exc.value.status_code == 409
+    assert "ip_assignments.subnet_ipv4_id" in exc.value.detail
 
     # Verify from a brand-new session/connection rather than continuing to
     # use the one whose transaction just aborted — the failed delete was

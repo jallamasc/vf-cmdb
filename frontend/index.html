@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Virtualfactor IT CMDB</title>
+    <script>
+      // #76 — theme bootstrap, before the module graph loads. Layout.tsx only
+      // sets data-theme in a layout effect after React commits, so without this
+      // a dark-OS machine would first paint the default light background and
+      // then flip (flash). Same key and fallback semantics as Layout's
+      // readStoredTheme(): persisted "vf-cmdb.theme" else prefers-color-scheme.
+      try {
+        var t = localStorage.getItem("vf-cmdb.theme");
+        if (t !== "dark" && t !== "light")
+          t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      } catch (e) {
+        /* storage/matchMedia unavailable — Layout's effect still applies. */
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

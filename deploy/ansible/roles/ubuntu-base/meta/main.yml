@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  author: Virtualfactor IT CMDB
+  description: Finish a freshly-booted Ubuntu host (hostname, network, base packages)
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies: []

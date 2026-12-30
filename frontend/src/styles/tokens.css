@@ -90,6 +90,15 @@
   --color-error: #ef4444;
   --color-info: #3b82f6;
 
+  /* Warning text scale (was referenced by index.css .vf-generated-cell but
+     never defined — the colour silently fell back to inherited text). */
+  --color-warning-800: #92400e; /* #92400e on #fffbeb ≈ 8.6:1 (AA) */
+
+  /* Error TEXT token: --color-error (#ef4444) is fine for borders/icons (3.76:1
+     ≥ 3:1 UI) but fails 4.5:1 as text on white; text inside grid cells uses
+     this AA-safe shade instead (index.css grid-scoped .text-error remap). */
+  --color-error-text: #b91c1c; /* #b91c1c on #ffffff ≈ 5.9:1 (AA) */
+
   --color-surface: #ffffff;
   --color-surface-raised: var(--color-neutral-50);
   --color-surface-overlay: #ffffff;
@@ -123,20 +132,11 @@
   --color-error-strong: #dc2626;
   --color-error-strong-hover: #b91c1c;
 
-  /* Status text rendered INSIDE AG Grid cells. The grid theme (.ag-theme-quartz)
-     is light-only today — no --ag-* dark overrides exist anywhere, so cells keep
-     #ffffff even in dark mode. --color-error-text correctly flips to #fca5a5 in
-     dark mode, but that is 1.9:1 on the grid's white cells, so grid-internal
-     status text must use this non-flipping value (#b91c1c on #ffffff = 6.47:1).
-     index.css scopes it to .ag-theme-quartz; remove this token when the grid
-     theme itself follows dark mode. */
-  --color-error-text-grid: #b91c1c;
 
   /* Zone palette for AG Grid cells (cellClassRules in lib/columns.tsx and
-     Vlans.tsx). Grid-internal like --color-error-text-grid: quartz cells stay
-     #ffffff in dark mode, so these deliberately keep their light values in
-     BOTH modes (every pair ≥ 6.38:1). Do not add dark variants until the
-     grid theme follows dark mode. */
+     Vlans.tsx). These are the light-theme values; the grid theme follows dark
+     mode (#69), and index.css overrides them inside grid cells with a dark
+     tint of the same hue for dark mode (every pair ≥ 6.38:1 in light). */
   --zone-management-bg: var(--color-primary-100);
   --zone-management-fg: var(--color-primary-800);      /* 7.15:1 */
   --zone-servers-bg: #dcfce7;
@@ -239,6 +239,8 @@
        #fca5a5 is ≥ 7:1 there; the light-mode #b91c1c would be ~1.8:1. */
     --color-error-text: #fca5a5;
 
+    --color-warning-800: #fcd34d; /* on the warning-subtle tint over #1e293b ≈ 7.3:1 (AA) */
+
     /* Rack elevation palette is shared with light mode (soft pastel fills on
        a dark card read the same as on a light one); only the empty slot
        shifts so unmounted units stay visible against the dark surface. */
@@ -292,6 +294,8 @@
   --color-warning-subtle: rgba(245, 158, 11, 0.15);
   --color-error-subtle: rgba(239, 68, 68, 0.15);
   --color-info-subtle: rgba(59, 130, 246, 0.15);
+
+  --color-warning-800: #fcd34d;
 
   --color-error-text: #fca5a5;
   --color-success-text: #0b3b2a;

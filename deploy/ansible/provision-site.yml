@@ -1,0 +1,43 @@
+---
+# provision-site.yml — issue #24 slice C: bring a freshly-netbooted host to a
+# managed base state and register it back into the CMDB. Idempotent: a second
+# run writes nothing (see deploy/ansible/README.md, "Provision a new host").
+#
+# Run shape:
+#   ansible-playbook -i inventory.ini provision-site.yml \
+#     -e cmdb_hostname=... -e provision_ip=... -e provision_prefix=24 \
+#     -e provision_gateway=...
+#
+# Where the variables come from (all existing CMDB fields; nothing new):
+#   cmdb_hostname         — the CMDB naming rule for the device type, i.e.
+#                           PhysicalServer/VirtualMachine.vf_short_name. Get the
+#                           value for a planned record via the read-only
+#                           GET /api/v1/naming/generate (routers/special.py) or
+#                           copy it from the record the operator created.
+#   provision_ip          — IpAssignment.ipv4_address for the device
+#   provision_prefix      — the prefix length of IpAssignment's subnet
+#                           (SubnetIpv4.network_cidr)
+#   provision_gateway     — SubnetIpv4.gateway
+#   provision_interface   — optional; auto-detected when empty
+#   provision_timezone    — Site.timezone or your house standard (default UTC)
+#   cmdb_api_url          — the CMDB API base (routers/generic.py + special.py)
+#   cmdb_device_type      — special.py:FACT_TABLES slug (physical-servers, ...)
+#   cmdb_site_id          — Site.id to stamp on a newly created record
+#
+# No credentials live in this repo or the CMDB: SSH keys for the run are the
+# operator's (inventory), and any service credentials on the provisioned host
+# are Bitwarden references handled later (ADR-003 §trust model, ADR ops rule).
+---
+- name: Finish the freshly-netbooted host's base OS
+  hosts: provision
+  become: true
+  gather_facts: true
+  roles:
+    - role: ubuntu-base
+
+- name: Register the host back into the CMDB
+  hosts: provision
+  become: false
+  gather_facts: true
+  roles:
+    - role: register-cmdb

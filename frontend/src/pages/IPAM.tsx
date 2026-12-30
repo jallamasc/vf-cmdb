@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, Row } from "../api";
 import { lookupLabel } from "../lib/columns";
+import { LoadError, TableSkeleton } from "../components/StatusStates";
+import PageHeader from "../components/PageHeader";
 
 // The next-reserved endpoint historically returned the address under different
 // keys; accept either so the UI stays robust.
@@ -36,88 +38,6 @@ const IPV4_COLS = 11;
 const IPV6_COLS = 8;
 
 // ---------------------------------------------------------------------------
-// Async-state primitives (loading / error) — Issue #28 part B.
-// ---------------------------------------------------------------------------
-
-/** Shimmering placeholder rows announced politely to screen readers. */
-function TableSkeleton({ label }: { label: string }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="rounded-md border p-4 space-y-2.5"
-      style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}
-    >
-      <span className="sr-only">{label}</span>
-      <div className="flex items-center gap-2 mb-1" aria-hidden="true">
-        {[38, 26, 30].map((w, i) => (
-          <div
-            key={i}
-            className="h-3 rounded animate-pulse"
-            style={{ width: `${w}%`, background: "var(--color-neutral-200)" }}
-          />
-        ))}
-      </div>
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-4 rounded animate-pulse"
-          aria-hidden="true"
-          style={{
-            width: `${94 - (i % 4) * 14}%`,
-            background: "var(--color-neutral-200)",
-            opacity: 1 - i * 0.12,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/** Error state with a working retry; text carries the meaning, colour accents. */
-function LoadError({
-  what,
-  message,
-  onRetry,
-}: {
-  what: string;
-  message?: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div
-      role="alert"
-      className="rounded-md border p-4"
-      style={{
-        borderColor: "var(--color-error)",
-        background: "var(--color-error-subtle)",
-        color: "var(--color-text)",
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="inline-block h-2.5 w-2.5 rounded-full"
-          style={{ background: "var(--color-error)" }}
-        />
-        <p className="text-sm font-semibold">Couldn&apos;t load {what}</p>
-      </div>
-      <p className="mt-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        {message ?? "The backend didn't respond. Check your connection and try again."}
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
-        style={{ background: "var(--color-error)", color: "#ffffff" }}
-      >
-        Try again
-      </button>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Small presentational helpers
 // ---------------------------------------------------------------------------
 
@@ -133,8 +53,8 @@ function UtilBar({ pct }: { pct: number }) {
     <span className="inline-flex items-center gap-2 align-middle">
       <span
         aria-hidden="true"
-        className="w-32 rounded overflow-hidden inline-block h-3"
-        style={{ background: "var(--color-neutral-200)" }}
+        className="w-32 rounded overflow-hidden inline-block h-3 bg-neutral-200"
+        
       >
         <span className="block h-3" style={{ width: `${Math.min(pct, 100)}%`, background: fill }} />
       </span>
@@ -249,10 +169,10 @@ function ReservationManager({
 
   return (
     <div
-      className="px-4 py-3"
-      style={{ background: "var(--color-surface-raised)", borderTop: "1px solid var(--color-border)" }}
+      className="px-4 py-3 bg-surface-raised border-t border-border"
+      
     >
-      <div className="mb-2 text-xs font-semibold" style={{ color: "var(--color-text-secondary)" }}>
+      <div className="mb-2 text-xs font-semibold text-text-secondary" >
         Reserved pool ({family.toUpperCase()})
       </div>
       {isLoading ? (
@@ -265,12 +185,12 @@ function ReservationManager({
       ) : (
         <table className="w-full text-sm mb-3">
           <thead>
-            <tr style={{ color: "var(--color-text-secondary)" }}>
-              <th scope="col" className="text-left px-2 py-1 font-medium">Address</th>
-              <th scope="col" className="text-left px-2 py-1 font-medium">Label</th>
-              <th scope="col" className="text-left px-2 py-1 font-medium">Role</th>
-              <th scope="col" className="text-left px-2 py-1 font-medium">Locked</th>
-              <th scope="col" className="px-2 py-1">
+            <tr className="text-text-secondary">
+              <th scope="col" className="text-left px-3 py-2 font-medium">Address</th>
+              <th scope="col" className="text-left px-3 py-2 font-medium">Label</th>
+              <th scope="col" className="text-left px-3 py-2 font-medium">Role</th>
+              <th scope="col" className="text-left px-3 py-2 font-medium">Locked</th>
+              <th scope="col" className="px-3 py-2">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -278,24 +198,24 @@ function ReservationManager({
           <tbody>
             {(reservations ?? []).length === 0 && (
               <tr>
-                <td colSpan={5} className="px-2 py-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
+                <td colSpan={5} className="px-2 py-2 text-xs text-text-muted" >
                   No reservations yet.
                 </td>
               </tr>
             )}
             {(reservations ?? []).map((r) => (
-              <tr key={r.id} style={{ borderTop: "1px solid var(--color-border)" }}>
-                <td className="px-2 py-1 font-mono text-xs">{r[addrKey] ?? "—"}</td>
-                <td className="px-2 py-1">{r.label ?? "—"}</td>
-                <td className="px-2 py-1" style={{ color: "var(--color-text-secondary)" }}>{r.role}</td>
-                <td className="px-2 py-1">
+              <tr key={r.id} className="border-t border-border">
+                <td className="px-3 py-2 font-mono text-xs">{r[addrKey] ?? "—"}</td>
+                <td className="px-3 py-2">{r.label ?? "—"}</td>
+                <td className="px-3 py-2 text-text-secondary" >{r.role}</td>
+                <td className="px-3 py-2">
                   {r.is_locked ? (
                     <StatusPill tone="neutral">locked</StatusPill>
                   ) : (
-                    <span style={{ color: "var(--color-text-muted)" }} aria-label="Not locked">—</span>
+                    <span className="text-text-muted" aria-label="Not locked">—</span>
                   )}
                 </td>
-                <td className="px-2 py-1 text-right">
+                <td className="px-3 py-2 text-right">
                   <button
                     onClick={() => delMut.mutate(r.id)}
                     disabled={r.is_locked}
@@ -305,8 +225,8 @@ function ReservationManager({
                         : `Delete reservation ${r[addrKey] ?? r.id}`
                     }
                     title={r.is_locked ? "Locked reservations cannot be deleted" : undefined}
-                    className="px-2 py-0.5 text-xs rounded hover:opacity-90 disabled:opacity-30"
-                    style={{ background: "var(--color-error)", color: "#ffffff" }}
+                    className="px-3 py-1.5 text-xs rounded hover:bg-error-strong-hover disabled:opacity-30 bg-error-strong text-white"
+                    
                   >
                     Delete
                   </button>
@@ -324,58 +244,46 @@ function ReservationManager({
           addMut.mutate();
         }}
       >
-        <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+        <label className="flex flex-col gap-1 text-xs text-text-secondary" >
           Address
           <input
             value={addr}
             onChange={(e) => setAddr(e.target.value)}
             placeholder={family === "ipv4" ? "IPv4 address" : "IPv6 address"}
-            className="px-2 py-1 rounded text-sm font-mono w-44"
-            style={{
-              border: "1px solid var(--color-border)",
-              background: "var(--color-surface)",
-              color: "var(--color-text)",
-            }}
+            className="px-3 py-1.5 rounded text-sm font-mono w-44 border border-border bg-surface text-text"
+            
           />
         </label>
-        <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+        <label className="flex flex-col gap-1 text-xs text-text-secondary" >
           Label
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Optional"
-            className="px-2 py-1 rounded text-sm w-44"
-            style={{
-              border: "1px solid var(--color-border)",
-              background: "var(--color-surface)",
-              color: "var(--color-text)",
-            }}
+            className="px-3 py-1.5 rounded text-sm w-44 border border-border bg-surface text-text"
+            
           />
         </label>
         <button
           type="button"
           onClick={() => suggestMut.mutate()}
-          className="px-2 py-1 text-xs rounded"
-          style={{
-            background: "var(--color-neutral-100)",
-            color: "var(--color-text)",
-            border: "1px solid var(--color-border)",
-          }}
+          className="px-3 py-1.5 text-xs rounded bg-neutral-100 text-text border border-border"
+          
         >
           Suggest next
         </button>
         <button
           type="submit"
           disabled={!addr}
-          className="px-3 py-1 text-xs rounded disabled:opacity-40"
-          style={{ background: "var(--color-success)", color: "#0b3b2a" }}
+          className="px-3 py-1 text-xs rounded disabled:opacity-40 bg-success text-success-text"
+          
         >
           Add reservation
         </button>
       </form>
       <div aria-live="assertive">
         {err && (
-          <p className="mt-2 text-xs" role="alert" style={{ color: "var(--color-error)" }}>
+          <p className="mt-2 text-xs text-error-text" role="alert" >
             {err}
           </p>
         )}
@@ -407,8 +315,8 @@ function Ipv4SegmentRow({
   const detailId = `ipam-reservations-${subnet.id}`;
   return (
     <>
-      <tr style={{ borderTop: "1px solid var(--color-border)" }}>
-        <td className="px-3 py-2 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+      <tr className="border-t border-border">
+        <td className="px-3 py-2 text-sm text-text-secondary" >
           {subnet.description ?? "—"}
         </td>
         <td className="px-3 py-2 font-mono text-sm">{subnet.network_cidr ?? "—"}</td>
@@ -416,11 +324,11 @@ function Ipv4SegmentRow({
         <td className="px-3 py-2">{vlanLabel}</td>
         <td className="px-3 py-2 text-xs">
           {subnet.site_id == null ? (
-            <span className="italic" style={{ color: "var(--color-warning)" }}>
+            <span className="italic text-warning" >
               {site}
             </span>
           ) : (
-            <span style={{ color: "var(--color-text-secondary)" }}>{site}</span>
+            <span className="text-text-secondary">{site}</span>
           )}
         </td>
         {/* BUG-D: Excel-imported range / expansion fields */}
@@ -433,34 +341,34 @@ function Ipv4SegmentRow({
           {util ? (
             <span className="flex items-center gap-2">
               <UtilBar pct={util.utilization_pct} />
-              <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+              <span className="text-xs text-text-secondary" >
                 {util.used}/{util.total_usable} ({util.utilization_pct}%)
               </span>
             </span>
           ) : (
             <span
-              className="text-xs"
+              className="text-xs text-text-muted"
               role="status"
               aria-label={hasCidr ? "Calculating utilisation" : "No CIDR — utilisation unavailable"}
-              style={{ color: "var(--color-text-muted)" }}
+              
             >
               {hasCidr ? "…" : "no CIDR"}
             </span>
           )}
         </td>
-        <td className="px-3 py-2 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+        <td className="px-3 py-2 text-xs text-text-secondary" >
           {util
             ? `${util.reserved_used}/${util.reserved_count}`
             : `0/${subnet.reserved_count ?? 0}`}
-          <span style={{ color: "var(--color-text-muted)" }}> · {subnet.reservation_anchor ?? "from_end"}</span>
+          <span className="text-text-muted"> · {subnet.reservation_anchor ?? "from_end"}</span>
         </td>
         <td className="px-3 py-2">
           <button
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls={detailId}
-            className="px-2 py-1 text-xs rounded hover:opacity-90"
-            style={{ background: "var(--color-info)", color: "#ffffff" }}
+            className="px-3 py-1.5 text-xs rounded hover:opacity-90 bg-primary-600 text-white"
+            
           >
             {open ? "Hide" : "Manage"}
           </button>
@@ -493,25 +401,25 @@ function Ipv6SegmentRow({
   const detailId = `ipam-reservations-v6-${subnet.id}`;
   return (
     <>
-      <tr style={{ borderTop: "1px solid var(--color-border)" }}>
-        <td className="px-3 py-2 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+      <tr className="border-t border-border">
+        <td className="px-3 py-2 text-sm text-text-secondary" >
           {subnet.description ?? "—"}
         </td>
         <td className="px-3 py-2 font-mono text-xs">{subnet.network_cidr ?? "—"}</td>
         <td className="px-3 py-2">{vlanLabel}</td>
         <td className="px-3 py-2 text-xs">
           {subnet.site_id == null ? (
-            <span className="italic" style={{ color: "var(--color-warning)" }}>
+            <span className="italic text-warning" >
               {site}
             </span>
           ) : (
-            <span style={{ color: "var(--color-text-secondary)" }}>{site}</span>
+            <span className="text-text-secondary">{site}</span>
           )}
         </td>
         {/* BUG-D: range fields from the imported data */}
         <td className="px-3 py-2 font-mono text-xs">{subnet.range_from ?? "—"}</td>
         <td className="px-3 py-2 font-mono text-xs">{subnet.range_to ?? "—"}</td>
-        <td className="px-3 py-2 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+        <td className="px-3 py-2 text-xs text-text-secondary" >
           {subnet.reserved_count ?? 0} · {subnet.reservation_anchor ?? "from_end"}
         </td>
         <td className="px-3 py-2">
@@ -519,8 +427,8 @@ function Ipv6SegmentRow({
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls={detailId}
-            className="px-2 py-1 text-xs rounded hover:opacity-90"
-            style={{ background: "var(--color-info)", color: "#ffffff" }}
+            className="px-3 py-1.5 text-xs rounded hover:opacity-90 bg-primary-600 text-white"
+            
           >
             {open ? "Hide" : "Manage"}
           </button>
@@ -587,16 +495,15 @@ function VlansTab({ siteId }: { siteId: number | null }) {
   return (
     <div>
       <div
-        className="rounded-md overflow-x-auto mb-4"
-        style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
+        className="rounded-md overflow-x-auto mb-4 border border-border bg-surface"
+        
       >
         {isLoading ? (
           <TableSkeleton label="Loading VLANs" />
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr
-                style={{ background: "var(--color-surface-raised)", color: "var(--color-text-secondary)" }}
+              <tr className="bg-surface-raised text-text-secondary"
               >
                 <th scope="col" className="text-left px-3 py-2 font-medium">VLAN ID</th>
                 <th scope="col" className="text-left px-3 py-2 font-medium">Name</th>
@@ -607,17 +514,17 @@ function VlansTab({ siteId }: { siteId: number | null }) {
             <tbody>
               {scoped.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-3 py-4 text-sm" style={{ color: "var(--color-text-muted)" }}>
+                  <td colSpan={4} className="px-3 py-4 text-sm text-text-muted" >
                     No VLANs for this site yet — add one below.
                   </td>
                 </tr>
               )}
               {scoped.map((v) => (
-                <tr key={v.id} style={{ borderTop: "1px solid var(--color-border)" }}>
+                <tr key={v.id} className="border-t border-border">
                   <td className="px-3 py-2 font-mono">{v.vlan_id ?? "—"}</td>
                   <td className="px-3 py-2">{v.name ?? "—"}</td>
                   <td className="px-3 py-2">{v.zone ?? "—"}</td>
-                  <td className="px-3 py-2" style={{ color: "var(--color-text-secondary)" }}>
+                  <td className="px-3 py-2 text-text-secondary" >
                     {v.description ?? "—"}
                   </td>
                 </tr>
@@ -626,15 +533,15 @@ function VlansTab({ siteId }: { siteId: number | null }) {
           </table>
         )}
       </div>
-      <p className="text-xs mb-2" role="status" aria-live="polite" style={{ color: "var(--color-text-muted)" }}>
+      <p className="text-xs mb-2 text-text-muted" role="status" aria-live="polite" >
         {scoped.length} VLAN{scoped.length === 1 ? "" : "s"} in scope
       </p>
 
       <div
-        className="rounded-md p-4"
-        style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
+        className="rounded-md p-4 border border-border bg-surface"
+        
       >
-        <div className="text-sm font-semibold mb-2" style={{ color: "var(--color-text)" }}>
+        <div className="text-sm font-semibold mb-2 text-text" >
           Quick-add VLAN
         </div>
         <form
@@ -644,62 +551,50 @@ function VlansTab({ siteId }: { siteId: number | null }) {
             addMut.mutate();
           }}
         >
-          <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+          <label className="flex flex-col gap-1 text-xs text-text-secondary" >
             VLAN ID
             <input
               value={vlanId}
               onChange={(e) => setVlanId(e.target.value)}
-              className="px-2 py-1 rounded text-sm w-28"
-              style={{
-                border: "1px solid var(--color-border)",
-                background: "var(--color-surface)",
-                color: "var(--color-text)",
-              }}
+              className="px-3 py-1.5 rounded text-sm w-28 border border-border bg-surface text-text"
+              
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+          <label className="flex flex-col gap-1 text-xs text-text-secondary" >
             Name
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="px-2 py-1 rounded text-sm w-48"
-              style={{
-                border: "1px solid var(--color-border)",
-                background: "var(--color-surface)",
-                color: "var(--color-text)",
-              }}
+              className="px-3 py-1.5 rounded text-sm w-48 border border-border bg-surface text-text"
+              
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+          <label className="flex flex-col gap-1 text-xs text-text-secondary" >
             Zone
             <input
               value={zone}
               onChange={(e) => setZone(e.target.value)}
-              className="px-2 py-1 rounded text-sm w-32"
-              style={{
-                border: "1px solid var(--color-border)",
-                background: "var(--color-surface)",
-                color: "var(--color-text)",
-              }}
+              className="px-3 py-1.5 rounded text-sm w-32 border border-border bg-surface text-text"
+              
             />
           </label>
           <button
             type="submit"
             disabled={!siteId || !vlanId}
-            className="px-3 py-1 text-sm rounded disabled:opacity-40"
-            style={{ background: "var(--color-success)", color: "#0b3b2a" }}
+            className="px-3 py-1 text-sm rounded disabled:opacity-40 bg-success text-success-text"
+            
           >
             Add VLAN
           </button>
         </form>
         <div aria-live="polite">
           {!siteId && (
-            <p className="mt-2 text-xs" style={{ color: "var(--color-warning)" }}>
+            <p className="mt-2 text-xs text-warning" >
               Select a site first.
             </p>
           )}
           {err && (
-            <p className="mt-2 text-xs" role="alert" style={{ color: "var(--color-error)" }}>
+            <p className="mt-2 text-xs text-error-text" role="alert" >
               {err}
             </p>
           )}
@@ -762,17 +657,16 @@ function SegmentsTab({
 
   return (
     <div>
-      <p className="text-xs mb-2" role="status" aria-live="polite" style={{ color: "var(--color-text-muted)" }}>
+      <p className="text-xs mb-2 text-text-muted" role="status" aria-live="polite" >
         {scoped4.length} IPv4 segment{scoped4.length === 1 ? "" : "s"} in scope
       </p>
       <div
-        className="rounded-md overflow-x-auto mb-4"
-        style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
+        className="rounded-md overflow-x-auto mb-4 border border-border bg-surface"
+        
       >
         <table className="w-full text-sm">
           <thead>
-            <tr
-              style={{ background: "var(--color-surface-raised)", color: "var(--color-text-secondary)" }}
+            <tr className="bg-surface-raised text-text-secondary"
             >
               <th scope="col" className="text-left px-3 py-2 font-medium">Description</th>
               <th scope="col" className="text-left px-3 py-2 font-medium">Network</th>
@@ -790,7 +684,7 @@ function SegmentsTab({
           <tbody>
             {scoped4.length === 0 && (
               <tr>
-                <td colSpan={IPV4_COLS} className="px-3 py-4 text-sm" style={{ color: "var(--color-text-muted)" }}>
+                <td colSpan={IPV4_COLS} className="px-3 py-4 text-sm text-text-muted" >
                   No IPv4 segments for this site yet.
                   {hidden4 > 0 &&
                     ` ${hidden4} segment(s) belong to another site — switch to “All sites” to see them.`}
@@ -809,7 +703,7 @@ function SegmentsTab({
         </table>
       </div>
       {scoped4.length > 0 && hidden4 > 0 && (
-        <p className="text-xs mb-3" style={{ color: "var(--color-text-muted)" }}>
+        <p className="text-xs mb-3 text-text-muted" >
           {hidden4} IPv4 segment(s) from other sites are hidden — switch to “All
           sites” to see every segment.
         </p>
@@ -820,21 +714,20 @@ function SegmentsTab({
         onClick={() => setShowV6((o) => !o)}
         aria-expanded={showV6}
         aria-controls={v6Id}
-        className="text-sm rounded px-1 py-0.5 -ml-1"
-        style={{ color: "var(--color-info)" }}
+        className="text-sm rounded px-1 py-0.5 -ml-1 text-primary-700"
+        
       >
         {showV6 ? "▼" : "▶"} IPv6 segments ({scoped6.length})
       </button>
       {showV6 && (
         <div
           id={v6Id}
-          className="rounded-md overflow-x-auto"
-          style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)" }}
+          className="rounded-md overflow-x-auto border border-border bg-surface"
+          
         >
           <table className="w-full text-sm">
             <thead>
-              <tr
-                style={{ background: "var(--color-surface-raised)", color: "var(--color-text-secondary)" }}
+              <tr className="bg-surface-raised text-text-secondary"
               >
                 <th scope="col" className="text-left px-3 py-2 font-medium">Description</th>
                 <th scope="col" className="text-left px-3 py-2 font-medium">Network</th>
@@ -849,7 +742,7 @@ function SegmentsTab({
             <tbody>
               {scoped6.length === 0 && (
                 <tr>
-                  <td colSpan={IPV6_COLS} className="px-3 py-4 text-sm" style={{ color: "var(--color-text-muted)" }}>
+                  <td colSpan={IPV6_COLS} className="px-3 py-4 text-sm text-text-muted" >
                     No IPv6 segments for this site yet.
                     {hidden6 > 0 &&
                       ` ${hidden6} segment(s) belong to another site — switch to “All sites” to see them.`}
@@ -939,7 +832,7 @@ export default function IPAM() {
   if (sitesError)
     return (
       <div className="p-4">
-        <h1 className="text-xl font-semibold mb-3">IPAM by Site</h1>
+        <PageHeader title="IPAM by Site" />
         <LoadError what="sites" onRetry={retryAll} />
       </div>
     );
@@ -947,7 +840,7 @@ export default function IPAM() {
   if (sitesLoading)
     return (
       <div className="p-4">
-        <h1 className="text-xl font-semibold mb-3">IPAM by Site</h1>
+        <PageHeader title="IPAM by Site" />
         <TableSkeleton label="Loading IPAM" />
       </div>
     );
@@ -955,8 +848,8 @@ export default function IPAM() {
   return (
     <div>
       <div className="mb-4">
-        <h1 className="text-xl font-semibold mb-1">IPAM by Site</h1>
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+        <PageHeader title="IPAM by Site" />
+        <p className="text-sm text-text-secondary" >
           VLANs and IP segments scoped per site. Manage each segment&apos;s reserved
           pool (gateway auto-reserved &amp; locked), with anchor-aware “suggest
           next” allocation.
@@ -964,7 +857,7 @@ export default function IPAM() {
       </div>
 
       <div className="flex flex-wrap items-end gap-3 mb-4">
-        <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+        <label className="flex flex-col gap-1 text-xs text-text-secondary" >
           Site
           <select
             value={effectiveSite ?? ""}
@@ -972,12 +865,8 @@ export default function IPAM() {
               setSiteChosen(true);
               setSiteId(e.target.value ? Number(e.target.value) : null);
             }}
-            className="px-3 py-1.5 rounded text-sm"
-            style={{
-              border: "1px solid var(--color-border)",
-              background: "var(--color-surface)",
-              color: "var(--color-text)",
-            }}
+            className="px-3 py-1.5 rounded text-sm border border-border bg-surface text-text"
+            
           >
             <option value="">All sites</option>
             {siteList.map((s) => (
@@ -988,7 +877,7 @@ export default function IPAM() {
           </select>
         </label>
         {unassignedSegments > 0 && (
-          <p className="text-xs" style={{ color: "var(--color-warning)" }}>
+          <p className="text-xs text-warning" >
             {unassignedSegments} segment(s) have no site yet — they are listed in
             every scope until a site is assigned.
           </p>
@@ -999,15 +888,14 @@ export default function IPAM() {
             type="button"
             onClick={() => setTab("segments")}
             aria-pressed={tab === "segments"}
-            className="px-3 py-1.5 rounded text-sm"
-            style={
+            className={
+            
               tab === "segments"
-                ? { background: "var(--color-primary-600)", color: "#ffffff" }
-                : {
-                    background: "var(--color-neutral-100)",
-                    color: "var(--color-text)",
-                    border: "1px solid var(--color-border)",
-                  }
+
+                ? "px-3 py-1.5 rounded-md text-sm bg-primary-600 text-white"
+
+                : "px-3 py-1.5 rounded-md text-sm bg-neutral-100 text-text border border-border"
+
             }
           >
             Segments
@@ -1016,15 +904,14 @@ export default function IPAM() {
             type="button"
             onClick={() => setTab("vlans")}
             aria-pressed={tab === "vlans"}
-            className="px-3 py-1.5 rounded text-sm"
-            style={
+            className={
+            
               tab === "vlans"
-                ? { background: "var(--color-primary-600)", color: "#ffffff" }
-                : {
-                    background: "var(--color-neutral-100)",
-                    color: "var(--color-text)",
-                    border: "1px solid var(--color-border)",
-                  }
+
+                ? "px-3 py-1.5 rounded-md text-sm bg-primary-600 text-white"
+
+                : "px-3 py-1.5 rounded-md text-sm bg-neutral-100 text-text border border-border"
+
             }
           >
             VLANs

@@ -1,4 +1,5 @@
 import { LucideIcon } from "lucide-react";
+import PageHeader from "../components/PageHeader";
 
 interface PlaceholderPageProps {
   title: string;
@@ -16,7 +17,7 @@ export default function PlaceholderPage({ title, description, icon: Icon }: Plac
     <div className="p-8">
       <div className="mb-6 flex items-center gap-3">
         {Icon && <Icon size={28} className="text-primary-600" aria-hidden="true" />}
-        <h1 className="text-2xl font-bold text-text">{title}</h1>
+        <PageHeader title="{title}" />
       </div>
       <div className="max-w-2xl rounded-lg border border-border bg-surface p-6 shadow-sm">
         <p className="text-text-secondary">

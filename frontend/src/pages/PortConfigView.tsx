@@ -10,81 +10,10 @@ import PortSettingsPanel from "../components/PortSettingsPanel";
 import BreadcrumbNav, { ALL, BreadcrumbFilter } from "../components/BreadcrumbNav";
 import { CableRow, ConnectionResolution } from "../lib/connections";
 import { AnchorRow } from "../lib/anchors";
+import { LoadError, TableSkeleton } from "../components/StatusStates";
+import PageHeader from "../components/PageHeader";
 
 type Filter = BreadcrumbFilter;
-
-// ---------------------------------------------------------------------------
-// Async-state primitives (loading / error) — Issue #28 part B.
-// ---------------------------------------------------------------------------
-
-/** Shimmering placeholder rows announced politely to screen readers. */
-function TableSkeleton({ label }: { label: string }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="rounded-md border p-4 space-y-2.5"
-      style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}
-    >
-      <span className="sr-only">{label}</span>
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-4 rounded animate-pulse"
-          aria-hidden="true"
-          style={{
-            width: `${94 - (i % 4) * 14}%`,
-            background: "var(--color-neutral-200)",
-            opacity: 1 - i * 0.12,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/** Error state with a working retry; text carries the meaning, colour accents. */
-function LoadError({
-  what,
-  message,
-  onRetry,
-}: {
-  what: string;
-  message?: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div
-      role="alert"
-      className="rounded-md border p-4"
-      style={{
-        borderColor: "var(--color-error)",
-        background: "var(--color-error-subtle)",
-        color: "var(--color-text)",
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="inline-block h-2.5 w-2.5 rounded-full"
-          style={{ background: "var(--color-error)" }}
-        />
-        <p className="text-sm font-semibold">Couldn&apos;t load {what}</p>
-      </div>
-      <p className="mt-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        {message ?? "The backend didn't respond. Check your connection and try again."}
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
-        style={{ background: "var(--color-error)", color: "#ffffff" }}
-      >
-        Try again
-      </button>
-    </div>
-  );
-}
 
 // Every lookup this page needs, fetched once so loading and error can be
 // aggregated into one skeleton / one retry banner.
@@ -300,27 +229,27 @@ export default function PortConfigView() {
   if (isError)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-2">Port Configuration View</h1>
+        <PageHeader title="Port Configuration View" />
         <LoadError what="network devices" onRetry={retryAll} />
       </div>
     );
   if (isLoading)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-2">Port Configuration View</h1>
+        <PageHeader title="Port Configuration View" />
         <TableSkeleton label="Loading network devices" />
       </div>
     );
   if (!devices || devices.length === 0)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-2">Port Configuration View</h1>
+        <PageHeader title="Port Configuration View" />
         <div
           role="status"
-          className="rounded-md border border-dashed p-6 max-w-lg"
-          style={{ borderColor: "var(--color-border)", color: "var(--color-text-secondary)" }}
+          className="rounded-md border border-dashed p-6 max-w-lg border border-border text-text-secondary"
+          
         >
-          <p className="font-medium" style={{ color: "var(--color-text)" }}>
+          <p className="font-medium text-text" >
             No network devices yet
           </p>
           <p className="mt-1 text-sm">
@@ -353,8 +282,8 @@ export default function PortConfigView() {
   return (
     <div>
       <div className="mb-4">
-        <h1 className="text-xl font-semibold">Port Configuration View</h1>
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+        <PageHeader title="Port Configuration View" />
+        <p className="text-sm text-text-secondary" >
           Each dot is a port. Click a dot to connect/view its cable; click the ⚙ to edit
           the port's own configuration.
         </p>
@@ -433,16 +362,16 @@ export default function PortConfigView() {
       {!hasDrillDownSelection ? (
         <p
           role="status"
-          className="rounded-md border border-dashed p-6 text-sm max-w-lg"
-          style={{ borderColor: "var(--color-border)", color: "var(--color-text-secondary)" }}
+          className="rounded-md border border-dashed p-6 text-sm max-w-lg border border-border text-text-secondary"
+          
         >
           Select a rack (or a specific network device) above to view its diagram.
         </p>
       ) : shown.length === 0 ? (
         <p
           role="status"
-          className="rounded-md border border-dashed p-6 text-sm max-w-lg"
-          style={{ borderColor: "var(--color-border)", color: "var(--color-text-secondary)" }}
+          className="rounded-md border border-dashed p-6 text-sm max-w-lg border border-border text-text-secondary"
+          
         >
           No network devices match the selected filters.
         </p>
@@ -462,8 +391,8 @@ export default function PortConfigView() {
             return (
               <div
                 key={d.id}
-                className="rounded-lg p-4"
-                style={{ border: "1px solid var(--color-border)", background: "var(--color-surface)", boxShadow: "var(--shadow-sm)" }}
+                className="rounded-lg p-4 border border-border bg-surface shadow-sm"
+                
               >
                 <div className="mb-2 text-[11px] text-slate-500">{breadcrumbFor(d) || "Unassigned location"}</div>
                 <PortConfigDiagramSVG

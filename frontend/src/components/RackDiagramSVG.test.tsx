@@ -36,8 +36,8 @@ describe("RackDiagramSVG", () => {
     expect(strokes).toContain(PORT_TYPE_HEX.copper);
     expect(strokes).toContain(PORT_TYPE_HEX.fiber);
     expect(strokes).toContain(PORT_TYPE_HEX.power);
-    // Unconnected dots are hollow (white fill), not solid.
-    circles.forEach((c) => expect(c.getAttribute("fill")).toBe("#ffffff"));
+    // Unconnected dots are hollow (the surface token fill), not solid.
+    circles.forEach((c) => expect(c.getAttribute("fill")).toBe("var(--color-surface)"));
   });
 
   // Phase 4 Req 20 — cabled ports render solid/filled with a halo ring, and
@@ -85,7 +85,7 @@ describe("RackDiagramSVG", () => {
     // Only ONE dot is solid-filled (eth0) even though two ports share
     // owner_id=1. Exclude the connected dot's halo ring (fill="none").
     const solidFills = circles.filter(
-      (c) => c.getAttribute("fill") !== "#ffffff" && c.getAttribute("fill") !== "none"
+      (c) => c.getAttribute("fill") !== "var(--color-surface)" && c.getAttribute("fill") !== "none"
     );
     expect(solidFills.length).toBe(1);
   });

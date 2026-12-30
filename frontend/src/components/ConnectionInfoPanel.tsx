@@ -78,7 +78,7 @@ export default function ConnectionInfoPanel({
   const swatch = (portType: string) => (
     <span
       className="inline-block w-2.5 h-2.5 rounded-full border border-slate-600"
-      style={{ backgroundColor: PORT_TYPE_HEX[portType?.toLowerCase()] ?? "#94a3b8" }}
+      style={{ backgroundColor: PORT_TYPE_HEX[portType?.toLowerCase()] ?? "var(--rack-port-unknown)" }}
     />
   );
 

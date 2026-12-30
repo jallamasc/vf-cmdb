@@ -29,8 +29,8 @@ interface Props {
 }
 
 const INPUT_CLASS =
-  "w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none " +
-  "focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 disabled:bg-slate-50";
+  "w-full border border-slate-300 rounded px-2 py-1 text-sm focus-visible:outline-none " +
+  "focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:border-blue-500 disabled:bg-slate-50";
 
 /** Render a stored value as the string an <input> should show. */
 function toInputValue(value: unknown): string {

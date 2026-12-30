@@ -64,7 +64,7 @@ export default function ConnectionDot({
         cx={cx}
         cy={cy}
         r={r}
-        fill={connected ? color : "#ffffff"}
+        fill={connected ? color : "var(--color-surface)"}
         stroke={color}
         strokeWidth={connected ? 0.5 : 1.5}
       />

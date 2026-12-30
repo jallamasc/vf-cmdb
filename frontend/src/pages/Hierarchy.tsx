@@ -19,6 +19,7 @@ import ThemeNamePicker from "../components/ThemeNamePicker";
 import { NAMING_MODE_VALUES } from "../lib/namingMode";
 import { useNamePreview } from "../lib/useNamePreview";
 import type { ColDef } from "ag-grid-community";
+import PageHeader from "../components/PageHeader";
 
 // ---------------------------------------------------------------------------
 // Small building blocks
@@ -29,7 +30,7 @@ function useList(slug: string) {
 
 const inputCls =
   "border border-border bg-surface rounded-md px-2 py-1.5 text-sm text-text w-full " +
-  "focus:outline-none focus:ring-2 focus:ring-primary-500/40 focus:border-primary-500 " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:border-primary-500 " +
   "disabled:bg-surface-raised focus-visible:outline-none";
 
 /**
@@ -413,7 +414,7 @@ export default function Hierarchy() {
 
   return (
     <div className="max-w-4xl">
-      <h1 className="text-xl font-semibold text-text mb-1">Physical Hierarchy</h1>
+      <PageHeader title="Physical Hierarchy" />
       <p className="text-sm text-text-secondary mb-4">
         Build the physical chain{" "}
         <b>Site → Datacenter → Floor → Room → Section → Rack</b> with inline
@@ -687,7 +688,7 @@ function NamePreviewCard({
       </div>
 
       {error && (
-        <p role="alert" className="text-xs text-error font-medium">
+        <p role="alert" className="text-xs text-error-text font-medium">
           Preview unavailable: {error}
         </p>
       )}

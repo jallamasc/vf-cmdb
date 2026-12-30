@@ -4,11 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import { api, Row } from "../api";
 import { roCol, fkCol, generatedCol, useLookups } from "../lib/columns";
+import PageHeader from "../components/PageHeader";
+import { LoadError } from "../components/StatusStates";
 
 const INPUT_CLASS =
   "w-full border border-border bg-surface rounded-md px-2 py-1 text-sm text-text " +
-  "focus:outline-none focus:ring-2 focus:ring-primary-500/40 focus:border-primary-500 " +
-  "disabled:bg-surface-raised focus-visible:outline-none";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:border-primary-500 " +
+  "disabled:bg-surface-raised";
 
 /**
  * Bug fix (round 4) — "On the details of the regions I can't add or modify
@@ -89,7 +91,7 @@ function OverviewField({
         <span aria-live="polite" className="text-[11px]">
           {status === "saved" && <span className="text-success font-medium">saved</span>}
           {status && status !== "saved" && (
-            <span role="alert" className="text-error font-medium">
+            <span role="alert" className="text-error-text font-medium">
               {status}
             </span>
           )}
@@ -145,27 +147,6 @@ function RegionSkeleton() {
   );
 }
 
-function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div
-      role="alert"
-      className="flex flex-col gap-3 border border-error bg-error-subtle rounded-md px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <p className="text-sm text-text">
-        <span className="font-semibold">Could not load this region.</span>{" "}
-        <span className="text-text-secondary">{message}</span>
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="shrink-0 rounded-md border border-error bg-surface px-3 py-1.5 text-sm font-medium text-text hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
-      >
-        Try again
-      </button>
-    </div>
-  );
-}
-
 /**
  * Naming-convention modifications (item 4) — a dedicated detail page for one
  * Region, reached by clicking its Full Name in the Regions grid
@@ -208,7 +189,8 @@ export default function RegionDetail() {
   if (isError) {
     return (
       <div>
-        <ErrorState
+        <LoadError
+          what="this region"
           message={(error as Error)?.message ?? "Unknown error"}
           onRetry={refetchRegion}
         />
@@ -260,14 +242,20 @@ export default function RegionDetail() {
         </Link>{" "}
         / Regions
       </nav>
-      <h1 className="text-xl font-semibold text-text mb-1">
-        {region.theme_name ? `${region.theme_name} — ` : ""}
-        {region.full_name}
-      </h1>
-      <p className="text-sm text-text-secondary mb-3">
-        Abbreviation <span className="font-mono">{String(region.abbreviation ?? "—")}</span>
-        {region.description ? ` — ${region.description}` : ""}
-      </p>
+      <PageHeader
+        title={
+          <>
+            {region.theme_name ? `${region.theme_name} — ` : ""}
+            {region.full_name}
+          </>
+        }
+        subtitle={
+          <>
+            Abbreviation <span className="font-mono">{String(region.abbreviation ?? "—")}</span>
+            {region.description ? ` — ${region.description}` : ""}
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
         <section className="border border-border rounded-lg p-4 bg-surface shadow-sm">

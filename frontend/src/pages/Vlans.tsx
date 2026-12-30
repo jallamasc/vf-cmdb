@@ -3,6 +3,8 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import { textCol, roCol, numCol, fkCol, selectCol, lookupLabel } from "../lib/columns";
 import { api } from "../api";
+import { LoadError, TableSkeleton } from "../components/StatusStates";
+import PageHeader from "../components/PageHeader";
 
 const ZONES = [
   "management",
@@ -17,79 +19,6 @@ const ZONES = [
   "public",
   "private",
 ];
-
-// ---------------------------------------------------------------------------
-// Async-state primitives (loading / error) — Issue #28 part B.
-// ---------------------------------------------------------------------------
-
-/** Shimmering placeholder rows announced politely to screen readers. */
-function TableSkeleton({ label }: { label: string }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="rounded-md border p-4 space-y-2.5"
-      style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}
-    >
-      <span className="sr-only">{label}</span>
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-4 rounded animate-pulse"
-          aria-hidden="true"
-          style={{
-            width: `${94 - (i % 4) * 14}%`,
-            background: "var(--color-neutral-200)",
-            opacity: 1 - i * 0.12,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/** Error state with a working retry; text carries the meaning, colour accents. */
-function LoadError({
-  what,
-  message,
-  onRetry,
-}: {
-  what: string;
-  message?: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div
-      role="alert"
-      className="rounded-md border p-4"
-      style={{
-        borderColor: "var(--color-error)",
-        background: "var(--color-error-subtle)",
-        color: "var(--color-text)",
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="inline-block h-2.5 w-2.5 rounded-full"
-          style={{ background: "var(--color-error)" }}
-        />
-        <p className="text-sm font-semibold">Couldn&apos;t load {what}</p>
-      </div>
-      <p className="mt-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        {message ?? "The backend didn't respond. Check your connection and try again."}
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
-        style={{ background: "var(--color-error)", color: "#ffffff" }}
-      >
-        Try again
-      </button>
-    </div>
-  );
-}
 
 /**
  * Same lookup batch as `useLookups`, but this page also needs the error +
@@ -140,14 +69,14 @@ export default function Vlans() {
   if (isError)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-3">VLANs</h1>
+        <PageHeader title="VLANs" />
         <LoadError what="VLANs" onRetry={retry} />
       </div>
     );
   if (isLoading)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-3">VLANs</h1>
+        <PageHeader title="VLANs" />
         <TableSkeleton label="Loading VLANs" />
       </div>
     );
@@ -170,20 +99,16 @@ export default function Vlans() {
       externalFilter={siteFilter === "" ? undefined : (row) => row.site_id === siteFilter}
       toolbarExtra={
         <label
-          className="text-sm flex items-center gap-1.5"
-          style={{ color: "var(--color-text-secondary)" }}
+          className="text-sm flex items-center gap-1.5 text-text-secondary"
+          
         >
           Site:
           <select
             aria-label="Filter by site"
             value={siteFilter}
             onChange={(e) => setSiteFilter(e.target.value === "" ? "" : Number(e.target.value))}
-            className="rounded px-2 py-1 text-sm"
-            style={{
-              border: "1px solid var(--color-border)",
-              background: "var(--color-surface)",
-              color: "var(--color-text)",
-            }}
+            className="rounded px-3 py-1.5 text-sm border border-border bg-surface text-text"
+            
           >
             <option value="">All sites</option>
             {sites.map((s) => (

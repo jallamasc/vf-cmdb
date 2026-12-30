@@ -47,7 +47,7 @@ describe("PatchPanelDiagramSVG", () => {
     // the other 2 unconnected ports = 1 hollow circle each. Total = 4.
     expect(circles.length).toBe(4);
     const solid = circles.filter(
-      (c) => c.getAttribute("fill") !== "#ffffff" && c.getAttribute("fill") !== "none"
+      (c) => c.getAttribute("fill") !== "var(--color-surface)" && c.getAttribute("fill") !== "none"
     );
     expect(solid.length).toBe(1);
   });

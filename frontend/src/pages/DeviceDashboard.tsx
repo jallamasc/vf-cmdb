@@ -39,6 +39,7 @@ import {
   generatedCol,
 } from "../lib/columns";
 import { DEVICE_SCHEMAS } from "../lib/deviceSchema";
+import { LoadError } from "../components/StatusStates";
 
 /** Tab keys that are not backend relations. */
 const OVERVIEW = "overview";
@@ -84,28 +85,6 @@ function LoadingBlock({ label }: { label: string }) {
         <div className="vf-skeleton h-8 w-64 rounded-md" />
         <div className="vf-skeleton h-40 w-full rounded-lg border border-border" />
       </div>
-    </div>
-  );
-}
-
-/** Error state with a Retry button — every failure has a way forward. */
-function ErrorBlock({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div
-      role="alert"
-      className="flex flex-col gap-3 border border-error bg-error-subtle rounded-md px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <p className="text-sm text-text">
-        <span className="font-semibold">Something failed to load.</span>{" "}
-        <span className="text-text-secondary">{message}</span>
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className={`shrink-0 border border-error bg-surface px-3 py-1.5 text-sm font-medium text-text hover:bg-surface-raised ${FOCUS_RING}`}
-      >
-        Try again
-      </button>
     </div>
   );
 }
@@ -183,8 +162,9 @@ function RelatedGrid({
 
   if (isError) {
     return (
-      <ErrorBlock
-        message={`Failed to load ${title}: ${friendlyError((error as Error)?.message ?? "")}`}
+      <LoadError
+        what={title}
+        message={friendlyError((error as Error)?.message ?? "")}
         onRetry={() => qc.refetchQueries({ queryKey })}
       />
     );
@@ -519,8 +499,9 @@ function ChangelogTab({ detail }: { detail: DeviceDetail }) {
   if (isLoading) return <LoadingBlock label="Loading changelog…" />;
   if (isError) {
     return (
-      <ErrorBlock
-        message={`Failed to load the changelog: ${friendlyError((error as Error)?.message ?? "")}`}
+      <LoadError
+        what="the changelog"
+        message={friendlyError((error as Error)?.message ?? "")}
         onRetry={() => qc.refetchQueries({ queryKey })}
       />
     );
@@ -750,7 +731,8 @@ export default function DeviceDashboard() {
   if (isError || !data) {
     return (
       <div className="space-y-3">
-        <ErrorBlock
+        <LoadError
+          what="this device"
           message={friendlyError((error as Error)?.message ?? "Device not found")}
           onRetry={() =>
             qc.refetchQueries({ queryKey: ["device", type, deviceId] })

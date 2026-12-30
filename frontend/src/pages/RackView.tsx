@@ -2,11 +2,13 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, Row } from "../api";
-import RackDiagramSVG, { PORT_TYPE_HEX, RackPort } from "../components/RackDiagramSVG";
+import RackDiagramSVG, { PORT_TYPE_HEX, TYPE_HEX, RackPort } from "../components/RackDiagramSVG";
 import ConnectPanel from "../components/ConnectPanel";
 import ConnectionInfoPanel from "../components/ConnectionInfoPanel";
 import BreadcrumbNav, { ALL, BreadcrumbFilter } from "../components/BreadcrumbNav";
 import RackSlotEditor from "../components/RackSlotEditor";
+import { LoadError, EmptyState } from "../components/StatusStates";
+import PageHeader from "../components/PageHeader";
 import { CableRow, ConnectionResolution, interfacePortType } from "../lib/connections";
 
 // Device resources whose ports we resolve into the back-face view. Maps the
@@ -22,18 +24,16 @@ const PORT_OWNER_RESOURCES = [
   "generic-entities",
 ] as const;
 
-// Tailwind classes for the legend swatches (kept in sync with TYPE_HEX).
-const TYPE_COLORS: Record<string, string> = {
-  server: "bg-blue-200 border-blue-400",
-  switch: "bg-emerald-200 border-emerald-400",
-  router: "bg-teal-200 border-teal-400",
-  firewall: "bg-rose-200 border-rose-400",
-  pdu: "bg-amber-200 border-amber-400",
-  ups: "bg-orange-200 border-orange-400",
-  patchpanel: "bg-violet-200 border-violet-400",
-  storage: "bg-cyan-200 border-cyan-400",
-  generic: "bg-purple-200 border-purple-400",
-};
+// Legend swatch classes, DERIVED from RackDiagramSVG's palette (issue #64):
+// one class per palette key, both sides colouring from the same --rack-*
+// tokens, so the legend and the diagram can never silently desync again.
+const TYPE_COLORS: Record<string, string> = Object.fromEntries(
+  Object.keys(TYPE_HEX).map((k) => [k, `vf-rack-swatch vf-rack-swatch-${k}`])
+);
+// Same for the back-face port-type dots.
+const PORT_COLORS: Record<string, string> = Object.fromEntries(
+  Object.keys(PORT_TYPE_HEX).map((k) => [k, `vf-rack-port-swatch vf-rack-port-swatch-${k}`])
+);
 
 type Filter = BreadcrumbFilter;
 
@@ -448,14 +448,14 @@ export default function RackView() {
   if (isLoading)
     return (
       <div>
-        <h1 className="text-xl font-semibold text-text">Rack Elevation View</h1>
+        <PageHeader title="Rack Elevation View" />
         <div role="status" aria-live="polite" className="mt-4">
           <span className="sr-only">Loading racks…</span>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {Array.from({ length: 3 }).map((_, i) => (
               <div
                 key={i}
-                className="vf-skeleton rounded-lg border border-border h-96"
+                className="vf-skeleton-card h-96"
               />
             ))}
           </div>
@@ -465,44 +465,35 @@ export default function RackView() {
   if (isError)
     return (
       <div>
-        <h1 className="text-xl font-semibold text-text">Rack Elevation View</h1>
-        <div
-          role="alert"
-          className="mt-4 flex flex-col gap-3 border border-error bg-error-subtle rounded-md px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p className="text-sm text-text">
-            <span className="font-semibold">Could not load the racks.</span>{" "}
-            <span className="text-text-secondary">
-              {(error as Error)?.message ?? "Unknown error"}
-            </span>
-          </p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="shrink-0 rounded-md border border-error bg-surface px-3 py-1.5 text-sm font-medium text-text hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
-          >
-            Try again
-          </button>
+        <PageHeader title="Rack Elevation View" />
+        <div className="mt-4">
+          <LoadError
+            what="the racks"
+            message={(error as Error)?.message ?? "Unknown error"}
+            onRetry={() => refetch()}
+          />
         </div>
       </div>
     );
   if (!racks || racks.length === 0)
     return (
       <div>
-        <h1 className="text-xl font-semibold text-text mb-2">Rack Elevation View</h1>
-        <div className="vf-empty-state border border-dashed border-border rounded-lg">
-          <p className="text-sm font-medium">No racks defined yet.</p>
-          <p className="text-xs mt-1 max-w-md">
-            A rack sits in the physical hierarchy — create one on the{" "}
-            <Link
-              to="/hierarchy"
-              className="text-primary-700 underline decoration-transparent hover:decoration-current font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
-            >
-              Physical Hierarchy
-            </Link>{" "}
-            page, then it will appear here.
-          </p>
-        </div>
+        <PageHeader title="Rack Elevation View" />
+        <EmptyState
+          title="No racks defined yet."
+          description={
+            <>
+              A rack sits in the physical hierarchy — create one on the{" "}
+              <Link
+                to="/hierarchy"
+                className="text-primary-700 underline decoration-transparent hover:decoration-current font-medium"
+              >
+                Physical Hierarchy
+              </Link>{" "}
+              page, then it will appear here.
+            </>
+          }
+        />
       </div>
     );
 
@@ -541,9 +532,11 @@ export default function RackView() {
   return (
     <div>
       <div className="mb-4 flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-xl font-semibold text-text">Rack Elevation View</h1>
-          <p className="text-sm text-text-secondary">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold text-text leading-tight">
+            Rack Elevation View
+          </h1>
+          <p className="text-sm text-text-secondary mt-1">
             {face === "front"
               ? "Front elevation of each rack, unit by unit. Colour indicates device type."
               : "Back of rack. Coloured dots are ports (blue=copper, orange=fiber, yellow=power). Click a port to connect it."}
@@ -638,36 +631,30 @@ export default function RackView() {
       </p>
 
       {/* Legend — device types (front) or port types (back). The swatch
-          colours come from RackDiagramSVG's own palettes (shared component,
-          outside this crew's file set) so the legend always matches what the
+          colours are DERIVED from RackDiagramSVG's own palettes (one class per
+          palette key, issue #64), so the legend always matches what the
           diagram actually paints. */}
       <div className="flex flex-wrap gap-3 mb-5 text-xs" aria-label="Colour legend">
         {face === "front"
           ? Object.entries(TYPE_COLORS).map(([k, c]) => (
               <span key={k} className="flex items-center gap-1 text-text-secondary">
-                <span className={`inline-block w-3 h-3 rounded border ${c}`} aria-hidden="true" />
+                <span className={c} aria-hidden="true" />
                 {k}
               </span>
             ))
-          : Object.entries(PORT_TYPE_HEX).map(([k, hex]) => (
+          : Object.entries(PORT_COLORS).map(([k, c]) => (
               <span key={k} className="flex items-center gap-1 text-text-secondary">
-                <span
-                  className="inline-block w-3 h-3 rounded-full border border-neutral-700"
-                  style={{ backgroundColor: hex }}
-                  aria-hidden="true"
-                />
+                <span className={c} aria-hidden="true" />
                 {k}
               </span>
             ))}
       </div>
 
       {shown.length === 0 ? (
-        <div className="vf-empty-state border border-dashed border-border rounded-lg">
-          <p className="text-sm font-medium">No racks match the selected filters.</p>
-          <p className="text-xs mt-1">
-            Reset the Site / Datacenter / Floor / Rack levels above to widen the view.
-          </p>
-        </div>
+        <EmptyState
+          title="No racks match the selected filters."
+          description="Reset the Site / Datacenter / Floor / Rack levels above to widen the view."
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {shown.map((r) => (

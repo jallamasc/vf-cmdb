@@ -373,7 +373,7 @@ function CreateWithIpForm({ entityType }: { entityType: Row }) {
         <p
           role={statusIsError ? "alert" : "status"}
           aria-live="polite"
-          className={`text-xs ${statusIsError ? "text-error font-medium" : "text-text-secondary"}`}
+          className={`text-xs ${statusIsError ? "text-error-text font-medium" : "text-text-secondary"}`}
         >
           {status}
         </p>
@@ -486,7 +486,7 @@ export default function GenericEntityView() {
           onClick={() => refetchTypes()}
           className="shrink-0 px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-raised"
         >
-          Retry
+          Try again
         </button>
       </div>
     );

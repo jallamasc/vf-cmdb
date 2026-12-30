@@ -2,8 +2,9 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQueryClient, useQueries } from "@tanstack/react-query";
 import EntityGrid from "../components/EntityGrid";
 import { api, Row } from "../api";
-import {
-  textCol,
+import { LoadError, TableSkeleton } from "../components/StatusStates";
+import PageHeader from "../components/PageHeader";
+import {  textCol,
   roCol,
   numCol,
   fkCol,
@@ -30,79 +31,6 @@ import {
  * SAME row) — suggesting one address never touches or assumes anything
  * about the other.
  */
-
-// ---------------------------------------------------------------------------
-// Async-state primitives (loading / error) — Issue #28 part B.
-// ---------------------------------------------------------------------------
-
-/** Shimmering placeholder rows announced politely to screen readers. */
-function TableSkeleton({ label }: { label: string }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="rounded-md border p-4 space-y-2.5"
-      style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}
-    >
-      <span className="sr-only">{label}</span>
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-4 rounded animate-pulse"
-          aria-hidden="true"
-          style={{
-            width: `${94 - (i % 4) * 14}%`,
-            background: "var(--color-neutral-200)",
-            opacity: 1 - i * 0.12,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/** Error state with a working retry; text carries the meaning, colour accents. */
-function LoadError({
-  what,
-  message,
-  onRetry,
-}: {
-  what: string;
-  message?: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div
-      role="alert"
-      className="rounded-md border p-4"
-      style={{
-        borderColor: "var(--color-error)",
-        background: "var(--color-error-subtle)",
-        color: "var(--color-text)",
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="inline-block h-2.5 w-2.5 rounded-full"
-          style={{ background: "var(--color-error)" }}
-        />
-        <p className="text-sm font-semibold">Couldn&apos;t load {what}</p>
-      </div>
-      <p className="mt-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        {message ?? "The backend didn't respond. Check your connection and try again."}
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 rounded px-3 py-1.5 text-sm font-medium hover:opacity-90"
-        style={{ background: "var(--color-error)", color: "#ffffff" }}
-      >
-        Try again
-      </button>
-    </div>
-  );
-}
 
 /**
  * Same lookup batch as `useLookups`, but this page also needs the error +
@@ -164,8 +92,8 @@ function SuggestIpPanel({
 
   return (
     <div
-      className="px-3 py-2 rounded flex items-center gap-2 flex-wrap"
-      style={{ border: "1px solid var(--color-border)", background: "var(--color-surface-raised)" }}
+      className="px-3 py-2 rounded flex items-center gap-2 flex-wrap border border-border bg-surface-raised"
+      
     >
       <button
         type="button"
@@ -174,12 +102,8 @@ function SuggestIpPanel({
           suggestV4.mutate();
         }}
         disabled={suggestV4.isPending || !row.subnet_ipv4_id}
-        className="px-2.5 py-1 text-sm rounded disabled:opacity-50"
-        style={{
-          border: "1px solid var(--color-border)",
-          background: "var(--color-surface)",
-          color: "var(--color-text)",
-        }}
+        className="px-2.5 py-1 text-sm rounded disabled:opacity-50 border border-border bg-surface text-text"
+        
         title={row.subnet_ipv4_id ? undefined : "Pick an IPv4 Subnet on this row first"}
       >
         {suggestV4.isPending ? "Looking up…" : "Suggest next free IPv4"}
@@ -191,12 +115,8 @@ function SuggestIpPanel({
           suggestV6.mutate();
         }}
         disabled={suggestV6.isPending || !row.subnet_ipv6_id}
-        className="px-2.5 py-1 text-sm rounded disabled:opacity-50"
-        style={{
-          border: "1px solid var(--color-border)",
-          background: "var(--color-surface)",
-          color: "var(--color-text)",
-        }}
+        className="px-2.5 py-1 text-sm rounded disabled:opacity-50 border border-border bg-surface text-text"
+        
         title={row.subnet_ipv6_id ? undefined : "Pick an IPv6 Subnet on this row first"}
       >
         {suggestV6.isPending ? "Looking up…" : "Suggest next free IPv6"}
@@ -256,14 +176,14 @@ export default function IpAssignments() {
   if (isError)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-3">IP Assignments</h1>
+        <PageHeader title="IP Assignments" />
         <LoadError what="IP assignments" onRetry={retry} />
       </div>
     );
   if (isLoading)
     return (
       <div>
-        <h1 className="text-xl font-semibold mb-3">IP Assignments</h1>
+        <PageHeader title="IP Assignments" />
         <TableSkeleton label="Loading IP assignments" />
       </div>
     );
@@ -283,8 +203,8 @@ export default function IpAssignments() {
           />
         ) : (
           <div
-            className="px-3 py-2 rounded text-sm border border-dashed"
-            style={{ borderColor: "var(--color-border)", color: "var(--color-text-muted)" }}
+            className="px-3 py-2 rounded text-sm border border-dashed border border-border text-text-muted"
+            
           >
             Select a row below to suggest its next free IPv4/IPv6 address.
           </div>

@@ -48,6 +48,10 @@ export default {
         "success-subtle": "var(--color-success-subtle)",
         "warning-subtle": "var(--color-warning-subtle)",
         "error-subtle": "var(--color-error-subtle)",
+        "error-text": "var(--color-error-text)",
+        "error-strong": "var(--color-error-strong)",
+        "error-strong-hover": "var(--color-error-strong-hover)",
+        "success-text": "var(--color-success-text)",
         "info-subtle": "var(--color-info-subtle)",
       },
       spacing: {

@@ -10,6 +10,7 @@ import { textCol, roCol, numCol, selectCol, flagCol, iconCol } from "../lib/colu
 import { regionAbbreviationsForCountry, countriesForRegion } from "../lib/regionGeo";
 import OsNameEditor from "../components/OsNameEditor";
 import { familyLabelByVersionId, latestNPerFamily } from "../lib/osVersionGrouping";
+import PageHeader from "../components/PageHeader";
 
 // Naming-convention modifications (item 4) — link into the dedicated
 // per-region detail page (`RegionDetail.tsx`), the same "read-only + Link"
@@ -317,7 +318,7 @@ export default function Naming() {
 
   return (
     <div className="flex flex-col h-full">
-      <h1 className="text-xl font-semibold mb-1">Naming Conventions</h1>
+      <PageHeader title="Naming Conventions" />
       <p className="text-sm text-text-secondary mb-3">
         The abbreviation → full-name dictionaries that drive every
         auto-generated name. Editing an abbreviation changes how new names are

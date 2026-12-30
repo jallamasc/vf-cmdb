@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, Row } from "../api";
+import PageHeader from "../components/PageHeader";
 
 /**
  * Issue #28 part C — the changelog as an audit trail: who/what/when first,
@@ -76,7 +77,7 @@ export default function Changelog() {
 
   return (
     <div className="flex flex-col h-full">
-      <h1 className="text-xl font-semibold mb-1">Changelog</h1>
+      <PageHeader title="Changelog" />
       <p className="text-sm text-text-secondary mb-3">
         Every create, update and delete is recorded automatically, including
         changes pushed in by Ansible fact collection.{" "}

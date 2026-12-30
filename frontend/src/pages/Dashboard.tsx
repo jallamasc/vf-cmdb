@@ -1,6 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
+import PageHeader from "../components/PageHeader";
+import { LoadError } from "../components/StatusStates";
 
 const LABELS: Record<string, string> = {
   sites: "Sites",
@@ -79,27 +81,6 @@ export function tableToRoute(tableName: string, recordId: number): string | null
 const CARD_FOCUS =
   "rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2";
 
-function ErrorBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div
-      role="alert"
-      className="flex flex-col gap-3 border border-error bg-error-subtle rounded-md px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <p className="text-sm text-text">
-        <span className="font-semibold">Could not load the dashboard.</span>{" "}
-        <span className="text-text-secondary">{message}</span>
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="shrink-0 rounded-md border border-error bg-surface px-3 py-1.5 text-sm font-medium text-text hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
-      >
-        Try again
-      </button>
-    </div>
-  );
-}
-
 /** Skeleton that mirrors the real page: count cards first, then table rows. */
 function DashboardSkeleton() {
   return (
@@ -129,7 +110,7 @@ export default function Dashboard() {
   if (isLoading) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold text-text mb-1">Dashboard</h1>
+        <PageHeader title="Dashboard" />
         <p className="text-sm text-text-secondary mb-6">
           Virtualfactor infrastructure at a glance.
         </p>
@@ -140,11 +121,15 @@ export default function Dashboard() {
   if (isError) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold text-text mb-1">Dashboard</h1>
+        <PageHeader title="Dashboard" />
         <p className="text-sm text-text-secondary mb-6">
           Virtualfactor infrastructure at a glance.
         </p>
-        <ErrorBanner message={(error as Error).message} onRetry={() => refetch()} />
+        <LoadError
+          what="the dashboard"
+          message={(error as Error).message}
+          onRetry={() => refetch()}
+        />
       </div>
     );
   }
@@ -154,7 +139,7 @@ export default function Dashboard() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-text mb-1">Dashboard</h1>
+      <PageHeader title="Dashboard" />
       <p className="text-sm text-text-secondary mb-6">
         Virtualfactor infrastructure at a glance.
       </p>

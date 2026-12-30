@@ -12,14 +12,15 @@ function renderDot(ui: React.ReactElement) {
 }
 
 describe("ConnectionDot", () => {
-  it("renders hollow (white fill, thick coloured stroke) when unconnected", () => {
+  it("renders hollow (surface fill, thick coloured stroke) when unconnected", () => {
     const { container } = renderDot(
       <ConnectionDot cx={10} cy={10} portType="copper" connected={false} />
     );
     const circle = container.querySelector("circle");
     expect(circle).toBeTruthy();
-    expect(circle!.getAttribute("fill")).toBe("#ffffff");
     expect(circle!.getAttribute("stroke")).toBe(PORT_TYPE_HEX.copper);
+    // Issue #64 — the hollow fill is the surface token, not a raw hex.
+    expect(circle!.getAttribute("fill")).toBe("var(--color-surface)");
     // Only one circle — no halo ring when unconnected.
     expect(container.querySelectorAll("circle").length).toBe(1);
   });
@@ -34,12 +35,15 @@ describe("ConnectionDot", () => {
     expect(dot.getAttribute("fill")).toBe(PORT_TYPE_HEX.fiber);
   });
 
-  it("colours by port type, falling back to slate for an unknown type", () => {
+  it("colours by port type, falling back to the unknown-port token for an unknown type", () => {
     const { container } = renderDot(
       <ConnectionDot cx={10} cy={10} portType="mystery" connected={false} />
     );
     const circle = container.querySelector("circle");
-    expect(circle!.getAttribute("stroke")).toBe("#94a3b8");
+    // Issue #64 — the fallback moved from a hardcoded hex to the same
+    // --rack-port-unknown token the rack legend and diagram use; the dot
+    // colours from that token rather than a literal that could desync.
+    expect(circle!.getAttribute("stroke")).toBe("var(--rack-port-unknown)");
   });
 
   it("fires onClick when clicked", () => {

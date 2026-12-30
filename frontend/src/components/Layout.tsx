@@ -138,7 +138,7 @@ export default function Layout() {
     <div className="flex h-full min-h-screen bg-background text-text">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-primary-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-2 focus-visible:top-2 focus-visible:z-50 focus-visible:rounded-md focus-visible:bg-primary-600 focus-visible:px-3 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:text-white focus-visible:ring-2 focus-visible:ring-primary-400"
       >
         Skip to main content
       </a>
@@ -274,7 +274,7 @@ export default function Layout() {
                   type="search"
                   aria-label="Global search (placeholder)"
                   placeholder="Search… (placeholder)"
-                  className="pl-9 pr-3 py-1.5 w-64 rounded-md border border-border bg-surface-raised text-sm placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  className="pl-9 pr-3 py-1.5 w-64 rounded-md border border-border bg-surface-raised text-sm placeholder-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent"
                   disabled
                 />
               </div>

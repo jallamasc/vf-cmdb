@@ -3,6 +3,7 @@ import EntityGrid from "../components/EntityGrid";
 import type { RequiredField } from "../components/EntityGrid";
 import { textCol, roCol, flagCol, selectCol, boolCol, iconCol } from "../lib/columns";
 import { STORAGE_KIND_VALUES } from "../lib/fieldTypes";
+import PageHeader from "../components/PageHeader";
 
 interface RefTable {
   slug: string;
@@ -141,7 +142,7 @@ export default function ReferenceData() {
 
   return (
     <div className="flex flex-col h-full">
-      <h1 className="text-xl font-semibold mb-1">Reference Data</h1>
+      <PageHeader title="Reference Data" />
       <p className="text-sm text-text-secondary mb-3">
         Non-naming reference lists (addresses and similar). These are kept
         separate from <span className="font-medium">Naming Conventions</span>{" "}

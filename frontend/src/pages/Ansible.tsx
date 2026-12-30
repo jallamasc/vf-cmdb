@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
+import PageHeader from "../components/PageHeader";
 
 /**
  * Issue #28 part C — the dynamic inventory reads as an operator's tool:
@@ -55,7 +56,7 @@ export default function Ansible() {
     <div className="flex flex-col h-full">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h1 className="text-xl font-semibold">Ansible Dynamic Inventory</h1>
+          <PageHeader title="Ansible Dynamic Inventory" />
           <p className="text-sm text-text-secondary">
             Live inventory in Ansible's JSON format, grouped by role, site, OS
             and type. The <code className="font-mono text-xs bg-neutral-100 px-1 rounded">cmdb_inventory.py</code>{" "}

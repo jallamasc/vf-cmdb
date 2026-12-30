@@ -42,7 +42,7 @@
   block:
     - name: Write the netplan configuration for this host
       ansible.builtin.copy:
-        path: /etc/netplan/60-vf-provision.yaml
+        dest: /etc/netplan/60-vf-provision.yaml
         owner: root
         group: root
         mode: "0600"

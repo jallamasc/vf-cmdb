@@ -27,17 +27,17 @@
 # No credentials live in this repo or the CMDB: SSH keys for the run are the
 # operator's (inventory), and any service credentials on the provisioned host
 # are Bitwarden references handled later (ADR-003 §trust model, ADR ops rule).
----
+
 - name: Finish the freshly-netbooted host's base OS
   hosts: provision
   become: true
   gather_facts: true
   roles:
-    - role: ubuntu-base
+    - role: ubuntu_base
 
 - name: Register the host back into the CMDB
   hosts: provision
   become: false
   gather_facts: true
   roles:
-    - role: register-cmdb
+    - role: register_cmdb

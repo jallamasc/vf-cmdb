@@ -1,0 +1,9 @@
+# ansible-lint config for deploy/ansible (issue #24 slice C).
+#
+# var-naming[no-role-prefix] is skipped deliberately: the cmdb_* / provision_*
+# inputs (cmdb_hostname, provision_ip, cmdb_api_url, ...) are deliberately
+# defined in ROLE DEFAULTS, not prefixed per role, because ubuntu_base and
+# register_cmdb share the same playbook-level inputs and role defaults are the
+# layer inventory vars and `-e` can always override.
+skip_list:
+  - var-naming[no-role-prefix]

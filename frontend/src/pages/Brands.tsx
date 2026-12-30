@@ -8,7 +8,11 @@
 //   so in plain words instead of implying a distinction it cannot show.
 // * There is NO retirement-shaped field either (no active/retired/status
 //   column, unlike `unique-claims`). Retiring a brand is therefore a plain
-//   delete through the generic endpoint — always changelog-logged.
+//   delete through the generic endpoint — always changelog-logged. The
+//   backend has no IntegrityError handler on that path, so deleting a brand
+//   still referenced by a device's brand_id fails at commit with a bare 500
+//   ("Internal Server Error" in the grid's toast) — the page copy says so
+//   instead of promising an actionable error the API does not give.
 // * The list is seed-time only: `seed.py` upserts the curated list on every
 //   re-seed, and there is no brand "sync now" endpoint (the one sync endpoint
 //   in the backend, `/os-data/sync`, is OS families/versions, not brands).
@@ -67,8 +71,9 @@ export default function Brands() {
     <div className="flex flex-col h-full">
       <p className="text-sm text-text-secondary mb-3">
         Manufacturer brands referenced by Physical Servers, Network Devices,
-        Workstations and their naming prefixes. Every entry here is part of
-        the curated list — the brands table records{" "}
+        Workstations and their naming prefixes. Some rows come from the
+        curated seed list and some were added by hand on this page — the
+        brands table records{" "}
         <span className="font-medium">no curated-vs-seed marker</span>, so
         seeded and hand-added entries look exactly alike.{" "}
         <span className="font-medium">
@@ -78,7 +83,10 @@ export default function Brands() {
         "sync now" for brands; this page is the maintenance surface. The
         schema has no retired/active field either, so retiring a brand means
         deleting it ("Delete selected") — every delete is written to the
-        changelog.
+        changelog. A brand still referenced by a device's brand_id{" "}
+        <span className="font-medium">cannot be deleted</span> — remove the
+        device reference first; the backend has no handler for that case and
+        the delete just fails with a bare “Internal Server Error” toast.
       </p>
       <EntityGrid
         resource={RESOURCE}

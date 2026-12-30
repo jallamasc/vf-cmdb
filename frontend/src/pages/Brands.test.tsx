@@ -1,7 +1,7 @@
 // Issue #78 — Brands management surface. AgGridReact is mocked (the same
 // approach EntityGrid.test.tsx uses) so the tests exercise Brands.tsx through
 // the REAL EntityGrid while asserting api.* calls directly.
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -9,6 +9,8 @@ import Brands from "./Brands";
 import { api } from "../api";
 
 let latestGridProps: any = null;
+// Rows the mocked grid reports as "selected" — set per test (default: none).
+let mockSelectedRows: any[] = [];
 
 vi.mock("ag-grid-react", () => ({
   AgGridReact: React.forwardRef((props: any, ref: any) => {
@@ -16,7 +18,7 @@ vi.mock("ag-grid-react", () => ({
     React.useImperativeHandle(ref, () => ({
       api: {
         getEditingCells: () => [],
-        getSelectedRows: () => [],
+        getSelectedRows: () => mockSelectedRows,
         autoSizeAllColumns: () => {},
         onFilterChanged: () => {},
         getRowNode: () => undefined,
@@ -49,6 +51,14 @@ describe("Brands (issue #78)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     latestGridProps = null;
+    mockSelectedRows = [];
+    // EntityGrid's delete path goes through window.confirm — auto-confirm so
+    // the mutation (and api.remove) is actually reached.
+    vi.stubGlobal("confirm", vi.fn(() => true));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("renders and fetches the brands resource through api.list", async () => {
@@ -82,6 +92,10 @@ describe("Brands (issue #78)", () => {
       expect(screen.getByText(/seed-time only/)).toBeTruthy()
     );
     expect(screen.getByText(/no curated-vs-seed marker/)).toBeTruthy();
+    // The delete path is described honestly: referenced brands fail with a
+    // bare "Internal Server Error", not an actionable message.
+    expect(screen.getByText(/Internal Server Error/)).toBeTruthy();
+    expect(screen.getByText(/remove the device reference first/)).toBeTruthy();
   });
 
   it("creates a brand through api.create when “+ Add row” is clicked", async () => {
@@ -95,6 +109,23 @@ describe("Brands (issue #78)", () => {
     const [resource, payload] = (api.create as any).mock.calls[0];
     expect(resource).toBe("brands");
     expect(payload.full_name).toMatch(/^New brand /);
+  });
+
+  // The retire path rests on delete — drive "Delete selected" with a row
+  // selected and assert the real endpoint call the page's only delete
+  // mechanism makes (via EntityGrid's delete mutation).
+  it("deletes a selected brand through api.remove", async () => {
+    (api.list as any).mockResolvedValue([
+      { id: 1, full_name: "Dell", abbreviation: "de", max_length: null, description: null },
+    ]);
+    wrap(<Brands />);
+    await waitFor(() => expect(latestGridProps?.rowData).toHaveLength(1));
+    mockSelectedRows = [
+      { id: 1, full_name: "Dell", abbreviation: "de", max_length: null, description: null },
+    ];
+    fireEvent.click(screen.getByText("Delete selected"));
+    await waitFor(() => expect(api.remove).toHaveBeenCalledTimes(1));
+    expect((api.remove as any).mock.calls[0]).toEqual(["brands", 1]);
   });
 
   it("saves an inline edit through api.update", async () => {

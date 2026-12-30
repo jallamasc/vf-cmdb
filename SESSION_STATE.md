@@ -1,11 +1,33 @@
 # Virtualfactor IT CMDB - Session State
 ## Living Document - Read on Every Interaction
 
-**Last Updated**: 2026-12-29 (wave 1 of the parallel-delivery program)
-**Project Phase**: Post-Phase-6. Wave 1 of the ticket-per-branch delivery program landed — see the 2026-12-29 section immediately below.
-**Status**: ✅ Phases 1-5 shipped and stable. Phase 6 fully implemented, tested, and verified. `deploy-and-auto-update` shipped.
+**Last Updated**: 2026-12-30 (waves 2–8 of the parallel-delivery program)
+**Project Phase**: Post-Phase-6. The ticket-per-branch program is complete: 27 PRs squash-merged to `master` (`912d57d`), every Wave 1 criterion met, CI green on every PR.
+**Status**: ✅ Phases 1-5 shipped and stable. Phase 6 fully implemented, tested, and verified. `deploy-and-auto-update` shipped. Wave 1 closed: #23, #25-#35, #38, #40, #48, #53-#55, #60-#63, #66-#67 (tracked), #69-#70, #75-#78.
 
-**Work organization (2026-12-28)**: how work is filed is now written down in `docs/WORKFLOW.md` — Project (Hermes `vf-cmdb` + kanban board `vf-cmdb`) → Ticket (GitHub issue `#N`) → Spec/ADR → Branch `feature/<N>-<slug>` → Worktree `.worktrees/<N>-<slug>` → Thread `vf-cmdb: #<N> <slug>`. Open tickets: **#23** ADR-002 migration 0038, **#24** PXE/UEFI provisioning. Stale feature branches archived under `archive/*`; `main` archived as `archive/main-initial`. The backlog registry below (`.kiro/specs/backlog/tasks.md`) is unchanged — open an issue when an item is picked up.
+**Work organization (2026-12-28, revised 2026-12-30)**: how work is filed is written down in `docs/WORKFLOW.md` — Project (Hermes `vf-cmdb` + kanban board `vf-cmdb`) → Ticket (GitHub issue `#N`) → Spec/ADR → Branch `feature/<N>-<slug>` → Worktree `.worktrees/<N>-<slug>` → PR → triple check → CI → squash-merge. **Deviation from the documented thread row, recorded deliberately:** the whole program ran as expert *crews* (subagents on the pinned cheap tier) driven from one orchestrating session rather than as one Hermes thread per ticket — that is what the parallelism/autonomy/offload rule asks for in practice, and it produced the same artefacts (issue → branch → worktree → PR → recorded sign-off). Open a per-ticket thread instead when a packet needs a long-lived human dialogue. Crew cost policy lives in `docs/WORKFLOW.md` ("Agent cost policy"). Backlog registry: `.kiro/specs/backlog/tasks.md`.
+
+---
+
+## 🆕 (2026-12-30, waves 2–8): the ticket-per-branch program completed
+
+Every packet went issue → branch → worktree → expert crew → independent triple check → fix rounds → closing lens → CI → squash-merge. Runs 2–8 added 23 more PRs on top of wave 1's four, all on the pinned cheap delegation tier (`z-ai/glm-5.3-flash`) with CI as the gate.
+
+| Wave | Packets | PRs |
+|------|---------|-----|
+| 2 | #30 bulk import · #31 topology · #32 alerts · #35 backup automation | #44–#47 |
+| 3 | #29 exports (CSV/XLSX) · #33 multi-site · #40 hardening follow-ups · #48 import false-duplicate | #49–#52 |
+| 4 | #28a/#28b/#28c redesigns · #53/#54/#55 review follow-ups | #56–#59 |
+| 5 | #64 central design-consistency pass · #62 import preview/apply parity | #65–#66 |
+| 6 | #60 ADR-002 kernel surfaces (+#75) · #61 routes/relations + #63 test dispatch · #70 PDF export · #69 grid dark theme | #71–#74 |
+| 7 | #76 shell controls (real theme toggle, no dead search) · #78 brands surface | #79–#80 |
+| — | #28 acceptance screenshots (from the running app) | #77 |
+
+**Defects the reviews caught that no test did** (each fixed and re-verified): alert dispatch racing the commit; alert bodies interpolating raw values; unbounded topology edge queries; CSV/XLSX **formula injection**; an `EntityGrid` cache-key regression that hid inline edits in every grid; a request-body-cap bypass via `Transfer-Encoding` + a lying `Content-Length`; a 413 with no security headers; a migration downgrade that stamped a revision it never applied; **the alert-rules grid corrupting its own JSONB arrays and boolean column** (alerts silently stopped matching — live on master since #32); two JSONB columns edited as text; a shell with a dead global search and a theme toggle that set nothing; and a theme toggle whose *light* mode lost to an OS dark preference because the tokens media block was unguarded.
+
+**Verification on the final master** (`912d57d`): backend `pytest -q` → **526 passed, 1 skipped**; frontend `vitest run` → **76 files / 499 tests passed**; `tsc -b && vite build` green; GitHub Actions CI green on every PR; triple-check sign-off recorded in each issue before merge; UI screenshots in `docs/screenshots/` with reproduction steps and caveats.
+
+**Still open (quality backlog, not coverage gaps):** #81 FK-refused delete answers a bare 500 · #68 token migration on components the redesign did not reach · #67 load-sensitive test flake · #24 PXE/UEFI provisioning (never part of Wave 1, now being designed).
 
 ---
 

@@ -34,6 +34,15 @@ One feature packet flows through four layers; each layer has exactly one home.
 | **Worktree** | `.worktrees/<N>-<slug>` | Parallel agents get one worktree each (`hermes -w`, `/worktree new <N>-<slug>`, or `git worktree add`). Never two agents in the same checkout |
 | **Thread** | Hermes session titled `vf-cmdb: #<N> <slug>` (docs: `vf-cmdb: adr-NNN <slug>`) | 1–3 threads per packet. Pin the live one (`hermes sessions pin <id>`). Hand off at topic change |
 
+> **Practice note (2026-12-30).** The 27-PR delivery programme ran a packet as an expert **crew** —
+> implementer(s) plus independent review lenses, all on the pinned cheap delegation tier — driven from
+> **one orchestrating session** rather than as a thread per ticket. That is the rule above expressed as
+> parallelism + autonomy + offload: same artefacts (issue → branch → worktree → PR → recorded
+> triple-check sign-off → CI → squash-merge), one pair of eyes on the board instead of N transcripts to
+> reconcile. Open a per-ticket thread when a packet needs a long-lived human dialogue (design spars,
+> hardware access, an ADR debate) — not for mechanical delivery. Cost policy: see "Agent cost policy" above.
+
+
 The backlog registry (deferred / won't-do / out-of-scope) stays in
 `.kiro/specs/backlog/tasks.md`. When a deferred item is picked up, open a GitHub issue,
 link the backlog line, and promote it to its own spec if it is more than a one-liner.

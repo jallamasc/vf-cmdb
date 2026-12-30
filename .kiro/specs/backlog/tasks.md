@@ -71,10 +71,12 @@ yet, and why*. See `design.md` for the section conventions.
 
 ## Future enhancements (wishlist)
 
-> Every wishlist item below is now filed as a GitHub issue (the live registry). Waves 2-3 shipped
-> import, topology, alerting, backup, exports, multi-site and the security hardening follow-ups.
-> Still open: #28 per-screen UI redesign · #53/#54/#55 (import/export follow-ups from the reviews).
-> RBAC stays deliberately unfiled (hard rule: no auth unless explicitly requested).
+> Every wishlist item below is now filed as a GitHub issue (the live registry). Waves 2–8 shipped
+> import, topology, alerting, backup, exports (CSV/XLSX/PDF), multi-site, hardening follow-ups, the
+> redesigns, the ADR-002 kernel surfaces, the brands surface and the shell's theme toggle — 27 PRs,
+> all squash-merged. Open and tracked: #81 (FK-refused delete answers a bare 500) · #68 (token
+> migration on components outside the redesign) · #67 (load-sensitive test flake) · #24 (PXE/UEFI
+> provisioning). RBAC stays deliberately unfiled (hard rule: no auth unless explicitly requested).
 
 1. ~~Bitwarden CLI (`bw`) auto-fetch of credentials from stored `bitwarden_ref`
    references (never store the secret itself in the DB).~~ **SHIPPED 2026-12-29** —

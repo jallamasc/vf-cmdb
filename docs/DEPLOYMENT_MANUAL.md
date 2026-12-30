@@ -286,6 +286,7 @@ podman ps --filter name=vf_cmdb_
 - **Day-2 operations, releases & one-click update:** `docs/OPERATIONS.md`
 - **Backups & disaster recovery:** `docs/DISASTER_RECOVERY.md`
 - **Repeatable/automated re-deploys:** `deploy/ansible/README.md`, `deploy/cloud-init/README.md`
+- **Unattended network boot (PXE/UEFI) of servers and VMs:** design in `docs/adr/ADR-003-unattended-netboot-provisioning.md`
 
 ---
 

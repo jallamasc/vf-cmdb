@@ -157,10 +157,28 @@ objects — the DB ends up exactly as it was at backup time.
 ## 6. Test your recovery (do this quarterly)
 
 A backup you haven't restored is a hope, not a backup.
+
+**Automated drill (run any time, against the test database container):**
 ```bash
-# On a throwaway VM (or a second one), run a full §4 recovery from your newest
-# off-site archive and confirm the UI shows current data. Time how long it takes;
-# keep that number as your real RTO.
+cd backend
+POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=55432 POSTGRES_USER=vfcmdb \
+POSTGRES_PASSWORD=vfcmdb POSTGRES_DB=vfcmdb_test_83 \
+.venv/bin/python -m pytest -q tests/test_restore_drill.py
+```
+`backend/tests/test_restore_drill.py` is the drill as an executable test: it
+migrates + seeds two scratch databases, backs the source up **with the real
+`vf-cmdb-backup.sh`**, restores the archive **with the real
+`vf-cmdb-restore.sh`** into the second scratch database, then asserts the
+restored database has the same Alembic revision and identical row counts
+(lookups, devices, changelog, JSONB payloads included). It also asserts a
+truncated archive is refused loudly without touching the target, and that both
+scripts abort when the DB container is not running. Skips with an explicit
+message when no DB container is up.
+
+**Full manual drill (quarterly, on a throwaway VM):**
+```bash
+# Run a full §4 recovery from your newest off-site archive and confirm the UI
+# shows current data. Time how long it takes; keep that number as your real RTO.
 ```
 
 ---

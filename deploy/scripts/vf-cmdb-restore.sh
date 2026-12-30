@@ -24,7 +24,10 @@ set -euo pipefail
 REPO_DIR="${REPO_DIR:-$HOME/vf-cmdb}"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/vf-cmdb-backups}"
 DB_CONTAINER="${DB_CONTAINER:-vf_cmdb_db}"
-PGADMIN_VOLUME="${PGADMIN_VOLUME:-vf-cmdb-pgadmin}"
+# Must match vf-cmdb-backup.sh's default and the quadlet's VolumeName
+# (deploy/quadlet/vf-cmdb-pgadmin.volume) — the systemd unit file is named
+# vf-cmdb-pgadmin.volume, but the actual podman volume is vf-cmdb_pgadmin.
+PGADMIN_VOLUME="${PGADMIN_VOLUME:-vf-cmdb_pgadmin}"
 
 log()  { echo "[restore $(date +%H:%M:%S)] $*"; }
 die()  { echo "ERROR: $*" >&2; exit 1; }

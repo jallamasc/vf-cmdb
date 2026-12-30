@@ -111,6 +111,19 @@ const NAV_GROUPS: {
     ],
   },
   {
+    // Issue #60 — the ADR-002 kernel resources (schema owned by code, edited
+    // as data), grouped next to the Reference/Admin naming surfaces.
+    section: "Kernel Resources",
+    icon: Database,
+    items: [
+      { to: "/domains", label: "Domains", icon: Database },
+      { to: "/naming-rules", label: "Naming Rules", icon: Tag },
+      { to: "/label-templates", label: "Label Templates", icon: Layers },
+      { to: "/unique-claims", label: "Unique Claims", icon: Hash },
+      { to: "/ports", label: "Ports (kernel)", icon: Plug },
+    ],
+  },
+  {
     section: "Audit",
     icon: FileText,
     items: [

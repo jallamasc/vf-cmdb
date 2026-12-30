@@ -535,6 +535,68 @@ export function ipCol(field: string, headerName: string, zone?: string): ColDef 
   };
 }
 
+/**
+ * A JSONB-array column (e.g. LabelTemplates' `lines`) edited as JSON text.
+ *
+ * Follows the ``customCol`` pattern above: no ``field`` — the value is read
+ * and written through valueGetter/valueSetter, and ``colId`` names the
+ * top-level row key the column manages (EntityGrid's ``!field`` branch in
+ * ``onCellValueChanged`` persists ``e.data[colId]`` for such columns).
+ *
+ * The point is data integrity: a JSONB column must never receive a scalar
+ * string. The valueSetter therefore parses the edited text BEFORE the row
+ * value is touched — a valid JSON array replaces ``row[key]``, and anything
+ * else (invalid JSON, or JSON that is not an array) stashes the reason on
+ * ``row.__cellEditError`` and leaves ``row[key]`` untouched. EntityGrid
+ * picks that up, shows the operator the error inline and saves nothing.
+ */
+export function jsonArrayCol(
+  key: string,
+  headerName: string,
+  width?: number,
+  opts: { hint?: string; requireStrings?: boolean } = {}
+): ColDef {
+  // The hint doubles as the example in every error message, so a page editing
+  // a list of slugs shows slugs rather than a label-template token.
+  const example = opts.hint ?? '["{short_name}"]';
+  const messages = {
+    invalid: `“${headerName}” is not valid JSON — nothing was saved. Enter a JSON array, e.g. ${example}.`,
+    notArray: `“${headerName}” must be a JSON array — nothing was saved. Enter a JSON array, e.g. ${example}.`,
+    notStrings: `“${headerName}” must be a JSON array of strings — nothing was saved. Enter e.g. ${example}.`,
+  };
+  return {
+    colId: key,
+    headerName,
+    editable: true,
+    width,
+    valueGetter: (p) => {
+      const v = p.data?.[key];
+      return Array.isArray(v) ? JSON.stringify(v) : "";
+    },
+    valueSetter: (p) => {
+      const raw = p.newValue == null ? "" : String(p.newValue).trim();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        p.data.__cellEditError = messages.invalid;
+        return true;
+      }
+      if (!Array.isArray(parsed)) {
+        p.data.__cellEditError = messages.notArray;
+        return true;
+      }
+      if (opts.requireStrings && !parsed.every((el) => typeof el === "string")) {
+        p.data.__cellEditError = messages.notStrings;
+        return true;
+      }
+      delete p.data.__cellEditError;
+      p.data[key] = parsed;
+      return true;
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Dynamic / user-defined columns
 // ---------------------------------------------------------------------------

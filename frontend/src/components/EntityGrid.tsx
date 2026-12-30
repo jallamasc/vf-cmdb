@@ -437,10 +437,32 @@ export default function EntityGrid({
     const field = e.colDef.field;
     let payload: Row;
     if (!field) {
-      // User-defined column backed by the custom_fields JSON object. The
-      // column's valueSetter has already mutated e.data.custom_fields, so we
-      // persist the whole object.
-      payload = { custom_fields: e.data.custom_fields ?? {} };
+      // A structured column without a `field` — the `customCol` /
+      // `jsonArrayCol` pattern in lib/columns.tsx: its valueSetter has
+      // already mutated `e.data`, and `colId` names what to persist.
+      //
+      // A valueSetter that could not parse its input (e.g. Lines edited to
+      // text that is not a JSON array) stashes the reason on
+      // `e.data.__cellEditError` and writes nothing: show the operator the
+      // error inline and save nothing, so a corrupt scalar can never be
+      // PATCHed into a JSONB column.
+      const editError = e.data.__cellEditError;
+      if (editError) {
+        delete e.data.__cellEditError;
+        notify("error", String(editError));
+        return;
+      }
+      const colId = String(e.colDef.colId ?? "");
+      if (colId === "custom_fields" || colId.startsWith("cf_")) {
+        // User-defined column backed by the custom_fields JSON object — the
+        // valueSetter wrote e.data.custom_fields[key]; persist the whole
+        // object.
+        payload = { custom_fields: e.data.custom_fields ?? {} };
+      } else {
+        // Any other fieldless column manages the top-level row key its
+        // colId names (e.g. `lines`).
+        payload = { [colId]: e.data[colId] };
+      }
     } else if (field.includes(".")) {
       // Nested field path (e.g. "custom_fields.foo"): persist the root object.
       const root = field.split(".")[0];

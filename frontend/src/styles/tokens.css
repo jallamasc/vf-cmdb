@@ -186,9 +186,13 @@
   --rack-port-unknown: #94a3b8;   /* slate-400 */
 }
 
-/* Dark mode colors (via prefers-color-scheme) */
+/* Dark mode colors (via prefers-color-scheme). The :not([data-theme="light"])
+   guard (#76) keeps an explicit light choice winning over the OS dark
+   preference: `[data-theme="light"]` sits on <html> at equal specificity, but
+   a source-order tie would let this later media block keep the dark chrome.
+   Same guard the grid blocks in index.css already use. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     /* Dark mode primary palette (slightly desaturated) */
     --color-primary-50: #172554;
     --color-primary-100: #1e3a8a;

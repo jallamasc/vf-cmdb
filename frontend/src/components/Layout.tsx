@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import VersionFooter from "./VersionFooter";
 import {
   Tag,
@@ -31,12 +31,34 @@ import {
   FileText,
   FileSpreadsheet,
   Bell,
-  Search,
+  Moon,
+  Sun,
   ChevronLeft,
   ChevronRight,
   Home,
   type LucideIcon,
 } from "lucide-react";
+
+// Issue #76 — the shell's theme toggle actually drives the theme now. It sets
+// `data-theme` on <html>, which is the selector tokens.css ([data-theme="dark"]
+// / [data-theme="light"], lines 253/307) and index.css (AG Grid dark blocks)
+// already key off. Persisted in localStorage; falls back to the OS preference
+// (prefers-color-scheme) until the user picks a theme explicitly.
+const THEME_STORAGE_KEY = "vf-cmdb.theme";
+type Theme = "dark" | "light";
+
+function readStoredTheme(): Theme {
+  try {
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (stored === "dark" || stored === "light") return stored;
+  } catch {
+    // localStorage unavailable (private mode, storage disabled) — fall through.
+  }
+  return typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+}
 
 // Navigation groups as per spec domains
 const NAV_GROUPS: {
@@ -140,6 +162,24 @@ const DASHBOARD_ROUTE = { to: "/", label: "Dashboard", icon: LayoutDashboard };
 export default function Layout() {
   const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Initialised from the persisted choice, with prefers-color-scheme as the
+  // fallback, and applied to <html data-theme> (useLayoutEffect so the theme
+  // lands before first paint — no light-flash on a dark preference).
+  const [theme, setTheme] = useState<Theme>(readStoredTheme);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  const toggleTheme = () => {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // Storage unavailable — the toggle still works for this session.
+    }
+  };
 
   const toggleSidebar = () => setSidebarCollapsed(!sidebarCollapsed);
 
@@ -279,31 +319,24 @@ export default function Layout() {
               </nav>
             </div>
             <div className="flex items-center gap-4">
-              {/* Global search placeholder */}
-              <div className="relative">
-                <Search
-                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-text-muted"
-                  size={16}
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  aria-label="Global search (placeholder)"
-                  placeholder="Search… (placeholder)"
-                  className="pl-9 pr-3 py-1.5 w-64 rounded-md border border-border bg-surface-raised text-sm placeholder-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent"
-                  disabled
-                />
-              </div>
-              {/* Theme toggle placeholder */}
+              {/* Issue #76 — the old global-search placeholder is gone: the
+                  only real search in the app lives per grid (EntityGrid), and
+                  a shell-level box with no destination was a dead control.
+                  A global search can come back once it has somewhere to go. */}
+              {/* Theme toggle — sets data-theme on <html>, persisted in
+                  localStorage (see readStoredTheme above). */}
               <button
+                onClick={toggleTheme}
                 className="p-1.5 rounded-md hover:bg-surface-raised text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
-                aria-label="Toggle theme"
-                title="Theme toggle (placeholder)"
-                disabled
+                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+                aria-pressed={theme === "dark"}
+                title={theme === "dark" ? "Dark mode (click for light)" : "Light mode (click for dark)"}
               >
-                <span className="text-xs" aria-hidden="true">
-                  🌙
-                </span>
+                {theme === "dark" ? (
+                  <Moon size={16} aria-hidden="true" />
+                ) : (
+                  <Sun size={16} aria-hidden="true" />
+                )}
               </button>
             </div>
           </div>

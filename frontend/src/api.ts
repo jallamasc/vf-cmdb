@@ -402,7 +402,8 @@ export interface TopologyGraph {
   edges: TopologyEdge[];
 }
 
-export type ExportFormat = "csv" | "xlsx";
+// Issue #70 — PDF joins CSV/XLSX as an export format.
+export type ExportFormat = "csv" | "pdf" | "xlsx";
 
 /**
  * Issue #29 — optional listing filters accepted by GET /exports/{slug}.

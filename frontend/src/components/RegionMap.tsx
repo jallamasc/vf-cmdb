@@ -99,7 +99,7 @@ export default function RegionMap({
   );
 
   return (
-    <div className="mb-3 border border-slate-200 rounded-lg bg-slate-50 p-2">
+    <div className="mb-3 border border-neutral-200 rounded-lg bg-neutral-50 p-2">
       <ComposableMap
         projection="geoAzimuthalEqualArea"
         projectionConfig={{ rotate: [90, -15, 0], scale: 350 }}
@@ -124,22 +124,22 @@ export default function RegionMap({
                   }}
                   style={{
                     default: {
-                      fill: isSelected ? "#2563eb" : isHighlighted ? "#93c5fd" : "#e2e8f0",
-                      stroke: "#94a3b8",
+                      fill: isSelected ? "var(--color-primary-600)" : isHighlighted ? "var(--color-primary-300)" : "var(--color-neutral-200)",
+                      stroke: "var(--color-neutral-400)",
                       strokeWidth: 0.4,
                       outline: "none",
                       cursor: isHighlighted ? "pointer" : "default",
                     },
                     hover: {
-                      fill: isSelected ? "#1d4ed8" : isHighlighted ? "#60a5fa" : "#e2e8f0",
-                      stroke: "#94a3b8",
+                      fill: isSelected ? "var(--color-primary-700)" : isHighlighted ? "var(--color-primary-400)" : "var(--color-neutral-200)",
+                      stroke: "var(--color-neutral-400)",
                       strokeWidth: 0.4,
                       outline: "none",
                       cursor: isHighlighted ? "pointer" : "default",
                     },
                     pressed: {
-                      fill: "#1d4ed8",
-                      stroke: "#94a3b8",
+                      fill: "var(--color-primary-700)",
+                      stroke: "var(--color-neutral-400)",
                       strokeWidth: 0.4,
                       outline: "none",
                     },
@@ -163,8 +163,8 @@ export default function RegionMap({
               <Marker key={r.id} coordinates={[r.longitude as number, r.latitude as number]}>
                 <circle
                   r={isFocused ? 7 : 4}
-                  fill={isFocused ? "#2563eb" : "#dc2626"}
-                  stroke="#fff"
+                  fill={isFocused ? "var(--color-primary-600)" : "var(--color-error-strong)"}
+                  stroke="var(--color-surface)"
                   strokeWidth={1.5}
                   style={{ cursor: onSelectRegion ? "pointer" : "default" }}
                   onClick={() => onSelectRegion?.(isFocused ? null : r)}
@@ -180,7 +180,7 @@ export default function RegionMap({
           <ClickToPlaceLayer width={MAP_WIDTH} height={MAP_HEIGHT} onPlacePoint={onPlacePoint} />
         )}
       </ComposableMap>
-      <p className="text-xs text-slate-500 px-1">
+      <p className="text-xs text-neutral-500 px-1">
         {placementMode ? (
           "Click anywhere on the map to set this region's location."
         ) : (
@@ -192,7 +192,7 @@ export default function RegionMap({
             {focusedRegionId != null && (
               <button
                 onClick={() => onSelectRegion?.(null)}
-                className="ml-2 text-blue-600 hover:underline"
+                className="ml-2 text-primary-600 hover:underline"
               >
                 Clear focused region
               </button>
@@ -200,7 +200,7 @@ export default function RegionMap({
             {selectedCountry && (
               <button
                 onClick={() => onSelectCountry(null)}
-                className="ml-2 text-blue-600 hover:underline"
+                className="ml-2 text-primary-600 hover:underline"
               >
                 Clear ({selectedCountry})
               </button>

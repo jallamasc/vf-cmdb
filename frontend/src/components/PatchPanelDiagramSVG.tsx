@@ -114,7 +114,7 @@ export default function PatchPanelDiagramSVG({ panel, ports, cables = [], stenci
           y={cy + DOT_R + 12}
           fontSize={8}
           textAnchor="middle"
-          fill="#64748b"
+          fill="var(--color-text-muted)"
           fontFamily="monospace"
         >
           {p.port_number}
@@ -142,14 +142,14 @@ export default function PatchPanelDiagramSVG({ panel, ports, cables = [], stenci
               width={Math.min(width - 8, text.length * 6 + 12)}
               height={14}
               rx={3}
-              fill="#0f172a"
+              fill="var(--color-surface-overlay)"
               opacity={0.9}
             />
             <text
               x={cx - Math.min(width - 8, text.length * 6 + 12) / 2 + 6}
               y={cy - DOT_R - 9}
               fontSize={9}
-              fill="#f8fafc"
+              fill="var(--color-text)"
               fontFamily="sans-serif"
             >
               {text}
@@ -187,8 +187,8 @@ export default function PatchPanelDiagramSVG({ panel, ports, cables = [], stenci
           y={4}
           width={width - 8}
           height={height - 8}
-          fill="#f1f5f9"
-          stroke="#475569"
+          fill="var(--color-neutral-100)"
+          stroke="var(--color-neutral-600)"
           strokeWidth={1.5}
           rx={4}
         >
@@ -200,9 +200,9 @@ export default function PatchPanelDiagramSVG({ panel, ports, cables = [], stenci
           // Phase 6 Task 28 (Req 11.1) — a category-appropriate icon badge
           // instead of a bare frame when no override is configured.
           const CategoryIcon = resolveCategoryIcon("patchpanel");
-          return <CategoryIcon x={width - 20} y={6} size={14} color="#475569" strokeWidth={1.75} />;
+          return <CategoryIcon x={width - 20} y={6} size={14} color="var(--color-text-secondary)" strokeWidth={1.75} />;
         })()}
-      <text x={12} y={16} fontSize={9} fill="#334155" fontFamily="sans-serif" fontWeight={600}>
+      <text x={12} y={16} fontSize={9} fill="var(--color-neutral-700)" fontFamily="sans-serif" fontWeight={600}>
         {panelLabel}
       </text>
       {dots}

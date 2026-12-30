@@ -107,14 +107,14 @@ export default function ThemeNamePicker({
           <h2 className="text-lg font-semibold">Pick a themed name</h2>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 text-xl leading-none"
+            className="text-neutral-400 hover:text-neutral-700 text-xl leading-none"
             aria-label="Close"
           >
             ×
           </button>
         </div>
 
-        <p className="text-xs text-slate-500 mb-3">
+        <p className="text-xs text-neutral-500 mb-3">
           Themed names are memorable aliases for a site. The strict
           auto-generated VF names are unaffected — only the site code changes.
         </p>
@@ -127,15 +127,15 @@ export default function ThemeNamePicker({
               className={
                 "px-3 py-1.5 rounded text-sm border " +
                 (c.category === category
-                  ? "bg-blue-600 text-white border-blue-600"
-                  : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100")
+                  ? "bg-primary-600 text-white border-primary-600"
+                  : "bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-100")
               }
             >
               {c.label}
               <span
                 className={
                   "ml-1.5 text-xs " +
-                  (c.category === category ? "text-blue-100" : "text-slate-400")
+                  (c.category === category ? "text-primary-100" : "text-neutral-400")
                 }
               >
                 {c.count}
@@ -149,18 +149,18 @@ export default function ThemeNamePicker({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`Search ${activeLabel || "names"}…`}
-          className="w-full border border-slate-300 rounded px-2 py-1.5 text-sm mb-3"
+          className="w-full border border-neutral-300 rounded px-2 py-1.5 text-sm mb-3"
         />
 
         {error && (
-          <div className="text-sm text-red-600 mb-2">Could not load: {error}</div>
+          <div className="text-sm text-error-text mb-2">Could not load: {error}</div>
         )}
 
-        <div className="flex-1 overflow-auto border border-slate-200 rounded">
+        <div className="flex-1 overflow-auto border border-neutral-200 rounded">
           {loading && !names.length ? (
-            <div className="p-3 text-sm text-slate-500">Loading…</div>
+            <div className="p-3 text-sm text-neutral-500">Loading…</div>
           ) : names.length === 0 ? (
-            <div className="p-3 text-sm text-slate-500">
+            <div className="p-3 text-sm text-neutral-500">
               No name matches “{query}”.
             </div>
           ) : (
@@ -174,8 +174,8 @@ export default function ThemeNamePicker({
                     className={
                       "w-full text-left px-2 py-1.5 rounded text-sm truncate " +
                       (n.name === selectedName
-                        ? "bg-blue-100 text-blue-900 font-medium"
-                        : "hover:bg-slate-100 text-slate-700")
+                        ? "bg-primary-100 text-primary-900 font-medium"
+                        : "hover:bg-neutral-100 text-neutral-700")
                     }
                     title={`${n.name} — ${n.label}`}
                   >
@@ -187,7 +187,7 @@ export default function ThemeNamePicker({
           )}
         </div>
 
-        <div className="mt-3 text-xs text-slate-500">
+        <div className="mt-3 text-xs text-neutral-500">
           {names.length} name{names.length === 1 ? "" : "s"}
           {activeLabel ? ` in ${activeLabel}` : ""}
           {query ? ` matching “${query}”` : ""}

@@ -184,6 +184,22 @@
   --rack-port-fiber: #f97316;     /* orange-500 */
   --rack-port-power: #eab308;     /* yellow-500 */
   --rack-port-unknown: #94a3b8;   /* slate-400 */
+
+  /* Topology edge colour for the VLAN edge kind (issue #68) — the palette had
+     no edge/relationship token, so pages/Topology.tsx kept a literal #8b5cf6.
+     Dark mode lightens to violet-400 for contrast on the dark canvas. */
+  --color-edge-vlan: #8b5cf6;          /* 4.0:1 on #f1f5f9 (≥ 3:1 UI) */
+
+  /* Theme-aware AA ink for success TEXT on subtle tints or plain surfaces —
+     mirrors --color-error-text (#065f46 on #ecfdf5 = 7.2:1, on #ffffff 6.6:1).
+     For ink on a SOLID success fill keep --color-success-text (#0b3b2a):
+     it is deliberately near-black and must not flip. */
+  --color-success-subtle-text: #065f46;
+
+  /* Ink for a SOLID warning fill (#f59e0b): white on amber is 2.15:1 and
+     --color-warning-800 (#92400e) only 3.3:1; #451a03 on #f59e0b is 7.0:1.
+     The solid fill itself is identical in both themes, so no dark override. */
+  --color-warning-strong-text: #451a03;
 }
 
 /* Dark mode colors (via prefers-color-scheme). The :not([data-theme="light"])
@@ -245,6 +261,11 @@
 
     --color-warning-800: #fcd34d; /* on the warning-subtle tint over #1e293b ≈ 7.3:1 (AA) */
 
+    /* #68: the VLAN edge lightens for the dark canvas (6.3:1 on #0f172a,
+       ≥ 3:1 UI); success text flips like --color-error-text does. */
+    --color-edge-vlan: #a78bfa;          /* violet-400 */
+    --color-success-subtle-text: #6ee7b7; /* on the success-subtle tint over #1e293b ≈ 6.2:1 (AA) */
+
     /* Rack elevation palette is shared with light mode (soft pastel fills on
        a dark card read the same as on a light one); only the empty slot
        shifts so unmounted units stay visible against the dark surface. */
@@ -300,6 +321,10 @@
   --color-info-subtle: rgba(59, 130, 246, 0.15);
 
   --color-warning-800: #fcd34d;
+
+  /* #68: same dark values as the prefers-color-scheme block above. */
+  --color-edge-vlan: #a78bfa;           /* violet-400 */
+  --color-success-subtle-text: #6ee7b7;
 
   --color-error-text: #fca5a5;
   --color-success-text: #0b3b2a;

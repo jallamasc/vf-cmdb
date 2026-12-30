@@ -339,7 +339,7 @@ export default function PatchPanelView() {
         ]}
       />
       {hasDrillDownSelection && (
-        <p className="text-xs text-slate-500 -mt-3 mb-4">
+        <p className="text-xs text-neutral-500 -mt-3 mb-4">
           Showing <span className="font-semibold">{shown.length}</span> patch panel
           {shown.length === 1 ? "" : "s"}
         </p>
@@ -369,7 +369,7 @@ export default function PatchPanelView() {
               className="rounded-lg p-4 border border-border bg-surface shadow-sm"
               
             >
-              <div className="mb-2 text-[11px] text-slate-500">{breadcrumbFor(p) || "Unassigned location"}</div>
+              <div className="mb-2 text-[11px] text-neutral-500">{breadcrumbFor(p) || "Unassigned location"}</div>
               <PatchPanelDiagramSVG
                 panel={p}
                 ports={

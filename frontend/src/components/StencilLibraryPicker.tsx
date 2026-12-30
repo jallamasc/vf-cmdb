@@ -169,14 +169,14 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
         className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-3 border-b border-slate-200">
-          <h2 className="text-sm font-semibold text-slate-800">
+        <div className="px-5 py-3 border-b border-neutral-200">
+          <h2 className="text-sm font-semibold text-neutral-800">
             Browse stencil library — {face} face
           </h2>
         </div>
 
-        <div className="px-5 py-3 border-b border-slate-200 flex items-center gap-2">
-          <label className="text-xs text-slate-500 uppercase tracking-wide">Source</label>
+        <div className="px-5 py-3 border-b border-neutral-200 flex items-center gap-2">
+          <label className="text-xs text-neutral-500 uppercase tracking-wide">Source</label>
           <select
             value={source}
             onChange={(e) => {
@@ -186,7 +186,7 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
               setResult(null);
               setError(null);
             }}
-            className="border border-slate-300 rounded px-2 py-1 text-sm"
+            className="border border-neutral-300 rounded px-2 py-1 text-sm"
           >
             {SOURCES.map((s) => (
               <option key={s.key} value={s.key}>
@@ -200,15 +200,15 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
           {!isVendor && (
             <>
               {categories.isLoading && (
-                <p className="text-sm text-slate-500">Loading categories…</p>
+                <p className="text-sm text-neutral-500">Loading categories…</p>
               )}
               {categories.isError && (
-                <p className="text-sm text-rose-600">
+                <p className="text-sm text-error-text">
                   Could not load categories: {(categories.error as Error)?.message}
                 </p>
               )}
               {categories.data && categories.data.length === 0 && (
-                <p className="text-sm text-slate-400 italic">
+                <p className="text-sm text-neutral-400 italic">
                   No categories curated yet for this source. See{" "}
                   <code>backend/app/stencil_sources.py</code> to add entries.
                 </p>
@@ -221,8 +221,8 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
                     onClick={() => handlePickCategory(c.key)}
                     className={`px-2.5 py-1 text-xs rounded-full border ${
                       category === c.key
-                        ? "bg-blue-600 text-white border-blue-600"
-                        : "border-slate-300 text-slate-700 hover:bg-slate-50"
+                        ? "bg-primary-600 text-white border-primary-600"
+                        : "border-neutral-300 text-neutral-700 hover:bg-neutral-50"
                     }`}
                   >
                     {c.label}
@@ -234,14 +234,14 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
 
           {isVendor && (
             <>
-              {vendors.isLoading && <p className="text-sm text-slate-500">Loading vendors…</p>}
+              {vendors.isLoading && <p className="text-sm text-neutral-500">Loading vendors…</p>}
               {vendors.isError && (
-                <p className="text-sm text-rose-600">
+                <p className="text-sm text-error-text">
                   Could not load vendors: {(vendors.error as Error)?.message}
                 </p>
               )}
               {vendors.data && vendors.data.length === 0 && (
-                <p className="text-sm text-slate-400 italic">
+                <p className="text-sm text-neutral-400 italic">
                   No vendors curated yet. See <code>backend/app/vendor_stencils.py</code> to add
                   entries.
                 </p>
@@ -254,8 +254,8 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
                     onClick={() => handlePickCategory(v.key)}
                     className={`px-2.5 py-1 text-xs rounded-full border ${
                       category === v.key
-                        ? "bg-blue-600 text-white border-blue-600"
-                        : "border-slate-300 text-slate-700 hover:bg-slate-50"
+                        ? "bg-primary-600 text-white border-primary-600"
+                        : "border-neutral-300 text-neutral-700 hover:bg-neutral-50"
                     }`}
                   >
                     {v.label}
@@ -265,12 +265,12 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
 
               {category != null && (
                 <div className="space-y-1.5">
-                  <p className="text-xs uppercase tracking-wide text-slate-400">Product line</p>
+                  <p className="text-xs uppercase tracking-wide text-neutral-400">Product line</p>
                   {productLines.isLoading && (
-                    <p className="text-sm text-slate-500">Loading product lines…</p>
+                    <p className="text-sm text-neutral-500">Loading product lines…</p>
                   )}
                   {productLines.isError && (
-                    <p className="text-sm text-rose-600">
+                    <p className="text-sm text-error-text">
                       Could not load product lines: {(productLines.error as Error)?.message}
                     </p>
                   )}
@@ -282,8 +282,8 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
                         onClick={() => handlePickProductLine(p.key)}
                         className={`px-2.5 py-1 text-xs rounded-full border ${
                           productLine === p.key
-                            ? "bg-blue-600 text-white border-blue-600"
-                            : "border-slate-300 text-slate-700 hover:bg-slate-50"
+                            ? "bg-primary-600 text-white border-primary-600"
+                            : "border-neutral-300 text-neutral-700 hover:bg-neutral-50"
                         }`}
                       >
                         {p.label}
@@ -301,45 +301,45 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
                 value={fileQuery}
                 onChange={(e) => setFileQuery(e.target.value)}
                 placeholder={isVendor ? "Search files in this ZIP…" : "Search files in this category…"}
-                className="w-full border border-slate-300 rounded px-2.5 py-1.5 text-sm"
+                className="w-full border border-neutral-300 rounded px-2.5 py-1.5 text-sm"
               />
               {filesLoading && (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-neutral-500">
                   {isVendor ? "Downloading and extracting ZIP…" : "Loading files…"}
                 </p>
               )}
               {Boolean(filesError) && (
-                <p className="text-sm text-rose-600">
+                <p className="text-sm text-error-text">
                   Could not load files: {(filesError as Error)?.message}
                 </p>
               )}
-              <ul className="max-h-40 overflow-y-auto border border-slate-200 rounded divide-y divide-slate-100">
+              <ul className="max-h-40 overflow-y-auto border border-neutral-200 rounded divide-y divide-neutral-100">
                 {filteredFileNames.map((name) => (
                   <li key={name}>
                     <button
                       type="button"
                       disabled={convertPending}
                       onClick={() => handlePickFile(name)}
-                      className="w-full text-left px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50"
+                      className="w-full text-left px-3 py-1.5 text-sm hover:bg-neutral-50 disabled:opacity-50"
                     >
                       {name}
                     </button>
                   </li>
                 ))}
                 {filteredFileNames.length === 0 && !filesLoading && (
-                  <li className="px-3 py-2 text-sm text-slate-400 italic">No matching files.</li>
+                  <li className="px-3 py-2 text-sm text-neutral-400 italic">No matching files.</li>
                 )}
               </ul>
             </div>
           )}
 
           {convertPending && (
-            <p className="text-sm text-slate-500">Fetching and converting…</p>
+            <p className="text-sm text-neutral-500">Fetching and converting…</p>
           )}
 
           {result && (
             <div>
-              <p className="text-xs uppercase tracking-wide text-slate-400 mb-2">
+              <p className="text-xs uppercase tracking-wide text-neutral-400 mb-2">
                 Pick the shape that matches your model — {result.file}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -349,12 +349,12 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
                     type="button"
                     disabled={apply.isPending}
                     onClick={() => apply.mutate(s)}
-                    className="border border-slate-200 rounded p-2 hover:border-blue-400 hover:bg-blue-50 disabled:opacity-50 flex flex-col items-center gap-1"
+                    className="border border-neutral-200 rounded p-2 hover:border-primary-400 hover:bg-primary-50 disabled:opacity-50 flex flex-col items-center gap-1"
                   >
                     <img src={s.preview_url} alt={s.title} className="h-16 w-full object-contain" />
-                    <span className="text-[11px] text-slate-600 text-center">{s.title}</span>
+                    <span className="text-[11px] text-neutral-600 text-center">{s.title}</span>
                     {applyingTitle === s.title && (
-                      <span className="text-[10px] text-blue-600">Applying…</span>
+                      <span className="text-[10px] text-primary-600">Applying…</span>
                     )}
                   </button>
                 ))}
@@ -364,14 +364,14 @@ export default function StencilLibraryPicker({ modelSlug, face, onApplied, onClo
         </div>
 
         {error && (
-          <p className="px-5 py-2 text-sm text-rose-600 border-t border-slate-200">{error}</p>
+          <p className="px-5 py-2 text-sm text-error-text border-t border-neutral-200">{error}</p>
         )}
 
-        <div className="px-5 py-3 border-t border-slate-200 flex justify-end">
+        <div className="px-5 py-3 border-t border-neutral-200 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded"
+            className="px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100 rounded"
           >
             Close
           </button>

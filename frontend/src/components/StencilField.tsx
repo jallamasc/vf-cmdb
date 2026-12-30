@@ -43,15 +43,15 @@ export function StencilRow({
     : `#${row.id}`;
 
   return (
-    <div className="border border-slate-200 rounded px-3 py-2 space-y-2">
+    <div className="border border-neutral-200 rounded px-3 py-2 space-y-2">
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-sm font-medium text-slate-700 min-w-[9rem]">
+        <span className="text-sm font-medium text-neutral-700 min-w-[9rem]">
           {label}
         </span>
         <button
           type="button"
           onClick={() => setShowAnchors((s) => !s)}
-          className="ml-auto px-2.5 py-1 text-xs rounded border border-slate-300 text-slate-700 hover:bg-slate-50"
+          className="ml-auto px-2.5 py-1 text-xs rounded border border-neutral-300 text-neutral-700 hover:bg-neutral-50"
         >
           {showAnchors ? "Hide anchors" : "Edit anchors"}
         </button>
@@ -106,14 +106,14 @@ export function StencilPanel({
 }) {
   if (!selected) {
     return (
-      <div className="mb-3 px-3 py-2 border border-dashed border-slate-300 rounded text-sm text-slate-500">
+      <div className="mb-3 px-3 py-2 border border-dashed border-neutral-300 rounded text-sm text-neutral-500">
         Select a {label} row below to manage its stencil.
       </div>
     );
   }
   return (
-    <details className="mb-3 border border-slate-200 rounded-lg" open>
-      <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-slate-700">
+    <details className="mb-3 border border-neutral-200 rounded-lg" open>
+      <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-neutral-700">
         Stencil — {selected.full_name ? String(selected.full_name) : `#${selected.id}`}
       </summary>
       <div className="px-3 pb-3">
@@ -174,20 +174,20 @@ function StencilFaceRow({
 
   return (
     <div className="flex items-center gap-2 flex-wrap">
-      <span className="text-xs uppercase tracking-wide text-slate-400 w-12">
+      <span className="text-xs uppercase tracking-wide text-neutral-400 w-12">
         {face}
       </span>
       <input
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         placeholder="https://…/stencil.svg"
-        className="border border-slate-300 rounded px-2 py-1 text-sm flex-1 min-w-[12rem]"
+        className="border border-neutral-300 rounded px-2 py-1 text-sm flex-1 min-w-[12rem]"
       />
       <button
         type="button"
         onClick={() => saveUrl.mutate()}
         disabled={saveUrl.isPending}
-        className="px-2.5 py-1 text-sm rounded bg-slate-800 text-white disabled:opacity-50"
+        className="px-2.5 py-1 text-sm rounded bg-neutral-800 text-white disabled:opacity-50"
       >
         Save URL
       </button>
@@ -206,7 +206,7 @@ function StencilFaceRow({
         type="button"
         onClick={() => fileRef.current?.click()}
         disabled={upload.isPending}
-        className="px-2.5 py-1 text-sm rounded border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        className="px-2.5 py-1 text-sm rounded border border-neutral-300 text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
       >
         Upload SVG
       </button>
@@ -215,7 +215,7 @@ function StencilFaceRow({
       <button
         type="button"
         onClick={() => setShowLibrary(true)}
-        className="px-2.5 py-1 text-sm rounded border border-slate-300 text-slate-700 hover:bg-slate-50"
+        className="px-2.5 py-1 text-sm rounded border border-neutral-300 text-neutral-700 hover:bg-neutral-50"
       >
         Browse stencil library
       </button>
@@ -223,12 +223,12 @@ function StencilFaceRow({
         href={api.stencilUrl(modelSlug, face)}
         target="_blank"
         rel="noreferrer"
-        className="text-xs text-blue-600 hover:underline"
+        className="text-xs text-primary-600 hover:underline"
         title="Preview the cached stencil (404 if none yet)"
       >
         preview
       </a>
-      {status && <span className="text-xs text-slate-500">{status}</span>}
+      {status && <span className="text-xs text-neutral-500">{status}</span>}
 
       {showLibrary && (
         <StencilLibraryPicker

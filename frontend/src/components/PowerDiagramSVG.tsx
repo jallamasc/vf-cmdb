@@ -109,7 +109,7 @@ export default function PowerDiagramSVG({
             y={y + DOT_R + 12}
             fontSize={8}
             textAnchor="middle"
-            fill="#64748b"
+            fill="var(--color-text-muted)"
             fontFamily="monospace"
           >
             {o.port_number}
@@ -130,8 +130,8 @@ export default function PowerDiagramSVG({
         const w = Math.min(BOX_W - 8, text.length * 6 + 12);
         return (
           <g pointerEvents="none">
-            <rect x={x - w / 2} y={y - DOT_R - 20} width={w} height={14} rx={3} fill="#0f172a" opacity={0.9} />
-            <text x={x - w / 2 + 6} y={y - DOT_R - 9} fontSize={9} fill="#f8fafc" fontFamily="sans-serif">
+            <rect x={x - w / 2} y={y - DOT_R - 20} width={w} height={14} rx={3} fill="var(--color-surface-overlay)" opacity={0.9} />
+            <text x={x - w / 2 + 6} y={y - DOT_R - 9} fontSize={9} fill="var(--color-text)" fontFamily="sans-serif">
               {text}
             </text>
           </g>
@@ -165,8 +165,8 @@ export default function PowerDiagramSVG({
           y={2}
           width={BOX_W - 4}
           height={BOX_H - 4}
-          fill="#fef3c7"
-          stroke="#d97706"
+          fill="var(--color-warning-subtle)"
+          stroke="var(--color-warning)"
           strokeWidth={1.5}
           rx={4}
         >
@@ -180,9 +180,9 @@ export default function PowerDiagramSVG({
           // top-right, well clear of the top-left device label and every
           // outlet dot the anchor/grid layout positions below.
           const CategoryIcon = resolveCategoryIcon(device.device_type as string | null);
-          return <CategoryIcon x={BOX_W - 22} y={4} size={16} color="#92400e" strokeWidth={1.75} />;
+          return <CategoryIcon x={BOX_W - 22} y={4} size={16} color="var(--color-warning-800)" strokeWidth={1.75} />;
         })()}
-      <text x={8} y={14} fontSize={9} fill="#78350f" fontFamily="sans-serif" fontWeight={600}>
+      <text x={8} y={14} fontSize={9} fill="var(--color-warning-800)" fontFamily="sans-serif" fontWeight={600}>
         {deviceLabel}
       </text>
       {dots}

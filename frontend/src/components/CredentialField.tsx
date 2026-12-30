@@ -44,7 +44,7 @@ export default function CredentialField({ resource, row }: Props) {
 
   if (!row.bw_secret_id) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-neutral-500">
         No credential provisioned yet (Bitwarden may not be configured).
       </p>
     );
@@ -52,18 +52,18 @@ export default function CredentialField({ resource, row }: Props) {
 
   return (
     <div className="space-y-1.5">
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-neutral-700">
         Username: <span className="font-mono">{row.admin_username}</span>
       </p>
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="font-mono text-sm text-slate-500 tracking-wider">
+        <span className="font-mono text-sm text-neutral-500 tracking-wider">
           {revealed ? revealed.password : "••••••••••••"}
         </span>
         <button
           type="button"
           onClick={() => reveal.mutate()}
           disabled={reveal.isPending}
-          className="px-2.5 py-1 text-sm rounded border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="px-2.5 py-1 text-sm rounded border border-neutral-300 text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
         >
           {reveal.isPending ? "Revealing…" : "Reveal"}
         </button>
@@ -71,12 +71,12 @@ export default function CredentialField({ resource, row }: Props) {
           type="button"
           onClick={() => regenerate.mutate()}
           disabled={regenerate.isPending}
-          className="px-2.5 py-1 text-sm rounded bg-slate-800 text-white disabled:opacity-50"
+          className="px-2.5 py-1 text-sm rounded bg-neutral-800 text-white disabled:opacity-50"
         >
           {regenerate.isPending ? "Regenerating…" : "Regenerate"}
         </button>
       </div>
-      {status && <span className="text-xs text-slate-500">{status}</span>}
+      {status && <span className="text-xs text-neutral-500">{status}</span>}
     </div>
   );
 }

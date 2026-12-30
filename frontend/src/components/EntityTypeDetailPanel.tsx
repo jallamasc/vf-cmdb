@@ -73,8 +73,8 @@ export default function EntityTypeDetailPanel({ entityType }: Props) {
 
   if (!entityType) {
     return (
-      <div className="mb-3 px-3 py-2 border border-dashed border-slate-300 rounded text-sm text-slate-500">
-        <span className="font-medium text-slate-600">Step 2 of defining a device type</span> —
+      <div className="mb-3 px-3 py-2 border border-dashed border-neutral-300 rounded text-sm text-neutral-500">
+        <span className="font-medium text-neutral-600">Step 2 of defining a device type</span> —
         select an Entity Type above (a newly-added one is selected
         automatically) to toggle its Capabilities and manage its Custom
         Fields — Slug/Label/Icon/Description alone don't fully describe a
@@ -98,15 +98,15 @@ export default function EntityTypeDetailPanel({ entityType }: Props) {
   };
 
   return (
-    <div className="mb-3 px-3 py-2.5 border border-slate-200 bg-slate-50 rounded">
+    <div className="mb-3 px-3 py-2.5 border border-neutral-200 bg-neutral-50 rounded">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2">
-        <span className="text-sm font-medium text-slate-700">
+        <span className="text-sm font-medium text-neutral-700">
           Capabilities for “{entityType.label}”
         </span>
         <button
           onClick={() => saveMut.mutate(selectedCaps)}
           disabled={!dirty || saveMut.isPending}
-          className="px-3 py-1.5 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-3 py-1.5 bg-primary-600 text-white rounded text-sm hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {saveMut.isPending ? "Saving…" : "Save capabilities"}
         </button>
@@ -116,7 +116,7 @@ export default function EntityTypeDetailPanel({ entityType }: Props) {
         {CAPABILITY_VALUES.map((cap) => (
           <label
             key={cap}
-            className="flex items-center gap-1.5 text-sm text-slate-700 cursor-pointer"
+            className="flex items-center gap-1.5 text-sm text-neutral-700 cursor-pointer"
           >
             <input
               type="checkbox"
@@ -131,19 +131,19 @@ export default function EntityTypeDetailPanel({ entityType }: Props) {
       {message && (
         <p
           className={`text-xs mb-2 ${
-            saveMut.isError ? "text-red-700" : "text-green-700"
+            saveMut.isError ? "text-error-text" : "text-success-subtle-text"
           }`}
         >
           {message}
         </p>
       )}
 
-      <div className="border-t border-slate-200 pt-2">
-        <p className="text-sm font-medium text-slate-700 mb-1.5">
+      <div className="border-t border-neutral-200 pt-2">
+        <p className="text-sm font-medium text-neutral-700 mb-1.5">
           Fields on “{entityType.label}”
         </p>
         {fieldTypesLoading ? (
-          <div className="text-sm text-slate-500">Loading field types…</div>
+          <div className="text-sm text-neutral-500">Loading field types…</div>
         ) : (
           <EntityGrid
             key={entityType.id}

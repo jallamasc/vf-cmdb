@@ -59,18 +59,18 @@ function TaskRow({
       : null;
 
   return (
-    <div className="flex items-center gap-2 flex-wrap text-sm border-b border-slate-200 pb-1 last:border-b-0 last:pb-0">
-      <span className="font-mono text-slate-600">#{taskId}</span>
+    <div className="flex items-center gap-2 flex-wrap text-sm border-b border-neutral-200 pb-1 last:border-b-0 last:pb-0">
+      <span className="font-mono text-neutral-600">#{taskId}</span>
       <span
         className={
           "px-1.5 py-0.5 rounded text-xs font-medium " +
           (task?.status === "success"
-            ? "bg-green-100 text-green-800"
+            ? "bg-success-subtle text-success-subtle-text"
             : task?.status === "error"
-            ? "bg-red-100 text-red-800"
+            ? "bg-error-subtle text-error-text"
             : task?.status === "stopped"
-            ? "bg-slate-200 text-slate-700"
-            : "bg-amber-100 text-amber-800")
+            ? "bg-neutral-200 text-neutral-700"
+            : "bg-warning-subtle text-warning-800")
         }
       >
         {task?.status ?? "…"}
@@ -78,7 +78,7 @@ function TaskRow({
       <button
         type="button"
         onClick={() => setShowOutput((v) => !v)}
-        className="px-2 py-0.5 text-xs rounded border border-slate-300 text-slate-700 hover:bg-slate-50"
+        className="px-2 py-0.5 text-xs rounded border border-neutral-300 text-neutral-700 hover:bg-neutral-50"
       >
         {showOutput ? "Hide output" : "Show output"}
       </button>
@@ -87,13 +87,13 @@ function TaskRow({
           href={deepLink}
           target="_blank"
           rel="noreferrer"
-          className="text-xs text-blue-600 underline"
+          className="text-xs text-primary-600 underline"
         >
           Open in Semaphore
         </a>
       )}
       {showOutput && (
-        <pre className="w-full mt-1 p-2 bg-slate-900 text-slate-100 text-xs rounded overflow-x-auto max-h-48 overflow-y-auto">
+        <pre className="w-full mt-1 p-2 bg-neutral-900 text-neutral-100 text-xs rounded overflow-x-auto max-h-48 overflow-y-auto">
           {(output ?? []).map((l) => l.output).join("\n") || "No output yet."}
         </pre>
       )}
@@ -134,12 +134,12 @@ export default function AutomationTab({ resource, row }: Props) {
   });
 
   if (statusLoading) {
-    return <p className="text-sm text-slate-500">Loading…</p>;
+    return <p className="text-sm text-neutral-500">Loading…</p>;
   }
 
   if (!automationStatus?.configured) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-neutral-500">
         Semaphore automation is not configured for this project yet.
       </p>
     );
@@ -149,7 +149,7 @@ export default function AutomationTab({ resource, row }: Props) {
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-neutral-700">
         Inventory:{" "}
         <span className="font-mono">{hasInventory ? "Linked" : "Not linked"}</span>
         {"  ·  "}
@@ -159,7 +159,7 @@ export default function AutomationTab({ resource, row }: Props) {
         </span>
       </p>
       {!hasInventory ? (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-neutral-500">
           No Semaphore inventory linked for this record yet.
         </p>
       ) : (
@@ -168,7 +168,7 @@ export default function AutomationTab({ resource, row }: Props) {
             aria-label="Automation template"
             value={templateId}
             onChange={(e) => setTemplateId(e.target.value)}
-            className="border border-slate-300 rounded px-2 py-1 text-sm"
+            className="border border-neutral-300 rounded px-2 py-1 text-sm"
           >
             <option value="">Select a template…</option>
             {(templates ?? []).map((t) => (
@@ -181,16 +181,16 @@ export default function AutomationTab({ resource, row }: Props) {
             type="button"
             onClick={() => launch.mutate()}
             disabled={!templateId || launch.isPending}
-            className="px-2.5 py-1 text-sm rounded bg-slate-800 text-white disabled:opacity-50"
+            className="px-2.5 py-1 text-sm rounded bg-neutral-800 text-white disabled:opacity-50"
           >
             {launch.isPending ? "Launching…" : "Launch"}
           </button>
         </div>
       )}
-      {status && <span className="text-xs text-red-600">{status}</span>}
+      {status && <span className="text-xs text-error-text">{status}</span>}
       {taskIds.length > 0 && (
         <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500 mb-1">History</p>
+          <p className="text-xs uppercase tracking-wide text-neutral-500 mb-1">History</p>
           <div className="space-y-1">
             {taskIds.map((id) => (
               <TaskRow

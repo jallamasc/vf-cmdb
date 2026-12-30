@@ -263,8 +263,14 @@ describe("#69 in-cell contrast (measured against tokens.css in both themes)", ()
           parseColor(ink),
           colorMix(hue, 22, resolveToken(T, "--color-surface"))]);
       } else {
-        const [ink, bg] = zonesLight[z]!;
-        pairs.push([`zone-${z} chip`, parseColor(ink), parseColor(bg)]);
+        const [a, b] = zonesLight[z]!;
+        // #65 moved the zone colours into tokens.css, so index.css now
+        // references them as var(--zone-*-bg/fg) instead of holding literals:
+        // resolve the reference through the theme's tokens (the ratio is
+        // symmetric, so the fg/bg order here does not matter).
+        const resolveRef = (v: string) =>
+          v.startsWith("var(") ? resolveToken(T, v.slice(4, -1).trim()) : v;
+        pairs.push([`zone-${z} chip`, parseColor(resolveRef(a)), parseColor(resolveRef(b))]);
       }
     }
     const measured = Object.fromEntries(pairs.map(([l, f, b]) => [l, contrastRatio(f, b)]));

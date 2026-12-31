@@ -16,7 +16,16 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .config import settings
 from .crud import humanize_field
 from .registry import ENTITY_REGISTRY, LOOKUP_SLUGS, REFERENCE_SLUGS
-from .routers import alerts, ansible, exports, generic, imports, special, topology
+from .routers import (
+    alerts,
+    ansible,
+    exports,
+    generic,
+    imports,
+    provision,
+    special,
+    topology,
+)
 from .version import get_version_info
 
 app = FastAPI(title=settings.app_name, version=get_version_info().version)
@@ -347,4 +356,10 @@ app.include_router(ansible.router, prefix=settings.api_prefix)
 # Issue #29 — inventory export. MUST stay before the generic catch-all (same
 # first-come-first-served rule as "/meta/entities" above).
 app.include_router(exports.router, prefix=settings.api_prefix)
+# Issue #24 slice B — the unauthenticated boot-script endpoint
+# (/provision/boot, text/plain). MUST stay before the generic catch-all:
+# "/{resource}/{item_id}" would otherwise swallow "provision" as a resource
+# slug and try to parse "boot" as an int item_id (same first-come-first-
+# served trap as "/meta/entities" above).
+app.include_router(provision.router, prefix=settings.api_prefix)
 app.include_router(generic.router, prefix=settings.api_prefix)

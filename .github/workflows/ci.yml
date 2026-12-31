@@ -22,10 +22,16 @@ concurrency:
 # Zero-collection guard (issue #82): every shard asserts it actually collected
 # tests before running them — a shard that collects zero is a failure, not a
 # silent pass — and prints its collected count to the job summary.
+#
+# Runner selection: all jobs run on ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }},
+# i.e. hosted runners by default. To route CI to the self-hosted runner
+# (see deploy/ci-runner/README.md), set the repository variable
+# CI_RUNNER_LABEL=vf-cmdb in Settings → Secrets and variables → Actions →
+# Variables; clear/delete it to return to hosted runners. No other edits.
 jobs:
   backend-tests-shard:
     name: backend-tests (shard ${{ matrix.shard }}/3)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -166,7 +172,7 @@ jobs:
     name: backend-tests
     needs: [backend-tests-shard]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Check backend shard results
         env:
@@ -187,7 +193,7 @@ jobs:
 
   frontend-tests-shard:
     name: frontend-tests (shard ${{ matrix.shard }}/2)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -261,7 +267,7 @@ jobs:
     name: frontend-tests
     needs: [frontend-tests-shard]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Check frontend shard results
         env:

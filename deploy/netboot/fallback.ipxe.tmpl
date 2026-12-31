@@ -1,0 +1,15 @@
+#!ipxe
+# Static fallback boot script (ADR-003 §1) — rendered by deploy/netboot/install.sh
+# into %h/vf-cmdb/netboot/http/fallback.ipxe and served at
+# http://__CMDB_HOST__:8081/fallback.ipxe.
+#
+# Used when a host DID reach iPXE but its per-MAC menu URL failed: CMDB API
+# down, MAC unclaimed, renderer error — including the CMDB host itself during
+# its own reinstall. It chains the LOCALLY CACHED netboot.xyz binary on this
+# same host, so the fallback keeps working with the API fully offline.
+echo vf-cmdb: rendered menu unavailable, falling back to the cached netboot.xyz menu
+chain http://__CMDB_HOST__:8081/netboot.xyz.efi || goto local_payload_missing
+:local_payload_missing
+echo vf-cmdb: local netboot.xyz payload missing — run deploy/netboot/fetch-assets.sh
+sleep 5
+boot

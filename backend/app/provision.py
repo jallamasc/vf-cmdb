@@ -57,6 +57,102 @@ NETBOOT_XYZ_MENU_PATH = "/netboot/netboot.xyz/menu.ipxe"
 _MAC_CLEAN = re.compile(r"[:\-. ]+")
 _MAC_HEX = re.compile(r"^[0-9a-f]{12}$")
 
+# Issue #24 slice B2 — the device types a claim may bind to, mapped to their
+# ORM models: the two typed assets the Provisioning UI offers plus the
+# generic-entity records the boot-time MAC attribute lives on. Keys are the
+# ``device_type`` values stored in ``netboot_configs`` (what the UI sends —
+# underscored typed-asset slugs, kebab-case ``generic-entities``).
+PROVISIONABLE_DEVICE_TYPES: dict[str, type] = {
+    "physical_servers": models.PhysicalServer,
+    "virtual_machines": models.VirtualMachine,
+    GENERIC_ENTITY_DEVICE_TYPE: models.GenericEntity,
+}
+
+# Attribute/column order used to resolve ``device_label`` server-side
+# (mirrors the frontend's ``deviceLabel`` fallback chain; the UI falls back
+# to ``<type> #<id>`` when this resolves to None).
+_LABEL_COLUMNS: dict[type, tuple[str, ...]] = {
+    models.PhysicalServer: (
+        "theme_name", "vf_short_name", "alternative_name", "model",
+    ),
+    models.VirtualMachine: ("theme_name", "vf_short_name", "friendly_name"),
+}
+
+
+async def resolve_device_label(
+    session: AsyncSession, device_type: str | None, device_id: int | None
+) -> str | None:
+    """The owning device's human label, resolved server-side.
+
+    Mirrors the label chain the Provisioning UI uses when it lists devices
+    (theme name, then the short/alias names). ``None`` means "unknown" —
+    deleted owner, unresolvable type, or no label-bearing attribute — and
+    the UI falls back to ``<type> #<id>``. Never raises.
+    """
+    if device_type is None or device_id is None:
+        return None
+    model = PROVISIONABLE_DEVICE_TYPES.get(device_type)
+    if model is None:
+        return None
+    row = (await session.execute(
+        select(model).where(model.id == device_id)
+    )).scalars().first()
+    if row is None:
+        return None
+    if model is models.GenericEntity:
+        # Same attribute chain ``BootHost.label`` uses for generic records.
+        attrs = getattr(row, "attributes", None) or {}
+        for key in ("vf_short_name", "hostname"):
+            value = attrs.get(key)
+            if value:
+                return str(value)
+        return None
+    for column in _LABEL_COLUMNS[model]:
+        value = getattr(row, column, None)
+        if value:
+            return str(value)
+    return None
+
+
+# The fixed ADR-003 §5 run-outcome value set — enforced by the
+# ``ck_netboot_runs_outcome`` CHECK constraint and re-checked by the run
+# writer's PATCH handler with a readable 422.
+RUN_OUTCOMES = ("claimed", "installed", "semaphore_ok", "failed")
+
+# Statuses a per-step record may carry (UI tints: failed / running|pending /
+# success). Free-form strings would defeat the UI's colour logic, so the run
+# writer validates each step against this set.
+RUN_STEP_STATUSES = ("pending", "running", "done", "failed")
+
+
+def validate_run_steps(steps: Any) -> list[dict[str, str]] | None:
+    """Validate a ``steps`` payload: a list of ``{"name", "status"}`` pairs.
+
+    Returns the validated list (new plain dicts), or ``None`` if the caller
+    sent nothing — so PATCH can distinguish "not provided" from "clear it".
+    Raises ``ValueError`` with a readable message on malformed input; the
+    router turns that into a 422.
+    """
+    if steps is None:
+        return None
+    if not isinstance(steps, list):
+        raise ValueError("steps must be a list of {name, status} objects")
+    validated: list[dict[str, str]] = []
+    for i, step in enumerate(steps):
+        if not isinstance(step, dict):
+            raise ValueError(f"steps[{i}] must be an object with name and status")
+        name = step.get("name")
+        status = step.get("status")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"steps[{i}].name must be a non-empty string")
+        if status not in RUN_STEP_STATUSES:
+            raise ValueError(
+                f"steps[{i}].status must be one of "
+                f"{', '.join(RUN_STEP_STATUSES)} (got {status!r})"
+            )
+        validated.append({"name": name.strip(), "status": status})
+    return validated
+
 
 def normalize_mac(raw: Any) -> str | None:
     """Canonicalize any common MAC spelling to ``aa:bb:cc:dd:ee:ff``.

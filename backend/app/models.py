@@ -1,13 +1,14 @@
 """SQLAlchemy ORM models for the Virtualfactor IT CMDB."""
 from __future__ import annotations
 
-from datetime import datetime, date
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
-    DateTime, Date,
+    Date,
+    DateTime,
     Enum,
     Float,
     ForeignKey,
@@ -1706,7 +1707,11 @@ class NetbootRun(Base):
     ``outcome`` is the fixed ADR-003 value set (claimed | installed |
     semaphore_ok | failed); ``log_excerpt`` carries a bounded tail of the
     serve container's boot log — never credentials (the app's no-secret rule,
-    ADR-003 §4).
+    ADR-003 §4). ``steps`` (migration 0042) is the per-step workflow record
+    the Provisioning UI renders: a JSONB list of ``{"name", "status"}``
+    objects, written incrementally by the run writer
+    (POST/PATCH on ``/provision/.../runs``) as the Ansible role reports
+    progress; ``outcome`` stays the run-level summary.
     """
 
     __tablename__ = "netboot_runs"
@@ -1728,4 +1733,7 @@ class NetbootRun(Base):
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     outcome: Mapped[str] = mapped_column(String(12), nullable=False)
+    # Issue #24 slice B2 — per-step status list ([{"name": ..., "status": ...},
+    # ...]), JSONB so the writer appends steps without a schema change.
+    steps: Mapped[list | None] = mapped_column(JSONB)
     log_excerpt: Mapped[str | None] = mapped_column(Text)

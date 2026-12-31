@@ -9,6 +9,7 @@ the boot URL never assumes a port.
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import select
 
 from app import crud, models, provision
 from app.main import app
@@ -254,7 +255,7 @@ async def test_migration_0041_round_trip(monkeypatch):
         try:
             with check.cursor() as cur:
                 cur.execute("SELECT version_num FROM alembic_version")
-                assert cur.fetchone()[0] == "0041_netboot_tables"
+                assert cur.fetchone()[0] == "0042_netboot_run_steps"
                 cur.execute(
                     "SELECT column_name FROM information_schema.columns "
                     "WHERE table_name='netboot_configs' ORDER BY ordinal_position"
@@ -271,7 +272,7 @@ async def test_migration_0041_round_trip(monkeypatch):
                 run_cols = {row[0] for row in cur.fetchall()}
                 assert {
                     "id", "config_id", "started_at", "finished_at",
-                    "outcome", "log_excerpt",
+                    "outcome", "steps", "log_excerpt",
                 } <= run_cols
                 cur.execute(
                     "SELECT constraint_name FROM information_schema.table_constraints "
@@ -284,6 +285,31 @@ async def test_migration_0041_round_trip(monkeypatch):
         finally:
             check.close()
 
+        # Downgrade one step (0042 → 0041): the tables stay, steps goes.
+        alembic.command.downgrade(cfg, "0041_netboot_tables")
+        check = psycopg2.connect(
+            f"host={settings.postgres_host} port={settings.postgres_port} "
+            f"user={settings.postgres_user} password={settings.postgres_password} "
+            f"dbname={scratch_db}"
+        )
+        try:
+            with check.cursor() as cur:
+                cur.execute("SELECT version_num FROM alembic_version")
+                assert cur.fetchone()[0] == "0041_netboot_tables"
+                cur.execute(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name='netboot_runs'"
+                )
+                assert "steps" not in {row[0] for row in cur.fetchall()}
+                cur.execute(
+                    "SELECT to_regclass('public.netboot_configs'), "
+                    "to_regclass('public.netboot_runs')"
+                )
+                assert cur.fetchone() != (None, None)
+        finally:
+            check.close()
+
+        # Then all the way down: both netboot tables gone.
         alembic.command.downgrade(cfg, "0040_vlan_number_per_site")
         check = psycopg2.connect(
             f"host={settings.postgres_host} port={settings.postgres_port} "
@@ -351,3 +377,338 @@ async def test_claimed_mac_is_globally_unique(session):
         await session.rollback()
     else:
         pytest.fail("duplicate claimed_mac should violate the UNIQUE constraint")
+
+
+# ---------------------------------------------------------------------------
+# Issue #24 slice B2 — the claim/configs/runs API the Provisioning UI calls
+# ---------------------------------------------------------------------------
+
+
+async def _provision_client(session, monkeypatch):
+    """An httpx client running the app on THIS test's event loop with the
+    session override (same pattern as the boot endpoint's HTTP test)."""
+    import httpx
+
+    async def _override():
+        yield session
+
+    from app.database import get_session
+
+    monkeypatch.setitem(app.dependency_overrides, get_session, _override)
+    transport = httpx.ASGITransport(app=app)
+    return httpx.AsyncClient(transport=transport, base_url="http://test")
+
+
+async def _make_server(session, **kwargs):
+    """A claimable typed asset — a PhysicalServer with a human label."""
+    server = models.PhysicalServer(
+        theme_name=kwargs.pop("theme_name", "heimdall"), **kwargs
+    )
+    session.add(server)
+    await session.commit()
+    return server
+
+
+@pytest.mark.asyncio
+async def test_configs_list_resolves_device_label(session, monkeypatch):
+    """GET /provision/configs returns the UI's NetbootConfig shape with
+    device_label resolved server-side for BOTH owner kinds; null (the UI
+    falls back to '<type> #<id>') for a deleted owner."""
+    server = await _make_server(session)
+    session.add(
+        models.PhysicalServer(theme_name="second-box", vf_short_name="s2")
+    )
+    entity = models.GenericEntity(
+        entity_type_id=(await crud.create_item(
+            session, models.EntityTypeDef, {"slug": "mini-pc", "label": "Mini PC"}
+        )).id,
+        attributes={"vf_short_name": "lighthouse"},
+    )
+    session.add(entity)
+    await session.flush()
+    session.add_all(
+        [
+            models.NetbootConfig(
+                device_type="physical_servers",
+                device_id=server.id,
+                claimed_mac=MAC_LOWER,
+            ),
+            models.NetbootConfig(
+                device_type="physical_servers",
+                device_id=999999,  # deleted owner — label must be None
+                claimed_mac="11:22:33:44:55:66",
+            ),
+            models.NetbootConfig(
+                device_type=provision.GENERIC_ENTITY_DEVICE_TYPE,
+                device_id=entity.id,
+                claimed_mac="22:33:44:55:66:77",
+            ),
+        ]
+    )
+    await session.commit()
+
+    async with await _provision_client(session, monkeypatch) as client:
+        resp = await client.get("/api/v1/provision/configs")
+    assert resp.status_code == 200
+    by_mac = {r["claimed_mac"]: r for r in resp.json()}
+    server_row = by_mac[MAC_LOWER]
+    assert server_row["device_label"] == "heimdall"
+    assert server_row["device_type"] == "physical_servers"
+    assert server_row["enabled"] is True
+    assert server_row["claimed_at"] is not None
+    assert server_row["os_profile"] is None
+    assert by_mac["11:22:33:44:55:66"]["device_label"] is None
+    assert by_mac["22:33:44:55:66:77"]["device_label"] == "lighthouse"
+
+
+@pytest.mark.asyncio
+async def test_claim_endpoint_creates_and_returns_row(session, monkeypatch):
+    """POST /provision/claim normalizes the MAC, binds it and returns the
+    full NetbootConfig row (with device_label) — the UI's onSuccess shape."""
+    server = await _make_server(session)
+    async with await _provision_client(session, monkeypatch) as client:
+        resp = await client.post(
+            "/api/v1/provision/claim",
+            json={
+                "device_type": "physical_servers",
+                "device_id": server.id,
+                "claimed_mac": "AA-BB-CC-DD-EE-FF",
+                "os_profile": "ubuntu-24.04",
+            },
+        )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["claimed_mac"] == MAC_LOWER  # stored normalized
+    assert body["device_label"] == "heimdall"
+    assert body["device_type"] == "physical_servers"
+    assert body["device_id"] == server.id
+    assert body["os_profile"] == "ubuntu-24.04"
+    assert body["enabled"] is True
+    assert body["claimed_at"] is not None
+    assert body["id"] > 0
+    # The claim actually landed.
+    stored = (await session.execute(
+        select(models.NetbootConfig).where(
+            models.NetbootConfig.claimed_mac == MAC_LOWER
+        )
+    )).scalars().first()
+    assert stored is not None
+    assert stored.device_id == server.id
+
+
+@pytest.mark.asyncio
+async def test_claim_duplicate_mac_is_409_with_message(session, monkeypatch):
+    """A MAC already claimed by another device answers 409 with an
+    explanation naming the owning claim — not a 500 from the UNIQUE
+    constraint."""
+    await _make_claimed_host(session)  # owns MAC (AA:BB:CC:DD:EE:FF)
+    server = await _make_server(session)
+    async with await _provision_client(session, monkeypatch) as client:
+        resp = await client.post(
+            "/api/v1/provision/claim",
+            json={
+                "device_type": "physical_servers",
+                "device_id": server.id,
+                "claimed_mac": MAC,  # different device, same MAC
+            },
+        )
+    assert resp.status_code == 409
+    detail = resp.json()["detail"]
+    assert MAC_LOWER in detail
+    assert "already claimed" in detail
+
+
+@pytest.mark.asyncio
+async def test_claim_malformed_mac_is_4xx_not_500(session, monkeypatch):
+    """The server must not trust the UI's client-side MAC check: junk MACs
+    get a readable 422, never a 500 (and nothing is created)."""
+    server = await _make_server(session)
+    for bad in ("not-a-mac", "aa:bb:cc:dd:ee", "", None, "zz:11:22:33:44:55"):
+        async with await _provision_client(session, monkeypatch) as client:
+            resp = await client.post(
+                "/api/v1/provision/claim",
+                json={
+                    "device_type": "physical_servers",
+                    "device_id": server.id,
+                    "claimed_mac": bad,
+                },
+            )
+        assert 400 <= resp.status_code < 500, f"{bad!r} → {resp.status_code}"
+        assert resp.status_code != 500
+        assert resp.json()["detail"]
+    configs = (await session.execute(
+        select(models.NetbootConfig)
+    )).scalars().all()
+    assert configs == [], "a malformed claim must not create a row"
+
+
+@pytest.mark.asyncio
+async def test_claim_unknown_device_and_bad_type(session, monkeypatch):
+    """Claiming a nonexistent device row is a 404; an unknown device_type a
+    422 — both readable, neither a 500."""
+    async with await _provision_client(session, monkeypatch) as client:
+        missing = await client.post(
+            "/api/v1/provision/claim",
+            json={
+                "device_type": "physical_servers",
+                "device_id": 31337,
+                "claimed_mac": MAC,
+            },
+        )
+        bad_type = await client.post(
+            "/api/v1/provision/claim",
+            json={
+                "device_type": "toasters",
+                "device_id": 1,
+                "claimed_mac": MAC,
+            },
+        )
+    assert missing.status_code == 404
+    assert "31337" in missing.json()["detail"]
+    assert bad_type.status_code == 422
+    assert "toasters" in bad_type.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_runs_list_with_steps(session, monkeypatch):
+    """GET /provision/configs/{id}/runs returns the UI's NetbootRun shape:
+    steps as a {name, status} list, finished_at null while running, newest
+    first."""
+    _et, _entity, config = await _make_claimed_host(session)
+    session.add_all(
+        [
+            models.NetbootRun(
+                config_id=config.id,
+                outcome="failed",
+                steps=[
+                    {"name": "dhcp", "status": "done"},
+                    {"name": "install", "status": "failed"},
+                ],
+                log_excerpt="pxe: install aborted",
+            ),
+            models.NetbootRun(config_id=config.id, outcome="claimed", steps=None),
+        ]
+    )
+    await session.commit()
+
+    async with await _provision_client(session, monkeypatch) as client:
+        resp = await client.get(f"/api/v1/provision/configs/{config.id}/runs")
+    assert resp.status_code == 200
+    runs = resp.json()
+    assert [r["outcome"] for r in runs] == ["claimed", "failed"]  # newest first
+    finished = runs[1]
+    assert finished["steps"] == [
+        {"name": "dhcp", "status": "done"},
+        {"name": "install", "status": "failed"},
+    ]
+    assert finished["log_excerpt"] == "pxe: install aborted"
+    running = runs[0]
+    assert running["finished_at"] is None
+    assert running["steps"] == []  # null JSONB surfaces as []
+    for run in runs:
+        assert run["config_id"] == config.id
+
+    unknown = await client_get(
+        session, monkeypatch, "/api/v1/provision/configs/999/runs"
+    )
+    assert unknown.status_code == 404
+
+
+async def client_get(session, monkeypatch, url, **kwargs):
+    async with await _provision_client(session, monkeypatch) as client:
+        return await client.get(url, **kwargs)
+
+
+@pytest.mark.asyncio
+async def test_run_writer_round_trip(session, monkeypatch):
+    """POST opens a run (outcome='claimed', finished_at null), PATCH moves
+    steps/outcome forward and finishes it — the slice C contract."""
+    _et, _entity, config = await _make_claimed_host(session)
+    async with await _provision_client(session, monkeypatch) as client:
+        opened = await client.post(
+            f"/api/v1/provision/configs/{config.id}/runs",
+            json={"steps": [{"name": "dhcp", "status": "running"}]},
+        )
+        assert opened.status_code == 200
+        run = opened.json()
+        assert run["outcome"] == "claimed"
+        assert run["finished_at"] is None
+        assert run["started_at"] is not None
+        assert run["steps"] == [{"name": "dhcp", "status": "running"}]
+
+        progressed = await client.patch(
+            f"/api/v1/provision/runs/{run['id']}",
+            json={
+                "steps": [
+                    {"name": "dhcp", "status": "done"},
+                    {"name": "install", "status": "running"},
+                ],
+                "outcome": "installed",
+                "log_excerpt": "autoinstall complete",
+            },
+        )
+        assert progressed.status_code == 200
+        body = progressed.json()
+        assert body["finished_at"] is None  # still in flight
+        assert body["outcome"] == "installed"
+        assert [s["status"] for s in body["steps"]] == ["done", "running"]
+
+        finished = await client.patch(
+            f"/api/v1/provision/runs/{run['id']}",
+            json={
+                "steps": [{"name": "install", "status": "done"}],
+                "outcome": "semaphore_ok",
+                "finished_at": "2026-12-31T12:00:00+00:00",
+            },
+        )
+    assert finished.status_code == 200
+    final = finished.json()
+    assert final["outcome"] == "semaphore_ok"
+    # ISO-8601 echo (encoder may render UTC as either +00:00 or Z)
+    assert final["finished_at"] and final["finished_at"].startswith(
+        "2026-12-31T12:00:00"
+    )
+    assert final["steps"] == [{"name": "install", "status": "done"}]
+
+    # The list endpoint now shows the completed run.
+    listed = await client_get(
+        session, monkeypatch, f"/api/v1/provision/configs/{config.id}/runs"
+    )
+    assert listed.json()[0]["outcome"] == "semaphore_ok"
+
+
+@pytest.mark.asyncio
+async def test_run_writer_validation(session, monkeypatch):
+    """Malformed writer payloads are readable 422s, never 500s: bad outcome,
+    bad step status, bad finished_at, unknown config, unknown run."""
+    _et, _entity, config = await _make_claimed_host(session)
+    async with await _provision_client(session, monkeypatch) as client:
+        opened = await client.post(f"/api/v1/provision/configs/{config.id}/runs")
+        assert opened.status_code == 200  # body optional
+        run_id = opened.json()["id"]
+
+        for method, url, payload in [
+            ("post", f"/api/v1/provision/configs/{config.id}/runs",
+             {"steps": [{"name": "x", "status": "warp"}]}),
+            ("post", f"/api/v1/provision/configs/{config.id}/runs",
+             {"steps": "dhcp=done"}),
+            ("patch", f"/api/v1/provision/runs/{run_id}",
+             {"outcome": "warp-drive"}),
+            ("patch", f"/api/v1/provision/runs/{run_id}",
+             {"finished_at": "not-a-date"}),
+        ]:
+            if method == "post":
+                resp = await client.post(url, json=payload)
+            else:
+                resp = await client.patch(url, json=payload)
+            assert resp.status_code == 422, f"{url} {payload} → {resp.status_code}"
+            assert resp.json()["detail"]
+
+        missing_config = await client.post(
+            "/api/v1/provision/configs/999/runs", json={}
+        )
+        gone = await client.patch(
+            "/api/v1/provision/runs/9999", json={"outcome": "installed"}
+        )
+    assert missing_config.status_code == 404
+    assert gone.status_code == 404

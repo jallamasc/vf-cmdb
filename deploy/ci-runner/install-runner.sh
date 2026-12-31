@@ -11,6 +11,9 @@
 #                       [--install-deps] [--dry-run] [--uninstall]
 #
 # Environment:
+#   RUNNER_REGISTRATION_TOKEN — a short-lived (~1h, single-use) registration
+#   token minted with `gh api -X POST /repos/OWNER/REPO/actions/runners/registration-token`
+#   or
 #   GITHUB_TOKEN (or GH_TOKEN) — a PAT or GitHub App token with
 #   repo/administration scope, supplied by the CALLER in the environment.
 #   It is used only to POST for a registration token at run time and is never
@@ -163,12 +166,22 @@ for a in rel.get("assets", []):
 }
 
 # ---------------------------------------------------------------------------
-# Fetch a fresh registration token via the GitHub API (caller's GITHUB_TOKEN)
+# Registration token — two ways in, both avoiding a long-lived PAT on the host:
+#   1. RUNNER_REGISTRATION_TOKEN=<token> (or --reg-token) — a short-lived token
+#      (valid ~1h, single use) minted by whoever runs this. Preferred when the
+#      host is not fully trusted with the caller's PAT.
+#   2. GITHUB_TOKEN / GH_TOKEN — a PAT or App token this script exchanges for a
+#      fresh registration token here.
 # Never hardcode a token; never write one to disk; never print one.
 # ---------------------------------------------------------------------------
 fetch_registration_token() {
+  if [ -n "${RUNNER_REGISTRATION_TOKEN:-}" ]; then
+    log "using the registration token supplied via RUNNER_REGISTRATION_TOKEN (expires in ~1h)"
+    printf '%s' "$RUNNER_REGISTRATION_TOKEN"
+    return 0
+  fi
   : "${GITHUB_TOKEN:=${GH_TOKEN:-}}"
-  [ -n "${GITHUB_TOKEN:-}" ] || die "GITHUB_TOKEN (or GH_TOKEN) must be set in the environment — the caller supplies it; this script never stores it. Create a fine-grained PAT with 'Administration: read/write' on $REPO."
+  [ -n "${GITHUB_TOKEN:-}" ] || die "set RUNNER_REGISTRATION_TOKEN=<short-lived token>, or GITHUB_TOKEN (or GH_TOKEN) — the caller supplies it; this script never stores it. Create a fine-grained PAT with 'Administration: read/write' on $REPO."
   resp="$(curl -sS -X POST \
     -H "Authorization: Bearer ${GITHUB_TOKEN}" \
     -H "Accept: application/vnd.github+json" \

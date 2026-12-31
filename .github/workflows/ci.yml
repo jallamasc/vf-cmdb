@@ -170,18 +170,17 @@ jobs:
     steps:
       - name: Check backend shard results
         env:
-          # join() renders the concrete results list — an unresolvable
-          # expression fails the gate below instead of passing it.
-          OBSERVED_RESULTS: ${{ join(needs.backend-tests-shard.*.result, ',') }}
-          EXPECTED_RESULTS: success,success,success
+          # needs.<job>.*.result does NOT resolve for a matrix job: on a real run
+          # it rendered empty (verified 2026-12-31, run 52988859096), which is why
+          # this gate uses the documented singular form. A matrix job's result is
+          # "failure" if ANY leg failed and "success" only if every leg did, so
+          # requiring exactly "success" is positive evidence, and anything else —
+          # empty included — fails closed.
+          SHARD_RESULT: ${{ needs.backend-tests-shard.result }}
         run: |
-          echo "backend-tests: shard results observed: [${OBSERVED_RESULTS}]"
-          if [ -z "${OBSERVED_RESULTS}" ]; then
-            echo "::error::backend-tests aggregate resolved to NO shard results — expression unresolvable or matrix empty; failing closed."
-            exit 1
-          fi
-          if [ "${OBSERVED_RESULTS}" != "${EXPECTED_RESULTS}" ]; then
-            echo "::error::backend-tests aggregate: expected shard results [${EXPECTED_RESULTS}] but observed [${OBSERVED_RESULTS}] — not every shard passed."
+          echo "backend-tests: shard aggregate result: [${SHARD_RESULT}]"
+          if [ "${SHARD_RESULT}" != "success" ]; then
+            echo "::error::backend-tests aggregate: expected every shard to succeed, but the matrix result is [${SHARD_RESULT}] — failing closed."
             exit 1
           fi
           echo "backend-tests: all 3 shards passed" >> "$GITHUB_STEP_SUMMARY"
@@ -266,18 +265,15 @@ jobs:
     steps:
       - name: Check frontend shard results
         env:
-          # join() renders the concrete results list — an unresolvable
-          # expression fails the gate below instead of passing it.
-          OBSERVED_RESULTS: ${{ join(needs.frontend-tests-shard.*.result, ',') }}
-          EXPECTED_RESULTS: success,success
+          # See the backend aggregate above: needs.<job>.*.result renders empty for
+          # a matrix job (verified on a real run), so use the documented singular
+          # form and demand exactly "success" — a matrix job reports "failure" if
+          # any leg failed, and empty or anything else fails closed.
+          SHARD_RESULT: ${{ needs.frontend-tests-shard.result }}
         run: |
-          echo "frontend-tests: shard results observed: [${OBSERVED_RESULTS}]"
-          if [ -z "${OBSERVED_RESULTS}" ]; then
-            echo "::error::frontend-tests aggregate resolved to NO shard results — expression unresolvable or matrix empty; failing closed."
-            exit 1
-          fi
-          if [ "${OBSERVED_RESULTS}" != "${EXPECTED_RESULTS}" ]; then
-            echo "::error::frontend-tests aggregate: expected shard results [${EXPECTED_RESULTS}] but observed [${OBSERVED_RESULTS}] — not every shard passed."
+          echo "frontend-tests: shard aggregate result: [${SHARD_RESULT}]"
+          if [ "${SHARD_RESULT}" != "success" ]; then
+            echo "::error::frontend-tests aggregate: expected every shard to succeed, but the matrix result is [${SHARD_RESULT}] — failing closed."
             exit 1
           fi
           echo "frontend-tests: both shards passed" >> "$GITHUB_STEP_SUMMARY"

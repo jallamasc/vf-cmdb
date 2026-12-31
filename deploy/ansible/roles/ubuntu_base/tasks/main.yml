@@ -1,0 +1,92 @@
+---
+# ubuntu-base — finish a freshly-booted Ubuntu host.
+#
+# Every task uses a check-mode-safe, idempotent module: a second run changes
+# nothing (the netplan write is guarded by copy's own content comparison, the
+# /etc/localtime link by file's state, and the hostname by the hostname
+# module's convergence).
+
+# ---------------------------------------------------------------------------
+# Hostname — from the CMDB's naming rule for this device type
+# ---------------------------------------------------------------------------
+- name: Set the hostname from the CMDB naming rule
+  when: cmdb_hostname | default('') | length > 0
+  block:
+    - name: Set hostname
+      ansible.builtin.hostname:
+        name: "{{ cmdb_hostname }}"
+
+    - name: Keep the hostname resolvable in /etc/hosts
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: "^127.0.1.1\\s+.*$"
+        line: "127.0.1.1 {{ cmdb_hostname }}"
+        state: present
+
+# ---------------------------------------------------------------------------
+# Static network — rendered from the CMDB's IP assignment
+# ---------------------------------------------------------------------------
+- name: Detect the primary network interface
+  when:
+    - provision_ip | default('') | length > 0
+    - provision_interface | default('') | length == 0
+  ansible.builtin.set_fact:
+    provision_interface: "{{ ansible_default_ipv4.interface | default('ens18') }}"
+
+- name: Configure the network from the CMDB IP assignment
+  when:
+    - provision_ip | default('') | length > 0
+    - provision_prefix | default('') | length > 0
+    - provision_gateway | default('') | length > 0
+    - provision_interface | default('') | length > 0
+  block:
+    - name: Write the netplan configuration for this host
+      ansible.builtin.copy:
+        dest: /etc/netplan/60-vf-provision.yaml
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          # Rendered by deploy/ansible provision-site.yml (issue #24).
+          # Source of truth: the CMDB's IpAssignment for this device
+          # (ipv4_address / subnet prefix / gateway).
+          network:
+            version: 2
+            ethernets:
+              {{ provision_interface }}:
+                addresses: ["{{ provision_ip }}/{{ provision_prefix }}"]
+                routes:
+                  - to: default
+                    via: {{ provision_gateway }}
+                nameservers:
+                  addresses: [1.1.1.1, 8.8.8.8]
+      notify: Apply netplan
+
+# ---------------------------------------------------------------------------
+# Base OS
+# ---------------------------------------------------------------------------
+- name: Install the base package set
+  ansible.builtin.apt:
+    name: "{{ ubuntu_base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Set the timezone
+  ansible.builtin.file:
+    src: "/usr/share/zoneinfo/{{ provision_timezone }}"
+    dest: /etc/localtime
+    state: link
+    force: true
+
+- name: Ensure the OpenSSH server is enabled and running
+  ansible.builtin.systemd:
+    name: ssh
+    state: started
+    enabled: true
+
+- name: Ensure systemd time sync is enabled and running
+  ansible.builtin.systemd:
+    name: systemd-timesyncd
+    state: started
+    enabled: true

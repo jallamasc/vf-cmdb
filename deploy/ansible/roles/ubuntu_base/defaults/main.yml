@@ -1,0 +1,31 @@
+---
+# ubuntu-base defaults — everything overridable from the play / extra vars.
+# Network + hostname come from the CMDB (see provision-site.yml's header for
+# which fields feed which variable).
+
+# The hostname the CMDB's naming rule assigns to this device type
+# (PhysicalServer.vf_long_name et al). Empty/undefined means "leave the
+# hostname alone" — e.g. when the caller has already set it in cloud-init.
+cmdb_hostname: ""
+
+# Static network configuration rendered into netplan. All four must be set
+# together for the network block to be written; otherwise netplan is untouched
+# (e.g. DHCP-performed installs).
+provision_ip: ""          # e.g. 192.168.1.50            <- IpAssignment.ipv4_address
+provision_prefix: ""      # e.g. 24 (prefix length)      <- SubnetIpv4.network_cidr prefix
+provision_gateway: ""     # e.g. 192.168.1.1             <- SubnetIpv4.gateway
+provision_interface: ""   # e.g. enp1s0 (auto-detected when empty)
+
+provision_timezone: "UTC"
+
+# Base packages installed on every provisioned Ubuntu host.
+ubuntu_base_packages:
+  - curl
+  - jq
+  - rsync
+  - git
+  - gnupg
+  - python3
+  - python3-apt
+  - unattended-upgrades
+  - needrestart

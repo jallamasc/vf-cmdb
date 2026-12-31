@@ -1,0 +1,67 @@
+#cloud-config
+# ===========================================================================
+# Virtualfactor IT CMDB — cloud-init seed for an UNATTENDED netboot/provision
+# run (issue #24 slice C). Unlike user-data.yaml (the full CMDB deployment),
+# this file only prepares a host so that deploy/ansible/provision-site.yml can
+# finish the job — the CMDB remains the source of truth for every value below.
+#
+# >>> Each placeholder names the CMDB field it comes from. Replace them from
+#     the device record / IP assignment in the CMDB UI (or GET /api/v1/devices/
+#     {type}/{id} for an existing record) BEFORE booting the installer.
+# ===========================================================================
+
+# PhysicalServer.vf_short_name (the CMDB naming rule for the device type —
+# preview it read-only via GET /api/v1/naming/generate). Empty here means
+# "leave the hostname alone"; provision-site.yml sets it later from the CMDB.
+hostname: <CMDB:vf_short_name>
+manage_etc_hosts: true
+
+# Read-only operator account so Ansible can run deploy/ansible/provision-site.yml.
+users:
+  - name: vfadmin
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: ["ALL=(ALL) NOPASSWD:ALL"]
+    lock_passwd: true
+    ssh_authorized_keys:
+      # Semaphore/inventory key — the same key the provisioning run uses.
+      # Never a credential stored in the CMDB or this repo (ADR-003 §trust).
+      - <OPERATOR_SSH_PUBLIC_KEY>
+
+package_update: true
+packages:
+  # The minimal set provision-site.yml needs to take over via SSH.
+  - openssh-server
+  - python3
+  - python3-apt
+
+# ---------------------------------------------------------------------------
+# Static network. All four values come from the CMDB's IP assignment for the
+# device; on DHCP-performed installs delete the whole `network:` block below —
+# provision-site.yml then renders netplan from provision_ip/prefix/gateway.
+# ---------------------------------------------------------------------------
+#   ipv4_address  ← IpAssignment.ipv4_address
+#   prefix        ← prefix length of the assignment's subnet (network_cidr)
+#   gateway       ← SubnetIpv4.gateway
+#   interface     ← device-specific; leave as the example or remove and let
+#                   provision-site.yml auto-detect the default interface
+network:
+  version: 2
+  ethernets:
+    <INTERFACE, e.g. enp1s0>:
+      addresses: ["<CMDB:IpAssignment.ipv4_address>/<CMDB:subnet prefix>"]
+      routes:
+        - to: default
+          via: <CMDB:SubnetIpv4.gateway>
+
+# Timezone ← Site.timezone in the CMDB (or your house standard).
+timezone: <CMDB:Site.timezone or UTC>
+
+runcmd:
+  # Nothing else happens here: the run is completed by
+  #   ansible-playbook -i inventory.ini deploy/ansible/provision-site.yml ...
+  # which installs the full base package set, applies the CMDB hostname and
+  # netplan if cloud-init left them out, and registers the host back into the
+  # CMDB (POST /devices/{type}/{id}/facts — existing endpoints only).
+
+final_message: "Host ready for provision-site.yml — waiting for the Ansible run."

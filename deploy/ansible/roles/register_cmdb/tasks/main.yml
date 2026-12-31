@@ -1,0 +1,185 @@
+---
+# register-cmdb — register the provisioned host in the CMDB and mark the run
+# complete, using ONLY endpoints that already exist in backend/app/routers/:
+#
+#   GET/POST  {cmdb_api_url}/{resource}                       routers/generic.py (CRUD)
+#   PUT       {cmdb_api_url}/{resource}/{id}                  routers/generic.py (CRUD)
+#   POST      {cmdb_api_url}/devices/{device_type}/{id}/facts routers/special.py:ingest_facts
+#
+# "resource" is the kebab-case slug in special.py:FACT_TABLES (one of
+# physical-servers / virtual-machines / network-devices / workstations /
+# containers-apps). The facts endpoint takes a flat dict, merges EVERY key into
+# the record's `ansible_facts` JSONB (special.py:build_facts_payload), stamps
+# `last_fact_sync_at` with change_source=ansible_callback, and promotes
+# cpu_cores / memory_mb / os_distribution into their own typed columns. There is
+# no dedicated provisioning-run endpoint in the backend yet (slice B's tables) —
+# the run-completion marker lives inside ansible_facts.provisioning_status
+# (gap noted in deploy/ansible/README.md).
+#
+# Idempotency: GETs are read-only; the record is created only when no match
+# exists (by serial, then management IP); the management-IP PUT runs only when
+# the IP drifted; the facts POST runs only when the record is not already marked
+# provisioning_status=complete — so a second run makes no writes.
+#
+# Payload shape: the JSON bodies are built as dicts with `combine` and sent as
+# `| to_json` strings, because `omit`/`None` inside a `body:` mapping do not
+# survive Ansible's non-native templating (the literal string "None" would be
+# shipped instead of a key being absent).
+
+- name: Assert the CMDB device type is one the facts endpoint accepts
+  ansible.builtin.assert:
+    that:
+      - cmdb_device_type in ['physical-servers', 'virtual-machines', 'network-devices', 'workstations', 'containers-apps']
+    fail_msg: >-
+      cmdb_device_type must be a special.py:FACT_TABLES slug
+      (physical-servers / virtual-machines / network-devices / workstations /
+      containers-apps); see backend/app/routers/special.py.
+
+# ---------------------------------------------------------------------------
+# Host identity collected from the live host
+# ---------------------------------------------------------------------------
+- name: Resolve this host's CMDB identity (serial + management IP + model)
+  ansible.builtin.set_fact:
+    # VM serials report the literal string "None" — treat that as "no serial".
+    cmdb_serial: >-
+      {{ (ansible_product_serial | string | trim)
+         if ((ansible_product_serial | default('') | string | trim | lower)
+             not in ['', 'none'])
+         else '' }}
+    cmdb_management_ip: >-
+      {{ ansible_default_ipv4.address | default(
+         (ansible_all_ipv4_addresses | default([]) | first) | default('')) }}
+    # Same "None"-string trap as serials — blank it so the payload omits it.
+    cmdb_model: >-
+      {{ (ansible_product_name | string | trim)
+         if ((ansible_product_name | default('') | string | trim | lower)
+             not in ['', 'none'])
+         else '' }}
+
+# ---------------------------------------------------------------------------
+# Find (or create) the host's CMDB record
+# ---------------------------------------------------------------------------
+- name: Read the existing CMDB records for this device type
+  ansible.builtin.uri:
+    url: "{{ cmdb_api_url }}/{{ cmdb_device_type }}?limit=5000"
+    method: GET
+    status_code: 200
+  delegate_to: localhost
+  become: false
+  register: cmdb_records_response
+  changed_when: false
+
+- name: Match an existing record by serial number
+  ansible.builtin.set_fact:
+    cmdb_match_serial: >-
+      {{ cmdb_records_response.json
+         | selectattr('serial_number', 'defined')
+         | selectattr('serial_number', 'equalto', cmdb_serial)
+         | list }}
+  when: cmdb_serial | length > 0
+
+- name: Match an existing record by management IP
+  ansible.builtin.set_fact:
+    cmdb_match_ip: >-
+      {{ cmdb_records_response.json
+         | selectattr('management_ipv4', 'defined')
+         | selectattr('management_ipv4', 'equalto', cmdb_management_ip)
+         | list }}
+  when: cmdb_management_ip | length > 0
+
+- name: Pick the host's existing CMDB record, if any
+  ansible.builtin.set_fact:
+    cmdb_existing_record: >-
+      {{ ((cmdb_match_serial | default([])) + (cmdb_match_ip | default([])))
+         | first | default({}) }}
+
+- name: Build the create payload (only the keys that have a value)
+  ansible.builtin.set_fact:
+    cmdb_create_body: >-
+      {{ {'notes': cmdb_register_note}
+         | combine({'serial_number': cmdb_serial} if cmdb_serial else {})
+         | combine({'model': cmdb_model} if cmdb_model else {})
+         | combine({'management_ipv4': cmdb_management_ip} if cmdb_management_ip else {})
+         | combine({'site_id': cmdb_site_id | int} if cmdb_site_id else {}) }}
+
+- name: Create the CMDB record for this host
+  ansible.builtin.uri:
+    url: "{{ cmdb_api_url }}/{{ cmdb_device_type }}"
+    method: POST
+    body_format: json
+    body: "{{ cmdb_create_body | to_json }}"
+    status_code: 201
+  delegate_to: localhost
+  become: false
+  register: cmdb_create_result
+  when: cmdb_register_create | bool and cmdb_existing_record | length == 0
+  changed_when: cmdb_create_result.status | default(0) | int == 201
+
+- name: Resolve the record this run owns
+  ansible.builtin.set_fact:
+    cmdb_record: >-
+      {{ cmdb_create_result.json | default(cmdb_existing_record, true) }}
+
+- name: Update the record's management IP when it drifted
+  ansible.builtin.uri:
+    url: "{{ cmdb_api_url }}/{{ cmdb_device_type }}/{{ cmdb_record.id }}"
+    method: PUT
+    body_format: json
+    body: "{{ {'management_ipv4': cmdb_management_ip} | to_json }}"
+    status_code: 200
+  delegate_to: localhost
+  become: false
+  register: cmdb_ip_update_result
+  when:
+    - cmdb_record.management_ipv4 is defined
+    - cmdb_record.management_ipv4 != cmdb_management_ip
+  changed_when: cmdb_ip_update_result.status | default(0) | int == 200
+
+# ---------------------------------------------------------------------------
+# Mark the provisioning run complete
+# ---------------------------------------------------------------------------
+- name: Read the record's existing ansible_facts blob
+  ansible.builtin.set_fact:
+    cmdb_facts_blob: >-
+      {{ cmdb_record.ansible_facts if cmdb_record.ansible_facts is defined
+         and cmdb_record.ansible_facts is mapping else {} }}
+
+- name: Determine whether this host is already marked provisioned
+  ansible.builtin.set_fact:
+    cmdb_already_provisioned: >-
+      {{ (cmdb_facts_blob | default({})).get('provisioning_status', '') == 'complete' }}
+
+- name: Build the facts payload for this provisioning run
+  ansible.builtin.set_fact:
+    cmdb_facts_body: >-
+      {{ {'provisioning_status': 'complete',
+          'provisioning_host': cmdb_hostname | default(inventory_hostname),
+          'provisioned_at': ansible_date_time.iso8601,
+          'provisioned_by': 'provision-site.yml',
+          'os_distribution': ansible_distribution ~ ' ' ~ ansible_distribution_version,
+          'cpu_cores': ansible_processor_vcpus | int,
+          'memory_mb': ansible_memtotal_mb | int,
+          'serial_number': cmdb_serial,
+          'management_ipv4': cmdb_management_ip}
+         | combine({'site_id': cmdb_site_id | int} if cmdb_site_id else {}) }}
+
+- name: Post the provisioning facts to the CMDB
+  ansible.builtin.uri:
+    url: "{{ cmdb_api_url }}/devices/{{ cmdb_device_type }}/{{ cmdb_record.id }}/facts"
+    method: POST
+    body_format: json
+    body: "{{ cmdb_facts_body | to_json }}"
+    status_code: 200
+  delegate_to: localhost
+  become: false
+  register: cmdb_facts_result
+  when: cmdb_record.id is defined and not cmdb_already_provisioned
+  changed_when: cmdb_facts_result.status | default(0) | int == 200
+
+- name: Summarise the registration
+  ansible.builtin.debug:
+    msg: >-
+      CMDB record {{ cmdb_record.id | default('(not registered)') }} for
+      {{ cmdb_hostname | default(inventory_hostname) }}:
+      {{ 'provisioning already marked complete' if cmdb_already_provisioned
+         else 'provisioning facts posted' }}

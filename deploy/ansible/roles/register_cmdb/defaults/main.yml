@@ -1,0 +1,19 @@
+---
+# register-cmdb defaults.
+
+# Base URL of the CMDB API. Overrides the play-level value if defined here.
+cmdb_api_url: "http://localhost:8000/api/v1"
+
+# Device-type resource slug, one of backend/app/routers/special.py:FACT_TABLES:
+#   physical-servers | virtual-machines | network-devices | workstations | containers-apps
+cmdb_device_type: "physical-servers"
+
+# Create a record when none matches this host (by serial, then management IP).
+# Disable to only update an existing record.
+cmdb_register_create: true
+
+# Optional: site FK attached when creating the record (Site.id from the CMDB).
+cmdb_site_id: ""
+
+# Human note stamped on records created automatically.
+cmdb_register_note: "Registered by deploy/ansible provision-site.yml (issue #24)"

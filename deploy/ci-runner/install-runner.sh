@@ -13,6 +13,9 @@
 # Environment:
 #   RUNNER_REGISTRATION_TOKEN — a short-lived (~1h, single-use) registration
 #   token minted with `gh api -X POST /repos/OWNER/REPO/actions/runners/registration-token`
+#   RUNNER_SHA256 — optional: the expected sha256 of the runner tarball, for hosts
+#   that cannot rely on the release API (an exhausted unauthenticated rate limit
+#   returns an empty body). The archive is still verified against it.
 #   or
 #   GITHUB_TOKEN (or GH_TOKEN) — a PAT or GitHub App token with
 #   repo/administration scope, supplied by the CALLER in the environment.
@@ -192,16 +195,34 @@ fetch_registration_token() {
 }
 
 # ---------------------------------------------------------------------------
+# GitHub API GET, authenticated when a token is available. The unauthenticated
+# limit is 60 requests/hour per IP, and a lab host behind a shared NAT can hit it
+# — which shows up as an empty body and, before this, an empty digest.
+# ---------------------------------------------------------------------------
+api_get() {
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    curl -sS -H "Authorization: Bearer ${GITHUB_TOKEN}" -H "Accept: application/vnd.github+json" "$1"
+  else
+    curl -sS -H "Accept: application/vnd.github+json" "$1"
+  fi
+}
+
+# ---------------------------------------------------------------------------
 # Resolve the latest release + published SHA-256 digest for linux x64
 # ---------------------------------------------------------------------------
 resolve_release() {
-  rel_json="$(curl -sS https://api.github.com/repos/actions/runner/releases/latest)"
-  tag="$(printf '%s' "$rel_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')"
-  [ -n "$tag" ] || die "could not resolve the latest actions/runner release"
+  rel_json="$(api_get https://api.github.com/repos/actions/runner/releases/latest)"
+  tag="$(printf '%s' "$rel_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])' 2>/dev/null || true)"
+  [ -n "$tag" ] || die "could not resolve the latest actions/runner release (API said: $(printf '%s' "$rel_json" | head -c 200))"
   ver="${tag#v}"
   asset="actions-runner-linux-x64-${ver}.tar.gz"
-  digest="$(asset_digest "$rel_json" "$asset")"
-  [ -n "$digest" ] || die "no published digest found for $asset — refusing to download without checksum verification"
+  if [ -n "${RUNNER_SHA256:-}" ]; then
+    digest="$RUNNER_SHA256"
+    log "using the sha256 supplied via RUNNER_SHA256 (still verified, just resolved elsewhere)"
+  else
+    digest="$(asset_digest "$rel_json" "$asset")"
+    [ -n "$digest" ] || die "no published digest found for $asset. The release API returns one normally; an empty answer usually means the unauthenticated rate limit (60/hour) was hit. Supply RUNNER_SHA256=<sha256 from the release asset> or set GITHUB_TOKEN and re-run — this script will not download unverified."
+  fi
   printf '%s\n%s\n' "$tag" "$digest"
 }
 
@@ -210,9 +231,13 @@ if [ -n "$PINNED_VERSION" ]; then
   tag="v${ver#v}"
   asset="actions-runner-linux-x64-${ver#v}.tar.gz"
   # For a pinned version we still verify: fetch that release's asset digest.
-  rel_json="$(curl -sS "https://api.github.com/repos/actions/runner/releases/tags/${tag}")"
-  digest="$(asset_digest "$rel_json" "$asset")"
-  [ -n "$digest" ] || die "no published digest for $asset in release $tag"
+  rel_json="$(api_get "https://api.github.com/repos/actions/runner/releases/tags/${tag}")"
+  if [ -n "${RUNNER_SHA256:-}" ]; then
+    digest="$RUNNER_SHA256"
+  else
+    digest="$(asset_digest "$rel_json" "$asset")"
+    [ -n "$digest" ] || die "no published digest for $asset in release $tag (supply RUNNER_SHA256=<sha256>, or set GITHUB_TOKEN and re-run)"
+  fi
 else
   if [ "$DRY_RUN" -eq 1 ]; then
     # Dry-run needs no network: describe what would happen with placeholders.
@@ -243,6 +268,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
   log "DRY-RUN would verify:   sha256sum -c  (expected $digest)"
   log "DRY-RUN would unpack:   tar xzf $archive -C $RUNNER_DIR"
 else
+  [ -n "$digest" ] || die "no sha256 to verify against — refusing to install the runner unverified"
   curl -fSL --retry 3 -o "$archive" "$download_url"
   printf '%s  %s\n' "$digest" "$archive" | sha256sum -c - || die "SHA-256 mismatch for $asset — do not install a tampered archive"
   log "checksum verified OK"

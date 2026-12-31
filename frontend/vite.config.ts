@@ -26,5 +26,13 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     css: false,
+    // #67: vitest's default maxWorkers scales with CPU count (15 cores -> 14
+    // forked workers), but this suite is memory-bound, not CPU-bound: each
+    // happy-dom worker boots React + AG Grid (~150-300MB RSS) on a machine
+    // that can be at <2% free RAM with swap nearly full. 14 concurrent forks
+    // then swap-thrash and starve happy-dom timers, stretching tests 25x+
+    // (AgGrid integration: 133ms isolated vs >5s in-suite) and timing tests
+    // out. Cap the fork count to keep worker memory inside physical RAM.
+    poolOptions: { forks: { minForks: 6, maxForks: 6 } },
   },
 });

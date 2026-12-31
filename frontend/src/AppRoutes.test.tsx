@@ -23,6 +23,10 @@ vi.mock("./api", async (orig) => {
       list: vi.fn().mockResolvedValue([]),
       metaVersion: vi.fn().mockResolvedValue({ version: "test" }),
       backupStatus: vi.fn().mockResolvedValue(null),
+      // Issue #24 slice D — the provisioning endpoints (slice B's) answer
+      // empty; the page must render its honest empty states, not error.
+      provisionConfigs: vi.fn().mockResolvedValue([]),
+      provisionRuns: vi.fn().mockResolvedValue([]),
     },
   };
 });
@@ -76,6 +80,15 @@ describe("App routes — issue #61", () => {
     ).toBeInTheDocument();
     // Nothing is left pointing at the placeholder for this route.
     expect(screen.queryByText(/placeholder/i)).not.toBeInTheDocument();
+  });
+
+  // Issue #24 slice D — the provisioning surface resolves like every other
+  // lazy route, straight to its real content.
+  it("resolves /provisioning to the Provisioning page", async () => {
+    renderAt("/provisioning");
+    expect(
+      await screen.findByRole("heading", { name: "Provisioning" }, { timeout: 5000 })
+    ).toBeInTheDocument();
   });
 
   it.each([

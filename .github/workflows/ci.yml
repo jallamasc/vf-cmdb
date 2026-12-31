@@ -169,12 +169,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check backend shard results
+        env:
+          # join() renders the concrete results list — an unresolvable
+          # expression fails the gate below instead of passing it.
+          OBSERVED_RESULTS: ${{ join(needs.backend-tests-shard.*.result, ',') }}
+          EXPECTED_RESULTS: success,success,success
         run: |
-          echo "backend-tests: all 3 shards passed" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "${{ contains(needs.backend-tests-shard.*.result, 'failure') || contains(needs.backend-tests-shard.*.result, 'cancelled') || contains(needs.backend-tests-shard.*.result, 'skipped') }}" == "true" ]]; then
-            echo "::error::a backend-tests shard failed"
+          echo "backend-tests: shard results observed: [${OBSERVED_RESULTS}]"
+          if [ -z "${OBSERVED_RESULTS}" ]; then
+            echo "::error::backend-tests aggregate resolved to NO shard results — expression unresolvable or matrix empty; failing closed."
             exit 1
           fi
+          if [ "${OBSERVED_RESULTS}" != "${EXPECTED_RESULTS}" ]; then
+            echo "::error::backend-tests aggregate: expected shard results [${EXPECTED_RESULTS}] but observed [${OBSERVED_RESULTS}] — not every shard passed."
+            exit 1
+          fi
+          echo "backend-tests: all 3 shards passed" >> "$GITHUB_STEP_SUMMARY"
 
   frontend-tests-shard:
     name: frontend-tests (shard ${{ matrix.shard }}/2)
@@ -214,15 +224,33 @@ jobs:
           set -o pipefail
           # minWorkers must stay >= 1: vitest 2.1.9 rejects min=1/max=2
           # defaults with a bare --maxWorkers (tinypool min/max conflict).
-          npx vitest run --shard=${{ matrix.shard }}/2 --minWorkers=1 --maxWorkers=2 2>&1 | tee vitest-shard${{ matrix.shard }}.log
+          # The JSON report is the guard's source of truth: the default
+          # reporter's summary line embeds ANSI escapes that a grep for
+          # 'Test Files +N' can never match.
+          npx vitest run --shard=${{ matrix.shard }}/2 --minWorkers=1 --maxWorkers=2 \
+            --reporter=default --reporter=json --outputFile=vitest-shard${{ matrix.shard }}.json \
+            2>&1 | tee vitest-shard${{ matrix.shard }}.log
           exit "${PIPESTATUS[0]}"
 
       - name: Assert this shard ran test files (zero-collection guard)
         if: always()
         working-directory: frontend
         run: |
-          files="$(grep -oE 'Test Files +[0-9]+ (passed|failed)' vitest-shard${{ matrix.shard }}.log | grep -oE '[0-9]+' | head -1 || true)"
-          if [ -z "${files}" ] || [ "${files}" -eq 0 ]; then
+          set -euo pipefail
+          report="vitest-shard${{ matrix.shard }}.json"
+          # The JSON report (written by --reporter=json --outputFile above)
+          # survives untouched by ANSI escapes, unlike the log's summary line.
+          if [ ! -s "${report}" ]; then
+            echo "::error::frontend-tests shard ${{ matrix.shard }} produced no vitest JSON report (${report}) — run crashed before reporting or collected nothing; refusing to pass vacuously."
+            exit 1
+          fi
+          files="$(node -e '
+            const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const ran = (r.testResults || []).filter((f) => (f.assertionResults || []).length > 0).length;
+            console.log(ran);
+          ' "${report}")"
+          echo "frontend-tests: JSON report says ${files} test files ran"
+          if [ "${files}" -eq 0 ]; then
             echo "::error::frontend-tests shard ${{ matrix.shard }} ran ZERO test files — refusing to pass vacuously."
             exit 1
           fi
@@ -237,9 +265,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check frontend shard results
+        env:
+          # join() renders the concrete results list — an unresolvable
+          # expression fails the gate below instead of passing it.
+          OBSERVED_RESULTS: ${{ join(needs.frontend-tests-shard.*.result, ',') }}
+          EXPECTED_RESULTS: success,success
         run: |
-          echo "frontend-tests: both shards passed" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "${{ contains(needs.frontend-tests-shard.*.result, 'failure') || contains(needs.frontend-tests-shard.*.result, 'cancelled') || contains(needs.frontend-tests-shard.*.result, 'skipped') }}" == "true" ]]; then
-            echo "::error::a frontend-tests shard failed"
+          echo "frontend-tests: shard results observed: [${OBSERVED_RESULTS}]"
+          if [ -z "${OBSERVED_RESULTS}" ]; then
+            echo "::error::frontend-tests aggregate resolved to NO shard results — expression unresolvable or matrix empty; failing closed."
             exit 1
           fi
+          if [ "${OBSERVED_RESULTS}" != "${EXPECTED_RESULTS}" ]; then
+            echo "::error::frontend-tests aggregate: expected shard results [${EXPECTED_RESULTS}] but observed [${OBSERVED_RESULTS}] — not every shard passed."
+            exit 1
+          fi
+          echo "frontend-tests: both shards passed" >> "$GITHUB_STEP_SUMMARY"

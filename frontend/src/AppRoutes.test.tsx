@@ -38,6 +38,24 @@ function renderAt(path: string) {
   );
 }
 
+// Issue #85 — route-level code splitting: every route except the dashboard
+// and placeholder pages is React.lazy'd. These tests prove a lazy boundary
+// cannot break routing: the route still resolves to its real page content
+// (the shared TableSkeleton fallback shows while the chunk loads).
+describe("App routes — issue #85 (lazy routes)", () => {
+  it("renders a lazily-loaded route's content after its chunk resolves", async () => {
+    renderAt("/import");
+    // The route suspends on first render: the shared skeleton fallback
+    // (role="status" table shape from StatusStates) is what's on screen.
+    expect(document.querySelector(".vf-skeleton-table")).not.toBeNull();
+    // Once the chunk resolves the real page replaces it.
+    expect(
+      await screen.findByRole("heading", { name: "Bulk Import" })
+    ).toBeInTheDocument();
+    expect(document.querySelector(".vf-skeleton-table")).toBeNull();
+  });
+});
+
 describe("App routes — issue #61", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -49,8 +67,12 @@ describe("App routes — issue #61", () => {
   ] as const)("resolves %s to a real listing grid", async (path) => {
     renderAt(path);
     // The listing loads its lookups first; the grid appears once those land.
+    // Issue #85: the page itself is now lazy, so this also waits for the
+    // route chunk to load — give the default 1s findBy timeout more room.
     expect(
-      await screen.findByTestId(`entity-grid-${path.slice(1)}`)
+      await screen.findByTestId(`entity-grid-${path.slice(1)}`, undefined, {
+        timeout: 5000,
+      })
     ).toBeInTheDocument();
     // Nothing is left pointing at the placeholder for this route.
     expect(screen.queryByText(/placeholder/i)).not.toBeInTheDocument();

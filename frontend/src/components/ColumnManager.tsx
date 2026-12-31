@@ -87,7 +87,7 @@ export default function ColumnManager({
     <>
       <button
         onClick={() => setOpen(true)}
-        className="px-3 py-1.5 bg-slate-200 text-slate-800 rounded text-sm hover:bg-slate-300"
+        className="px-3 py-1.5 bg-neutral-200 text-neutral-800 rounded text-sm hover:bg-neutral-300"
         title="Add, edit or remove custom columns"
       >
         ⚙ Columns{cols.length ? ` (${cols.length})` : ""}
@@ -112,13 +112,13 @@ export default function ColumnManager({
                   setOpen(false);
                   resetForm();
                 }}
-                className="text-slate-400 hover:text-slate-700 text-xl leading-none"
+                className="text-neutral-400 hover:text-neutral-700 text-xl leading-none"
               >
                 ×
               </button>
             </div>
 
-            <p className="text-xs text-slate-500 mb-4">
+            <p className="text-xs text-neutral-500 mb-4">
               Custom columns are stored per-page in your browser. Values are
               saved on the record. Choose “Dropdown from reference table” to
               populate the cell editor from a reference list such as Site
@@ -127,22 +127,22 @@ export default function ColumnManager({
 
             {/* Existing custom columns */}
             <div className="mb-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">
+              <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">
                 Current custom columns
               </div>
               {cols.length === 0 && (
-                <div className="text-sm text-slate-400 py-2">
+                <div className="text-sm text-neutral-400 py-2">
                   No custom columns yet.
                 </div>
               )}
               {cols.map((c) => (
                 <div
                   key={c.key}
-                  className="flex items-center justify-between border border-slate-200 rounded px-3 py-2 mb-1.5"
+                  className="flex items-center justify-between border border-neutral-200 rounded px-3 py-2 mb-1.5"
                 >
                   <div className="text-sm">
                     <span className="font-medium">{c.header}</span>
-                    <span className="text-slate-400 ml-2">
+                    <span className="text-neutral-400 ml-2">
                       {c.type === "reference"
                         ? `dropdown · ${
                             referenceTables.find((r) => r.slug === c.refResource)
@@ -154,7 +154,7 @@ export default function ColumnManager({
                   <div className="flex gap-2">
                     <button
                       onClick={() => startEdit(c)}
-                      className="text-blue-600 hover:underline text-xs"
+                      className="text-primary-600 hover:underline text-xs"
                     >
                       Edit
                     </button>
@@ -163,7 +163,7 @@ export default function ColumnManager({
                         onRemove(c.key);
                         if (editingKey === c.key) resetForm();
                       }}
-                      className="text-red-600 hover:underline text-xs"
+                      className="text-error-text hover:underline text-xs"
                     >
                       Remove
                     </button>
@@ -173,27 +173,27 @@ export default function ColumnManager({
             </div>
 
             {/* Add / edit form */}
-            <div className="border-t border-slate-200 pt-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">
+            <div className="border-t border-neutral-200 pt-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-2">
                 {editingKey ? "Edit column" : "Add a column"}
               </div>
 
               <label className="block text-sm mb-2">
-                <span className="text-slate-600">Column name</span>
+                <span className="text-neutral-600">Column name</span>
                 <input
                   value={header}
                   onChange={(e) => setHeader(e.target.value)}
                   placeholder="e.g. Address"
-                  className="mt-1 w-full border border-slate-300 rounded px-2 py-1.5 text-sm"
+                  className="mt-1 w-full border border-neutral-300 rounded px-2 py-1.5 text-sm"
                 />
               </label>
 
               <label className="block text-sm mb-2">
-                <span className="text-slate-600">Type</span>
+                <span className="text-neutral-600">Type</span>
                 <select
                   value={type}
                   onChange={(e) => setType(e.target.value as CustomColumnType)}
-                  className="mt-1 w-full border border-slate-300 rounded px-2 py-1.5 text-sm"
+                  className="mt-1 w-full border border-neutral-300 rounded px-2 py-1.5 text-sm"
                 >
                   {TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
@@ -205,11 +205,11 @@ export default function ColumnManager({
 
               {type === "reference" && (
                 <label className="block text-sm mb-2">
-                  <span className="text-slate-600">Reference table</span>
+                  <span className="text-neutral-600">Reference table</span>
                   <select
                     value={refResource}
                     onChange={(e) => setRefResource(e.target.value)}
-                    className="mt-1 w-full border border-slate-300 rounded px-2 py-1.5 text-sm"
+                    className="mt-1 w-full border border-neutral-300 rounded px-2 py-1.5 text-sm"
                   >
                     {referenceTables.map((r) => (
                       <option key={r.slug} value={r.slug}>
@@ -221,20 +221,20 @@ export default function ColumnManager({
               )}
 
               {formError && (
-                <div className="text-sm text-red-600 mb-2">{formError}</div>
+                <div className="text-sm text-error-text mb-2">{formError}</div>
               )}
 
               <div className="flex gap-2 mt-1">
                 <button
                   onClick={submit}
-                  className="px-3 py-1.5 bg-blue-600 text-white rounded text-sm hover:bg-blue-700"
+                  className="px-3 py-1.5 bg-primary-600 text-white rounded text-sm hover:bg-primary-700"
                 >
                   {editingKey ? "Save changes" : "Add column"}
                 </button>
                 {editingKey && (
                   <button
                     onClick={resetForm}
-                    className="px-3 py-1.5 bg-slate-200 text-slate-800 rounded text-sm hover:bg-slate-300"
+                    className="px-3 py-1.5 bg-neutral-200 text-neutral-800 rounded text-sm hover:bg-neutral-300"
                   >
                     Cancel
                   </button>

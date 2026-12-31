@@ -83,7 +83,7 @@ export default function ConnectPanel({ source, onClose, editingCable = null }: P
 
   const swatch = (portType: string) => (
     <span
-      className="inline-block w-2.5 h-2.5 rounded-full border border-slate-600"
+      className="inline-block w-2.5 h-2.5 rounded-full border border-neutral-600"
       style={{ backgroundColor: PORT_TYPE_HEX[portType?.toLowerCase()] ?? "var(--rack-port-unknown)" }}
     />
   );
@@ -94,12 +94,12 @@ export default function ConnectPanel({ source, onClose, editingCable = null }: P
         type="button"
         disabled={connect.isPending}
         onClick={() => connect.mutate(c)}
-        className="w-full flex items-center gap-2 text-left px-3 py-2 rounded hover:bg-slate-100 disabled:opacity-50"
+        className="w-full flex items-center gap-2 text-left px-3 py-2 rounded hover:bg-neutral-100 disabled:opacity-50"
       >
         {swatch(c.port_type)}
-        <span className="font-medium text-slate-800">{c.owner_name}</span>
-        <span className="text-slate-500">· {c.label}</span>
-        <span className="ml-auto text-[11px] text-slate-400">{c.port_type}</span>
+        <span className="font-medium text-neutral-800">{c.owner_name}</span>
+        <span className="text-neutral-500">· {c.label}</span>
+        <span className="ml-auto text-[11px] text-neutral-400">{c.port_type}</span>
       </button>
     </li>
   );
@@ -113,30 +113,30 @@ export default function ConnectPanel({ source, onClose, editingCable = null }: P
         className="bg-white rounded-lg shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-3 border-b border-slate-200">
-          <h2 className="text-sm font-semibold text-slate-800">
+        <div className="px-5 py-3 border-b border-neutral-200">
+          <h2 className="text-sm font-semibold text-neutral-800">
             {editingCable ? "Edit connection" : "Connect port"}
           </h2>
-          <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-1">
+          <p className="text-xs text-neutral-500 flex items-center gap-1.5 mt-1">
             {swatch(source.port_type)}
             <span className="font-medium">{source.label}</span>
             <span>on {source.owner_type}</span>
           </p>
           {editingCable && (
-            <p className="text-[11px] text-amber-600 mt-1">
+            <p className="text-[11px] text-warning-800 mt-1">
               Picking a destination below replaces the current connection.
             </p>
           )}
         </div>
 
-        <div className="px-5 py-3 border-b border-slate-200 flex items-center gap-2">
-          <label className="text-xs text-slate-500 uppercase tracking-wide">
+        <div className="px-5 py-3 border-b border-neutral-200 flex items-center gap-2">
+          <label className="text-xs text-neutral-500 uppercase tracking-wide">
             Cable type
           </label>
           <select
             value={cableType}
             onChange={(e) => setCableType(e.target.value)}
-            className="border border-slate-300 rounded px-2 py-1 text-sm"
+            className="border border-neutral-300 rounded px-2 py-1 text-sm"
           >
             {CABLE_TYPES.map((t) => (
               <option key={t} value={t}>
@@ -148,21 +148,21 @@ export default function ConnectPanel({ source, onClose, editingCable = null }: P
 
         <div className="overflow-y-auto px-2 py-2 flex-1">
           {isLoading && (
-            <p className="text-sm text-slate-500 px-3 py-2">Finding ports…</p>
+            <p className="text-sm text-neutral-500 px-3 py-2">Finding ports…</p>
           )}
           {isError && (
-            <p className="text-sm text-rose-600 px-3 py-2">
+            <p className="text-sm text-error-text px-3 py-2">
               {qErr instanceof Error ? qErr.message : "Could not load candidates."}
             </p>
           )}
           {!isLoading && !isError && candidates.length === 0 && (
-            <p className="text-sm text-slate-500 px-3 py-2">
+            <p className="text-sm text-neutral-500 px-3 py-2">
               No connectable ports found in the same rack, datacenter or site.
             </p>
           )}
           {sameRack.length > 0 && (
             <>
-              <p className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-slate-400">
+              <p className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-neutral-400">
                 Same rack
               </p>
               <ul>{sameRack.map(candidateRow)}</ul>
@@ -170,7 +170,7 @@ export default function ConnectPanel({ source, onClose, editingCable = null }: P
           )}
           {otherScope.length > 0 && (
             <>
-              <p className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-slate-400">
+              <p className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-neutral-400">
                 Same {data?.scope ?? "datacenter"}
               </p>
               <ul>{otherScope.map(candidateRow)}</ul>
@@ -179,15 +179,15 @@ export default function ConnectPanel({ source, onClose, editingCable = null }: P
         </div>
 
         {error && (
-          <p className="px-5 py-2 text-sm text-rose-600 border-t border-slate-200">
+          <p className="px-5 py-2 text-sm text-error-text border-t border-neutral-200">
             {error}
           </p>
         )}
-        <div className="px-5 py-3 border-t border-slate-200 flex justify-end">
+        <div className="px-5 py-3 border-t border-neutral-200 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded"
+            className="px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100 rounded"
           >
             Cancel
           </button>

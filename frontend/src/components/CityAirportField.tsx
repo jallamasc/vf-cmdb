@@ -25,7 +25,7 @@ interface Props {
   label?: string;
 }
 
-const inputCls = "border border-slate-300 rounded px-2 py-1.5 text-sm w-full";
+const inputCls = "border border-neutral-300 rounded px-2 py-1.5 text-sm w-full";
 
 export default function CityAirportField({
   city,
@@ -172,7 +172,7 @@ export default function CityAirportField({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1 max-w-xs">
-        <label className="text-xs font-medium text-slate-600">Country</label>
+        <label className="text-xs font-medium text-neutral-600">Country</label>
         <select
           className={inputCls}
           aria-label="Country"
@@ -193,7 +193,7 @@ export default function CityAirportField({
 
       <div className="grid grid-cols-3 gap-3">
         <div className="col-span-2 flex flex-col gap-1 relative">
-          <label className="text-xs font-medium text-slate-600">{label}</label>
+          <label className="text-xs font-medium text-neutral-600">{label}</label>
           <input
             className={inputCls}
             value={draftCity}
@@ -221,21 +221,21 @@ export default function CityAirportField({
             autoComplete="off"
           />
           {open && focused && matches.length > 0 && (
-            <ul className="absolute left-0 right-0 top-full z-40 mt-1 max-h-56 overflow-auto rounded border border-slate-300 bg-white shadow-lg">
+            <ul className="absolute left-0 right-0 top-full z-40 mt-1 max-h-56 overflow-auto rounded border border-neutral-300 bg-white shadow-lg">
               {matches.map((m) => (
                 <li key={m.iata}>
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(m)}
-                    className="w-full px-2 py-1.5 text-left text-sm hover:bg-blue-50"
+                    className="w-full px-2 py-1.5 text-left text-sm hover:bg-primary-50"
                   >
                     <CountryFlag country={m.country} className="mr-1" />
-                    <span className="font-mono font-semibold text-slate-800">
+                    <span className="font-mono font-semibold text-neutral-800">
                       {m.iata}
                     </span>{" "}
-                    <span className="text-slate-700">{m.city}</span>
-                    <span className="text-slate-400">
+                    <span className="text-neutral-700">{m.city}</span>
+                    <span className="text-neutral-400">
                       {m.country ? `, ${m.country}` : ""} — {m.name}
                     </span>
                   </button>
@@ -243,7 +243,7 @@ export default function CityAirportField({
               ))}
             </ul>
           )}
-          <p className={`text-[11px] ${error ? "text-red-600" : "text-slate-400"}`}>
+          <p className={`text-[11px] ${error ? "text-error-text" : "text-neutral-400"}`}>
             {error
               ? error
               : loading
@@ -254,7 +254,7 @@ export default function CityAirportField({
                     ? `Best match: ${best.iata} — ${best.name}`
                     : "Pick a city to fill the airport code used in the VF long name."}
           </p>
-          <label className="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer">
+          <label className="flex items-center gap-1.5 text-[11px] text-neutral-500 cursor-pointer">
             <input
               type="checkbox"
               checked={notListed}
@@ -268,7 +268,7 @@ export default function CityAirportField({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-slate-600">
+          <label className="text-xs font-medium text-neutral-600">
             Airport (IATA)
           </label>
           <input

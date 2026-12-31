@@ -29,8 +29,8 @@ interface Props {
 }
 
 const INPUT_CLASS =
-  "w-full border border-slate-300 rounded px-2 py-1 text-sm focus-visible:outline-none " +
-  "focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:border-blue-500 disabled:bg-slate-50";
+  "w-full border border-neutral-300 rounded px-2 py-1 text-sm focus-visible:outline-none " +
+  "focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:border-primary-500 disabled:bg-neutral-50";
 
 /** Render a stored value as the string an <input> should show. */
 function toInputValue(value: unknown): string {
@@ -126,15 +126,15 @@ export default function DeviceOverviewForm({ detail }: Props) {
 
     if (f.kind === "generated" || f.kind === "readonly") {
       return (
-        <div className="text-sm text-slate-600 font-mono break-all py-1">
-          {toInputValue(value) || <span className="text-slate-400">—</span>}
+        <div className="text-sm text-neutral-600 font-mono break-all py-1">
+          {toInputValue(value) || <span className="text-neutral-400">—</span>}
         </div>
       );
     }
 
     if (f.kind === "json") {
       return (
-        <pre className="text-xs bg-slate-50 border border-slate-200 rounded p-2 overflow-auto max-h-56 text-slate-700">
+        <pre className="text-xs bg-neutral-50 border border-neutral-200 rounded p-2 overflow-auto max-h-56 text-neutral-700">
           {value == null ? "— no data —" : JSON.stringify(value, null, 2)}
         </pre>
       );
@@ -200,19 +200,19 @@ export default function DeviceOverviewForm({ detail }: Props) {
       key={f.field}
       className={f.wide ? "sm:col-span-2" : undefined}
     >
-      <label className="block text-xs font-medium text-slate-500 mb-1">
+      <label className="block text-xs font-medium text-neutral-500 mb-1">
         {f.label}
         {f.kind === "generated" && (
-          <span className="ml-1 text-[10px] uppercase tracking-wide text-slate-400">
+          <span className="ml-1 text-[10px] uppercase tracking-wide text-neutral-400">
             auto
           </span>
         )}
         {saved === f.field && (
-          <span className="ml-2 text-[10px] text-green-600">saved</span>
+          <span className="ml-2 text-[10px] text-success-subtle-text">saved</span>
         )}
       </label>
       {renderControl(f)}
-      {f.help && <p className="mt-1 text-[11px] text-slate-400">{f.help}</p>}
+      {f.help && <p className="mt-1 text-[11px] text-neutral-400">{f.help}</p>}
     </div>
   );
 
@@ -223,25 +223,25 @@ export default function DeviceOverviewForm({ detail }: Props) {
   return (
     <div className="space-y-4">
       {error && (
-        <div role="alert" className="px-3 py-2 bg-red-100 text-red-800 rounded text-sm">
+        <div role="alert" className="px-3 py-2 bg-error-subtle text-error-text rounded text-sm">
           {error}
         </div>
       )}
 
       {/* Generated identifiers — the whole point of this CMDB, so they lead. */}
-      <section className="bg-slate-900 text-slate-100 rounded-lg p-4">
-        <h2 className="text-xs uppercase tracking-wide text-slate-400 mb-3">
+      <section className="bg-neutral-900 text-neutral-100 rounded-lg p-4">
+        <h2 className="text-xs uppercase tracking-wide text-neutral-400 mb-3">
           Generated names
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {schema.generatedNames.map((f) => (
             <div key={f.field}>
-              <div className="text-[11px] uppercase tracking-wide text-slate-400">
+              <div className="text-[11px] uppercase tracking-wide text-neutral-400">
                 {f.label}
               </div>
               <div className="font-mono text-lg break-all">
                 {toInputValue(detail.record[f.field]) || (
-                  <span className="text-slate-500 text-sm">
+                  <span className="text-neutral-500 text-sm">
                     not generated yet — fill in the classification fields below
                   </span>
                 )}
@@ -249,10 +249,10 @@ export default function DeviceOverviewForm({ detail }: Props) {
             </div>
           ))}
           <div>
-            <div className="text-[11px] uppercase tracking-wide text-slate-400">
+            <div className="text-[11px] uppercase tracking-wide text-neutral-400">
               TIA-606-B name
             </div>
-            <div className="text-xs text-slate-400 leading-snug">{TIA606B_NOTE}</div>
+            <div className="text-xs text-neutral-400 leading-snug">{TIA606B_NOTE}</div>
           </div>
         </div>
       </section>
@@ -272,7 +272,7 @@ export default function DeviceOverviewForm({ detail }: Props) {
         }}
       />
 
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-neutral-400">
         Click a field to edit · changes save on blur (dropdowns save immediately)
         · every change is written to the changelog · fields marked{" "}
         <span className="uppercase tracking-wide">auto</span> are rewritten by
@@ -282,11 +282,11 @@ export default function DeviceOverviewForm({ detail }: Props) {
       {sections.map((section) => (
         <section
           key={section.title}
-          className="bg-white border border-slate-200 rounded-lg p-4"
+          className="bg-white border border-neutral-200 rounded-lg p-4"
         >
-          <h3 className="text-sm font-semibold text-slate-700">{section.title}</h3>
+          <h3 className="text-sm font-semibold text-neutral-700">{section.title}</h3>
           {section.description && (
-            <p className="text-xs text-slate-400 mb-3">{section.description}</p>
+            <p className="text-xs text-neutral-400 mb-3">{section.description}</p>
           )}
           <div className={`grid gap-4 sm:grid-cols-2 ${section.description ? "" : "mt-3"}`}>
             {section.fields.map(renderField)}

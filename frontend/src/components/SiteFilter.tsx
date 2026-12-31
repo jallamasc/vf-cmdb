@@ -15,7 +15,7 @@ export default function SiteFilter({
   const { map, isLoading } = useLookups(["sites"]);
   const sites = map["sites"] ?? [];
   return (
-    <label className="text-sm text-slate-600 flex items-center gap-1.5">
+    <label className="text-sm text-neutral-600 flex items-center gap-1.5">
       Site:
       <select
         aria-label="Filter by site"
@@ -24,7 +24,7 @@ export default function SiteFilter({
         onChange={(e) =>
           onChange(e.target.value === "" ? "" : Number(e.target.value))
         }
-        className="border border-slate-300 rounded px-2 py-1 text-sm"
+        className="border border-neutral-300 rounded px-2 py-1 text-sm"
       >
         <option value="">All sites</option>
         {sites.map((s) => (

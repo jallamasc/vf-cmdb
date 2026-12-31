@@ -71,8 +71,8 @@ export default function RackSlotEditor({ rackId, unitNumber, unit, onClose }: Pr
         className="bg-white rounded-lg shadow-xl w-full max-w-md"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-3 border-b border-slate-200">
-          <h2 className="text-sm font-semibold text-slate-800">
+        <div className="px-5 py-3 border-b border-neutral-200">
+          <h2 className="text-sm font-semibold text-neutral-800">
             {isEmpty ? `Add equipment at U${unitNumber}` : `U${unitNumber} — ${unit?.label || unit?.device_table || "device"}`}
           </h2>
         </div>
@@ -86,11 +86,11 @@ export default function RackSlotEditor({ rackId, unitNumber, unit, onClose }: Pr
         ) : (
           <EditOrRemoveForm unit={unit as Row} onDone={onClose} qc={qc} />
         )}
-        <div className="px-5 py-3 border-t border-slate-200 flex justify-end">
+        <div className="px-5 py-3 border-t border-neutral-200 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded"
+            className="px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100 rounded"
           >
             Close
           </button>
@@ -184,7 +184,7 @@ function AddEquipmentForm({
 
   return (
     <div className="px-5 py-4 space-y-3">
-      <label className="block text-xs text-slate-500 uppercase tracking-wide">
+      <label className="block text-xs text-neutral-500 uppercase tracking-wide">
         Device type
         <select
           value={optionKey}
@@ -192,7 +192,7 @@ function AddEquipmentForm({
             setOptionKey(e.target.value);
             setExistingId("");
           }}
-          className="mt-1 w-full border border-slate-300 rounded px-2 py-1.5 text-sm"
+          className="mt-1 w-full border border-neutral-300 rounded px-2 py-1.5 text-sm"
         >
           {deviceTables.map((d) => (
             <option key={d.optionKey} value={d.optionKey}>
@@ -225,7 +225,7 @@ function AddEquipmentForm({
         <select
           value={existingId}
           onChange={(e) => setExistingId(e.target.value === "" ? "" : Number(e.target.value))}
-          className="w-full border border-slate-300 rounded px-2 py-1.5 text-sm"
+          className="w-full border border-neutral-300 rounded px-2 py-1.5 text-sm"
         >
           <option value="">— select a device —</option>
           {unplaced.map((r) => (
@@ -236,19 +236,19 @@ function AddEquipmentForm({
         </select>
       )}
       {mode === "existing" && unplaced.length === 0 && (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-neutral-400">
           No unplaced {selected.label.toLowerCase()}s — every one is already
           mounted somewhere.
         </p>
       )}
 
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && <p className="text-sm text-error-text">{error}</p>}
 
       <button
         type="button"
         disabled={place.isPending}
         onClick={() => place.mutate()}
-        className="px-3 py-1.5 text-sm rounded bg-blue-600 text-white disabled:opacity-50"
+        className="px-3 py-1.5 text-sm rounded bg-primary-600 text-white disabled:opacity-50"
       >
         {place.isPending ? "Placing…" : "Place in rack"}
       </button>
@@ -314,22 +314,22 @@ function EditOrRemoveForm({
 
   return (
     <div className="px-5 py-4 space-y-3">
-      <label className="block text-xs text-slate-500 uppercase tracking-wide">
+      <label className="block text-xs text-neutral-500 uppercase tracking-wide">
         Label
         <input
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-          className="mt-1 w-full border border-slate-300 rounded px-2 py-1.5 text-sm"
+          className="mt-1 w-full border border-neutral-300 rounded px-2 py-1.5 text-sm"
         />
       </label>
-      <label className="block text-xs text-slate-500 uppercase tracking-wide">
+      <label className="block text-xs text-neutral-500 uppercase tracking-wide">
         Height (U)
         <input
           type="number"
           min={1}
           value={height}
           onChange={(e) => setHeight(Number(e.target.value) || 1)}
-          className="mt-1 w-24 border border-slate-300 rounded px-2 py-1.5 text-sm"
+          className="mt-1 w-24 border border-neutral-300 rounded px-2 py-1.5 text-sm"
         />
       </label>
 
@@ -345,14 +345,14 @@ function EditOrRemoveForm({
         />
       )}
 
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && <p className="text-sm text-error-text">{error}</p>}
 
       <div className="flex items-center gap-2">
         <button
           type="button"
           disabled={save.isPending}
           onClick={() => save.mutate()}
-          className="px-3 py-1.5 text-sm rounded bg-blue-600 text-white disabled:opacity-50"
+          className="px-3 py-1.5 text-sm rounded bg-primary-600 text-white disabled:opacity-50"
         >
           Save
         </button>
@@ -360,7 +360,7 @@ function EditOrRemoveForm({
           <button
             type="button"
             onClick={() => setConfirmRemove(true)}
-            className="px-3 py-1.5 text-sm rounded border border-rose-300 text-rose-700 hover:bg-rose-50"
+            className="px-3 py-1.5 text-sm rounded border border-error text-error-text hover:bg-error-subtle"
           >
             Remove from rack
           </button>
@@ -371,14 +371,14 @@ function EditOrRemoveForm({
               type="button"
               disabled={remove.isPending}
               onClick={() => remove.mutate()}
-              className="px-2 py-1 text-xs rounded bg-rose-600 text-white disabled:opacity-50"
+              className="px-2 py-1 text-xs rounded bg-error-strong text-white disabled:opacity-50"
             >
               Yes, remove
             </button>
             <button
               type="button"
               onClick={() => setConfirmRemove(false)}
-              className="px-2 py-1 text-xs rounded border border-slate-300"
+              className="px-2 py-1 text-xs rounded border border-neutral-300"
             >
               Cancel
             </button>

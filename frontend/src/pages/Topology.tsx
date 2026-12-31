@@ -6,14 +6,14 @@ import { LoadError, TableSkeleton, EmptyState } from "../components/StatusStates
 import PageHeader from "../components/PageHeader";
 import { Filter, Search, Loader2, ZoomIn, ZoomOut, Maximize } from "lucide-react";
 
-// Map edge kind to stroke color (issue #64 — tokens, not hexes; the legend
-// below derives from the same map). Violet has no token in the palette yet,
-// so it stays a literal until one is added.
+// Map edge kind to stroke color (issue #64/#68 — tokens, not hexes; the
+// legend below derives from the same map). The VLAN edge gets its own
+// --color-edge-vlan token, which lightens to violet-400 in dark mode.
 const EDGE_KIND_COLORS: Record<string, string> = {
   cable: "var(--color-neutral-500)",
   interface: "var(--color-info)",
   vm_host: "var(--color-success)",
-  vlan: "#8b5cf6",
+  vlan: "var(--color-edge-vlan)",
 };
 
 // Default edge kinds to include
@@ -385,7 +385,7 @@ export default function Topology() {
                   <g
                     key={node.id}
                     transform={`translate(${pos.x},${pos.y})`}
-                    className="cursor-pointer hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
+                    className="cursor-pointer hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-600"
                     role="link"
                     tabIndex={0}
                     aria-label={`${node.type}: ${node.label}`}

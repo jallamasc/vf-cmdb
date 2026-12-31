@@ -48,10 +48,10 @@ export default function BlueprintField({ resource, row }: Props) {
         <img
           src={row.blueprint_url}
           alt=""
-          className="w-16 h-16 object-cover rounded border border-slate-300"
+          className="w-16 h-16 object-cover rounded border border-neutral-300"
         />
       ) : (
-        <span className="w-16 h-16 flex items-center justify-center rounded border border-dashed border-slate-300 text-[10px] text-slate-400">
+        <span className="w-16 h-16 flex items-center justify-center rounded border border-dashed border-neutral-300 text-[10px] text-neutral-400">
           no blueprint
         </span>
       )}
@@ -59,13 +59,13 @@ export default function BlueprintField({ resource, row }: Props) {
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         placeholder="https://…/floor-plan.png"
-        className="border border-slate-300 rounded px-2 py-1 text-sm flex-1 min-w-[12rem]"
+        className="border border-neutral-300 rounded px-2 py-1 text-sm flex-1 min-w-[12rem]"
       />
       <button
         type="button"
         onClick={() => saveUrl.mutate()}
         disabled={saveUrl.isPending}
-        className="px-2.5 py-1 text-sm rounded bg-slate-800 text-white disabled:opacity-50"
+        className="px-2.5 py-1 text-sm rounded bg-neutral-800 text-white disabled:opacity-50"
       >
         Save URL
       </button>
@@ -84,11 +84,11 @@ export default function BlueprintField({ resource, row }: Props) {
         type="button"
         onClick={() => fileRef.current?.click()}
         disabled={upload.isPending}
-        className="px-2.5 py-1 text-sm rounded border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        className="px-2.5 py-1 text-sm rounded border border-neutral-300 text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
       >
         {upload.isPending ? "Uploading…" : "Upload blueprint"}
       </button>
-      {status && <span className="text-xs text-slate-500">{status}</span>}
+      {status && <span className="text-xs text-neutral-500">{status}</span>}
     </div>
   );
 }

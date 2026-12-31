@@ -89,7 +89,8 @@ describe("RegionMap — geo markers + click-to-place (Phase 6 Task 18/19, Req 7.
     );
     // The marker's own red-dot glyph is distinct from any country <path>'s
     // fill, so absence of it means no <Marker> was rendered at all.
-    expect(container.querySelector('circle[fill="#dc2626"]')).toBeNull();
+    // #68: assert the TOKEN (error-strong), not the hex it resolves to.
+    expect(container.querySelector('circle[fill="var(--color-error-strong)"]')).toBeNull();
   });
 
   it("hides markers and country-click behavior while in placement mode, showing a crosshair overlay instead", () => {
@@ -163,8 +164,9 @@ describe("RegionMap — geo markers + click-to-place (Phase 6 Task 18/19, Req 7.
         onSelectRegion={vi.fn()}
       />
     );
-    expect(container.querySelector('circle[fill="#2563eb"]')).toBeTruthy();
-    expect(container.querySelector('circle[fill="#dc2626"]')).toBeNull();
+    // #68: pin the tokens, not the resolved hexes.
+    expect(container.querySelector('circle[fill="var(--color-primary-600)"]')).toBeTruthy();
+    expect(container.querySelector('circle[fill="var(--color-error-strong)"]')).toBeNull();
   });
 
   it("reports the clicked point's [lat, lng] via onPlacePoint", () => {

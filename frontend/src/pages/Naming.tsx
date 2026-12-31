@@ -31,7 +31,7 @@ function regionDetailLinkCol() {
       return (
         <Link
           to={`/regions/${id}`}
-          className="text-blue-600 hover:text-blue-800 hover:underline"
+          className="text-primary-600 hover:text-primary-800 hover:underline"
         >
           View details →
         </Link>

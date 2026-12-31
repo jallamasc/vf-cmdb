@@ -38,7 +38,7 @@ export default function VersionFooter() {
   const running = data?.version ?? __APP_VERSION__;
 
   return (
-    <div className="px-4 py-3 text-[11px] text-slate-500 border-t border-slate-700">
+    <div className="px-4 py-3 text-[11px] text-neutral-500 border-t border-neutral-700">
       <div>Single-user · No auth · Home network</div>
       <div className="mt-1 flex items-center gap-2">
         <span>v{running}</span>
@@ -47,7 +47,7 @@ export default function VersionFooter() {
         )}
       </div>
       {backup && backup.state !== 'unknown' && (
-        <div className="mt-1 text-[10px] text-slate-400">
+        <div className="mt-1 text-[10px] text-neutral-400">
           Backup: {backup.state === 'succeeded' ? '✓' : '✗'} {formatBackupTime(backup.timestamp)}
           {backup.state === 'failed' && backup.message && ` — ${backup.message}`}
         </div>
@@ -121,7 +121,7 @@ function UpdateBadge({ latest }: { latest: string }) {
   const target = status?.requestedVersion ?? "latest";
 
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-amber-900/40 px-2 py-0.5 text-amber-300">
+    <span className="inline-flex items-center gap-2 rounded-full bg-warning-subtle px-2 py-0.5 text-warning-800">
       {status ? (
         <span>
           {state === "succeeded"
@@ -136,7 +136,7 @@ function UpdateBadge({ latest }: { latest: string }) {
         <span>Update available → v{latest}</span>
       )}
       {mutation.isError && (
-        <span className="text-red-300">
+        <span className="text-error-text">
           {(mutation.error as Error).message}
         </span>
       )}
@@ -148,8 +148,8 @@ function UpdateBadge({ latest }: { latest: string }) {
           onClick={() => mutation.mutate()}
           className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
             inFlight
-              ? "cursor-not-allowed bg-slate-700 text-slate-400"
-              : "bg-amber-600 text-white hover:bg-amber-500"
+              ? "cursor-not-allowed bg-neutral-700 text-neutral-400"
+              : "bg-warning text-warning-strong-text hover:opacity-90"
           }`}
         >
           {running ? "Updating…" : "Update now"}

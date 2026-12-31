@@ -126,7 +126,7 @@ export default function PortConfigDiagramSVG({
             y={y + DOT_R + 12}
             fontSize={8}
             textAnchor="middle"
-            fill="#64748b"
+            fill="var(--color-text-muted)"
             fontFamily="monospace"
           >
             {p.port_number}
@@ -147,8 +147,8 @@ export default function PortConfigDiagramSVG({
         const w = Math.min(BOX_W - 8, text.length * 6 + 12);
         return (
           <g pointerEvents="none">
-            <rect x={x - w / 2} y={y - DOT_R - 20} width={w} height={14} rx={3} fill="#0f172a" opacity={0.9} />
-            <text x={x - w / 2 + 6} y={y - DOT_R - 9} fontSize={9} fill="#f8fafc" fontFamily="sans-serif">
+            <rect x={x - w / 2} y={y - DOT_R - 20} width={w} height={14} rx={3} fill="var(--color-surface-overlay)" opacity={0.9} />
+            <text x={x - w / 2 + 6} y={y - DOT_R - 9} fontSize={9} fill="var(--color-text)" fontFamily="sans-serif">
               {text}
             </text>
           </g>
@@ -179,13 +179,13 @@ export default function PortConfigDiagramSVG({
           y={2}
           width={BOX_W - 4}
           height={BOX_H - 4}
-          fill="#ecfdf5"
-          stroke="#10b981"
+          fill="var(--color-success-subtle)"
+          stroke="var(--color-success)"
           strokeWidth={1.5}
           rx={4}
         />
       )}
-      <text x={8} y={14} fontSize={9} fill="#064e3b" fontFamily="sans-serif" fontWeight={600}>
+      <text x={8} y={14} fontSize={9} fill="var(--color-success-subtle-text)" fontFamily="sans-serif" fontWeight={600}>
         {deviceLabel}
       </text>
       {dots}

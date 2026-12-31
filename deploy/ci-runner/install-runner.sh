@@ -57,7 +57,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-log()  { printf '[install-runner] %s\n' "$*"; }
+# Diagnostics go to STDERR, never stdout: several callers capture a function's stdout
+# (`out="$(resolve_release)"`, `token="$(fetch_registration_token)"`), and a log line
+# printed to stdout lands *inside* the captured value — which silently corrupts a
+# checksum or a token instead of failing loudly. stdout is for data only.
+log()  { printf '[install-runner] %s\n' "$*" >&2; }
 warn() { printf '[install-runner] WARNING: %s\n' "$*" >&2; }
 die()  { printf '[install-runner] ERROR: %s\n' "$*" >&2; exit 1; }
 

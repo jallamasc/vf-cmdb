@@ -12,9 +12,86 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Issue #82 — shard the suites so PR feedback arrives faster.
+#
+# Gate design: each suite keeps ONE aggregate check with the same name it had
+# before (backend-tests / frontend-tests) that needs all of its shards, so
+# branch protection stays trivial: require exactly the same two check names as
+# before; never require a "(shard N/M)" job directly.
+#
+# Zero-collection guard (issue #82): every shard asserts it actually collected
+# tests before running them — a shard that collects zero is a failure, not a
+# silent pass — and prints its collected count to the job summary.
 jobs:
-  backend-tests:
+  backend-tests-shard:
+    name: backend-tests (shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Explicit file grouping, balanced by measured per-file pytest
+        # duration (pytest --durations=0, greedy LPT). See
+        # backend/tests/SHARDS.md for the split rationale and how to
+        # regenerate it. Order inside a shard is irrelevant: every test
+        # drops and rebuilds the schema (tests/conftest.py).
+        include:
+          - shard: 1
+            test_files: >-
+              tests/test_adr_002.py tests/test_automation_endpoints.py
+              tests/test_bitwarden_resolver.py tests/test_cable_sync.py
+              tests/test_generic_entity_credential.py
+              tests/test_generic_entity_facts.py
+              tests/test_hardware_spec_fields.py
+              tests/test_hierarchy_theme_names.py tests/test_icecat_client.py
+              tests/test_icon_everywhere.py tests/test_naming_mode.py
+              tests/test_naming_patch_power.py tests/test_ports.py
+              tests/test_region_geo.py tests/test_room_section_hierarchy.py
+              tests/test_seed_brands.py tests/test_seed_region_coords.py
+              tests/test_stencil_anchors.py tests/test_stencil_library.py
+              tests/test_stencil_sources.py tests/test_subnets_crud.py
+              tests/test_themes.py tests/test_topology.py
+              tests/test_unique_names.py
+          - shard: 2
+            test_files: >-
+              tests/test_backfill_missing_subnets.py
+              tests/test_bitwarden_cli_client.py
+              tests/test_bitwarden_client.py
+              tests/test_building_structured_abbreviation.py
+              tests/test_cables.py tests/test_entity_type_defs.py
+              tests/test_exports.py tests/test_facts.py
+              tests/test_field_visibility_overrides.py
+              tests/test_full_seed_run.py
+              tests/test_generic_entity_capabilities.py
+              tests/test_generic_entity_ip_assignment.py
+              tests/test_imports.py tests/test_ip_auto_sync.py
+              tests/test_naming_floor_section.py
+              tests/test_os_data_sync_route.py tests/test_photos.py
+              tests/test_regions.py tests/test_schema.py
+              tests/test_search_client.py
+              tests/test_stencil_override_everywhere.py
+              tests/test_stencils.py tests/test_vendor_stencils.py
+              tests/test_version_updates.py
+          - shard: 3
+            test_files: >-
+              tests/test_airports.py tests/test_alerting.py
+              tests/test_cors_headers.py tests/test_device_photos.py
+              tests/test_device_type_icons.py tests/test_endoflife_client.py
+              tests/test_entity_field_defs.py tests/test_field_type_defs.py
+              tests/test_forced_abbreviation.py tests/test_generic_entities.py
+              tests/test_hardware_spec_lookup_route.py
+              tests/test_lifecycle_sync.py tests/test_max_length.py
+              tests/test_multisite.py
+              tests/test_naming_preview_floor_section.py
+              tests/test_power_outlet_section.py
+              tests/test_request_limits.py
+              tests/test_seed_os_version_family_prefix.py
+              tests/test_semaphore_client.py
+              tests/test_short_name_length_cap.py
+              tests/test_site_code_theme_coexistence.py
+              tests/test_stencil_library_routes.py
+              tests/test_stencil_library_vendor_routes.py
+              tests/test_stencil_upload_persists_url.py
+              tests/test_suggest_abbreviation.py
     services:
       postgres:
         image: postgres:16
@@ -54,12 +131,74 @@ jobs:
         working-directory: backend
         run: alembic upgrade head
 
-      - name: Run backend tests
+      - name: Assert this shard collects tests (zero-collection guard)
         working-directory: backend
-        run: pytest -q
+        run: |
+          set -euo pipefail
+          out="$(python -m pytest --collect-only -q -p no:cacheprovider ${{ matrix.test_files }} 2>/dev/null | tail -1)"
+          echo "pytest collected: ${out}"
+          collected="$(echo "${out}" | grep -oE '^[0-9]+ tests collected' | grep -oE '[0-9]+')"
+          if [ -z "${collected}" ] || [ "${collected}" -eq 0 ]; then
+            echo "::error::backend-tests shard ${{ matrix.shard }} collected ZERO tests — the shard file list in ci.yml is stale or wrong; refusing to pass vacuously."
+            exit 1
+          fi
+          echo "backend-tests (shard ${{ matrix.shard }}/3) collected **${collected}** tests" >> "$GITHUB_STEP_SUMMARY"
 
-  frontend-tests:
+      - name: Run backend tests (shard ${{ matrix.shard }}/3)
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          python -m pytest -q -p no:cacheprovider ${{ matrix.test_files }} 2>&1 | tee pytest-shard${{ matrix.shard }}.log
+          echo "pytest exit: ${PIPESTATUS[0]}"
+          exit "${PIPESTATUS[0]}"
+
+      - name: Shard result into job summary
+        if: always()
+        working-directory: backend
+        run: |
+          line="$(grep -E '^.* (passed|failed|error)' pytest-shard${{ matrix.shard }}.log | tail -1 || true)"
+          echo "backend-tests (shard ${{ matrix.shard }}/3): ${line:-no summary line}" >> "$GITHUB_STEP_SUMMARY"
+
+  # Aggregate gate: same check name the suites had before sharding, so branch
+  # protection requires nothing new. It carries no work of its own — it fails
+  # unless every shard passed.
+  backend-tests:
+    name: backend-tests
+    needs: [backend-tests-shard]
+    if: always()
     runs-on: ubuntu-latest
+    steps:
+      - name: Check backend shard results
+        env:
+          # needs.<job>.*.result does NOT resolve for a matrix job: on a real run
+          # it rendered empty (verified 2026-12-31, run 52988859096), which is why
+          # this gate uses the documented singular form. A matrix job's result is
+          # "failure" if ANY leg failed and "success" only if every leg did, so
+          # requiring exactly "success" is positive evidence, and anything else —
+          # empty included — fails closed.
+          SHARD_RESULT: ${{ needs.backend-tests-shard.result }}
+        run: |
+          echo "backend-tests: shard aggregate result: [${SHARD_RESULT}]"
+          if [ "${SHARD_RESULT}" != "success" ]; then
+            echo "::error::backend-tests aggregate: expected every shard to succeed, but the matrix result is [${SHARD_RESULT}] — failing closed."
+            exit 1
+          fi
+          echo "backend-tests: all 3 shards passed" >> "$GITHUB_STEP_SUMMARY"
+
+  frontend-tests-shard:
+    name: frontend-tests (shard ${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # vitest's --shard splits by file hash — no config change needed
+        # (vite.config.ts is owned by #67); the build stays in a single job
+        # (shard 1) exactly as before.
+        include:
+          - shard: 1
+            with_build: true
+          - shard: 2
+            with_build: false
     steps:
       - uses: actions/checkout@v4
 
@@ -73,10 +212,68 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Type-check and build
+      - name: Type-check and build (shard 1 only — single job, as before)
+        if: matrix.with_build
         working-directory: frontend
         run: npm run build
 
-      - name: Run frontend tests
+      - name: Run frontend tests (shard ${{ matrix.shard }}/2)
         working-directory: frontend
-        run: npm test
+        run: |
+          set -o pipefail
+          # minWorkers must stay >= 1: vitest 2.1.9 rejects min=1/max=2
+          # defaults with a bare --maxWorkers (tinypool min/max conflict).
+          # The JSON report is the guard's source of truth: the default
+          # reporter's summary line embeds ANSI escapes that a grep for
+          # 'Test Files +N' can never match.
+          npx vitest run --shard=${{ matrix.shard }}/2 --minWorkers=1 --maxWorkers=2 \
+            --reporter=default --reporter=json --outputFile=vitest-shard${{ matrix.shard }}.json \
+            2>&1 | tee vitest-shard${{ matrix.shard }}.log
+          exit "${PIPESTATUS[0]}"
+
+      - name: Assert this shard ran test files (zero-collection guard)
+        if: always()
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          report="vitest-shard${{ matrix.shard }}.json"
+          # The JSON report (written by --reporter=json --outputFile above)
+          # survives untouched by ANSI escapes, unlike the log's summary line.
+          if [ ! -s "${report}" ]; then
+            echo "::error::frontend-tests shard ${{ matrix.shard }} produced no vitest JSON report (${report}) — run crashed before reporting or collected nothing; refusing to pass vacuously."
+            exit 1
+          fi
+          files="$(node -e '
+            const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const ran = (r.testResults || []).filter((f) => (f.assertionResults || []).length > 0).length;
+            console.log(ran);
+          ' "${report}")"
+          echo "frontend-tests: JSON report says ${files} test files ran"
+          if [ "${files}" -eq 0 ]; then
+            echo "::error::frontend-tests shard ${{ matrix.shard }} ran ZERO test files — refusing to pass vacuously."
+            exit 1
+          fi
+          echo "frontend-tests (shard ${{ matrix.shard }}/2) ran **${files}** test files" >> "$GITHUB_STEP_SUMMARY"
+
+  # Aggregate gate: same check name as before sharding — branch protection
+  # requires nothing new.
+  frontend-tests:
+    name: frontend-tests
+    needs: [frontend-tests-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check frontend shard results
+        env:
+          # See the backend aggregate above: needs.<job>.*.result renders empty for
+          # a matrix job (verified on a real run), so use the documented singular
+          # form and demand exactly "success" — a matrix job reports "failure" if
+          # any leg failed, and empty or anything else fails closed.
+          SHARD_RESULT: ${{ needs.frontend-tests-shard.result }}
+        run: |
+          echo "frontend-tests: shard aggregate result: [${SHARD_RESULT}]"
+          if [ "${SHARD_RESULT}" != "success" ]; then
+            echo "::error::frontend-tests aggregate: expected every shard to succeed, but the matrix result is [${SHARD_RESULT}] — failing closed."
+            exit 1
+          fi
+          echo "frontend-tests: both shards passed" >> "$GITHUB_STEP_SUMMARY"

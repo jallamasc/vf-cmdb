@@ -1,0 +1,39 @@
+[Unit]
+Description=Virtualfactor CMDB netboot (nginx HTTP 8081 + TFTP 8082, ADR-003)
+# Deliberately NOT coupled to the rest of the vf-cmdb stack (ADR-003 §2): boot
+# services must survive the CMDB host's own reboot/reinstall, and nothing here
+# may be started or manipulated by the backend container. No Wants/After on the
+# other units and no vf-cmdb.network membership — it serves LAN clients only.
+
+[Container]
+ContainerName=vf_cmdb_netboot
+# Locally built by deploy/netboot/install.sh from deploy/netboot/Containerfile.
+# NOT an upstream registry image and AutoUpdate is NOT set: both
+# ghcr.io/netbootxyz/netboot.xyz and docker.io/linuxserver/netbootxyz fail to
+# pull on this estate (manifest fetch error / no arm64 manifest — verified
+# 2026-12-30), and the deployment hosts are x86_64. To refresh: re-run
+# install.sh, which rebuilds the image and restarts the unit.
+Image=localhost/vf-cmdb-netboot:1.0.0
+# Host networking is REQUIRED here, and only for TFTP (justified, ADR-003 §1
+# "fallback: TFTP on a high port"): TFTP answers each transfer from a NEW
+# per-transfer TID port (RFC 1350) — verified empirically for tftpd-hpa,
+# dnsmasq AND busybox tftpd on 2026-12-30. Rootless podman's pasta port
+# forwarder only maps replies that come from the published port, so every
+# TFTP read through a published UDP port times out (proved with a minimal
+# UDP server reproducing the TID pattern). slirp4netns is no longer supported
+# by podman 6.x at all. Binding 8082/udp directly in the rootless host
+# netns needs no root (port > 1024), no --privileged, and restores standard
+# TFTP behaviour. HTTP 8081 binds directly too; both stay high ports.
+Network=host
+# Asset cache on the host under the $HOME/vf-cmdb/... convention, SEPARATE from
+# the state dir: that dir belongs to the backend container ↔ host .path-unit
+# trust boundary and must not carry boot assets (ADR-003 §2).
+Volume=%h/vf-cmdb/netboot/http:/srv/http:Z
+Volume=%h/vf-cmdb/netboot/tftp:/srv/tftp:Z
+
+[Service]
+Restart=always
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

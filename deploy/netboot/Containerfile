@@ -1,0 +1,20 @@
+# vf-cmdb netboot serving image (ADR-003, issue #24 slice A).
+#
+# Deliberately built from a small multi-arch base instead of pulling an
+# upstream netboot image: ghcr.io/netbootxyz/netboot.xyz fails (manifest fetch
+# error), docker.io/linuxserver/netbootxyz has no arm64 manifest and
+# docker.io/netbootxyz/netboot.xyz is access-denied (all verified 2026-12-30).
+# The boot assets are locally cached on the host anyway, so this image only
+# needs to serve them: nginx for HTTP Boot (8081) and tftp-hpa for the TFTP
+# fallback (8082/udp). TFTP only — it is NEVER a DHCP server (ADR-003 §1).
+FROM docker.io/library/alpine:3.21
+
+RUN apk add --no-cache nginx tftp-hpa
+
+COPY nginx.conf /etc/nginx/http.d/default.conf
+COPY --chmod=0755 start.sh /usr/local/bin/start.sh
+
+EXPOSE 8081
+EXPOSE 8082/udp
+
+ENTRYPOINT ["/usr/local/bin/start.sh"]

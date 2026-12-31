@@ -1,0 +1,8 @@
+# Pinned boot-asset checksums for the vf-cmdb netboot cache (ADR-003 slice A).
+# Source: https://github.com/netbootxyz/netboot.xyz/releases/tag/3.0.3
+# Pinned 2026-12-30 (hashes verified against the release's
+# netboot.xyz-sha256-checksums.txt, fetched from the same release).
+# To re-pin: update RELEASE_TAG/URLS in fetch-assets.sh AND these hashes in
+# the same commit — the cache is only as trustworthy as this file.
+56bb21e9f6d79eadb947e7031a088c9afcc48aa1eb99b2502d161f0b1c586a82  netboot.xyz.efi
+19dd8d0f81e52b59ac6f02445eae6686643fe14d27a2803351044b30e7a15604  netboot.xyz-undionly.kpxe

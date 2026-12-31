@@ -1,13 +1,14 @@
 """SQLAlchemy ORM models for the Virtualfactor IT CMDB."""
 from __future__ import annotations
 
-from datetime import datetime, date
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
-    DateTime, Date,
+    Date,
+    DateTime,
     Enum,
     Float,
     ForeignKey,
@@ -1637,3 +1638,102 @@ class GenericEntity(Base):
     memory_mb: Mapped[int | None] = mapped_column(Integer)
     os_distribution: Mapped[str | None] = mapped_column(String(80))
     last_fact_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# ---------------------------------------------------------------------------
+# Unattended netboot provisioning (issue #24 slice B — ADR-003 §5)
+#
+# Two kernel tables per ADR-002 §1 (run history is referenced by other
+# records and must not be hand-editable JSONB). Shapes mirror the
+# polymorphic-owner convention already accepted for ``ports``
+# (``Port.owner_type``/``Port.owner_id``) and ``device_interfaces``
+# (kebab-case ENTITY_REGISTRY slug + id).
+#
+# The MAC is NOT a kernel column anywhere — owner decision for ADR-003 open
+# question (a), issue #24 slice B: it lives as a generic-entity attribute
+# (an ``entity_field_defs`` text field), read from
+# ``GenericEntity.attributes["mac_address"]`` at boot time (see
+# ``provision.py`` for the exact lookup). ``claimed_mac`` below is the
+# denormalized snapshot of that attribute taken when the operator claims the
+# MAC for a device — the unique boot identity the serve container logs
+# against (ADR-003 §3).
+# ---------------------------------------------------------------------------
+class NetbootConfig(Base):
+    """ADR-003 §5 — the claim binding: MAC → provisionable device.
+
+    ``device_type``/``device_id`` are polymorphic (kebab-case
+    ENTITY_REGISTRY slug + row id), like ``Port.owner_type``/``owner_id`` —
+    today the boot-time MAC lookup only reaches records that are
+    ``generic_entities`` (the MAC attribute lives there), but the shape
+    keeps any future provisionable table open without a schema change.
+    ``claimed_mac`` is globally UNIQUE: one MAC boots one device.
+
+    An ``enabled=False`` row keeps the claim visible in the UI but the boot
+    path treats the MAC as unknown (stock netboot.xyz fallback) — an
+    unclaimed/disabled MAC must never reach a hosted installer (ADR-003 §3).
+    """
+
+    __tablename__ = "netboot_configs"
+    __table_args__ = (
+        UniqueConstraint("claimed_mac", name="uq_netboot_configs_claimed_mac"),
+        Index("ix_netboot_configs_owner", "device_type", "device_id"),
+        CheckConstraint(
+            "claimed_mac ~* '^[0-9a-f]{2}(:[0-9a-f]{2}){5}$'",
+            name="ck_netboot_configs_claimed_mac_format",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    device_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    device_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    claimed_mac: Mapped[str] = mapped_column(String(17), nullable=False)
+    # ADR-003 §4 — rendered from existing inventory fields; no new inventory
+    # schema. ``os_profile`` selects the menu section / autoinstall profile,
+    # ``menu_entry`` the human-facing entry label.
+    os_profile: Mapped[str | None] = mapped_column(String(80))
+    menu_entry: Mapped[str | None] = mapped_column(String(200))
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+    claimed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class NetbootRun(Base):
+    """ADR-003 §5 — one boot/install run per claimed config.
+
+    ``outcome`` is the fixed ADR-003 value set (claimed | installed |
+    semaphore_ok | failed); ``log_excerpt`` carries a bounded tail of the
+    serve container's boot log — never credentials (the app's no-secret rule,
+    ADR-003 §4). ``steps`` (migration 0042) is the per-step workflow record
+    the Provisioning UI renders: a JSONB list of ``{"name", "status"}``
+    objects, written incrementally by the run writer
+    (POST/PATCH on ``/provision/.../runs``) as the Ansible role reports
+    progress; ``outcome`` stays the run-level summary.
+    """
+
+    __tablename__ = "netboot_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "outcome IN ('claimed', 'installed', 'semaphore_ok', 'failed')",
+            name="ck_netboot_runs_outcome",
+        ),
+        Index("ix_netboot_runs_config_id", "config_id"),
+        Index("ix_netboot_runs_started_at", "started_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    config_id: Mapped[int] = mapped_column(
+        ForeignKey("netboot_configs.id"), nullable=False
+    )
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    outcome: Mapped[str] = mapped_column(String(12), nullable=False)
+    # Issue #24 slice B2 — per-step status list ([{"name": ..., "status": ...},
+    # ...]), JSONB so the writer appends steps without a schema change.
+    steps: Mapped[list | None] = mapped_column(JSONB)
+    log_excerpt: Mapped[str | None] = mapped_column(Text)

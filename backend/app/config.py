@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     app_name: str = "Virtualfactor IT CMDB"
     api_prefix: str = "/api/v1"
     cors_origins: str = "*"
+    # Issue #24 slice B (ADR-003 §1) — the base URL firmware/iPXE chains back
+    # to for boot payloads, e.g. "http://cmdb.home.lan". Deliberately carries
+    # NO port assumption: UEFI HTTP Boot may be pre-staged on any port and
+    # firmware that rejects a port in the boot URL is handled by the
+    # proxyDHCP fallback at the serve-container layer, not here. Empty → the
+    # live request's own scheme://host is used (routers.provision._boot_base).
+    netboot_base_url: str = ""
     # Bulk import limits
     import_max_file_bytes: int = 10_485_760  # 10 MiB
     import_max_rows: int = 10_000

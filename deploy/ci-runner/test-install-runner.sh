@@ -24,19 +24,38 @@ sed -n "1,$((CUT - 1))p" "$INSTALLER" > "$TMP"
 
 cat >> "$TMP" <<'EOF'
 
-# --- harness: stub the network, then assert what each captured call returns ----
+# --- harness: stub the network, then assert what each call returns --------------
 api_get() { printf '%s' '{"tag_name":"v2.339.1"}'; }
 DRY_RUN=0
 PINNED_VERSION=""
 rc=0
 
+# resolve_release sets TAG/DIGEST and must print NOTHING on stdout.
 RUNNER_SHA256=deadbeefcafe
-out="$(resolve_release)"
-if [ "$out" = "v2.339.1
-deadbeefcafe" ]; then
-  echo "PASS | resolve_release stdout is exactly tag+digest"
+resolve_release > /tmp/resolve-stdout.$$ 2>/dev/null
+if [ -s /tmp/resolve-stdout.$$ ]; then
+  echo "FAIL | resolve_release wrote to stdout: [$(cat /tmp/resolve-stdout.$$)]"
+  rc=1
 else
-  echo "FAIL | resolve_release stdout carries a log line: [$(printf '%s' "$out" | tr '\n' '|')]"
+  echo "PASS | resolve_release stdout is empty (globals are the interface)"
+fi
+if [ "${TAG:-}" = "v2.339.1" ] && [ "${DIGEST:-}" = "deadbeefcafe" ]; then
+  echo "PASS | resolve_release set TAG=v2.339.1 and DIGEST=deadbeefcafe"
+else
+  echo "FAIL | globals wrong: TAG=[${TAG:-}] DIGEST=[${DIGEST:-}]"
+  rc=1
+fi
+rm -f /tmp/resolve-stdout.$$
+
+# The old idiom captured two lines with one `read`, which stops at the first newline —
+# that is what silently produced an empty digest. Pin the behaviour, not the idiom.
+two_line="v2.339.1
+deadbeefcafe"
+IFS=$'\n' read -r a b <<<"$two_line"
+if [ "$a" = "v2.339.1" ] && [ -z "$b" ]; then
+  echo "PASS | confirmed: one read() cannot split two lines (the trap this code avoids)"
+else
+  echo "FAIL | unexpected read() behaviour: a=[$a] b=[$b]"
   rc=1
 fi
 
@@ -57,7 +76,7 @@ else
   rc=1
 fi
 
-[ "$rc" -eq 0 ] && echo "RESULT | stdout/stderr separation is intact" || echo "RESULT | separation is broken"
+[ "$rc" -eq 0 ] && echo "RESULT | release resolution and logging are safe" || echo "RESULT | still broken"
 exit "$rc"
 EOF
 

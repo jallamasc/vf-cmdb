@@ -36,6 +36,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Home,
+  HardDriveDownload,
   type LucideIcon,
 } from "lucide-react";
 
@@ -115,6 +116,8 @@ const NAV_GROUPS: {
     icon: Workflow,
     items: [
       { to: "/ansible", label: "Ansible Inventory", icon: Workflow },
+      // Issue #24 — the provisioning surface: claim a MAC, run history.
+      { to: "/provisioning", label: "Provisioning", icon: HardDriveDownload },
     ],
   },
   {

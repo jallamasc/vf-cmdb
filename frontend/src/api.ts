@@ -426,6 +426,59 @@ export interface NamingRuleDryRun {
   placeholders_used: string[];
 }
 
+/**
+ * Issue #24 slice D — one claim (ADR-003 §3/§5). A `netboot_configs` row:
+ * the kernel binding that turns "a MAC booted" into "this device booted".
+ * The MAC itself lives as a generic-entity attribute (the owner's decision on
+ * ADR-003 open question (a), option 3) — the claim does not edit that
+ * attribute, it records the boot identity separately.
+ *
+ * SHAPE ASSUMPTION (slice B not yet merged): these interfaces document the
+ * shape the frontend calls. The backend has no `/api/v1/provision/*` routes
+ * yet, so `provisionConfigs`/`provisionRuns` may answer 404 — the Provisioning
+ * page renders an honest "not deployed yet" state on that instead of data.
+ */
+export interface NetbootConfig {
+  id: number;
+  /** Polymorphic owner, like ports: "physical_servers" | "virtual_machines". */
+  device_type: string;
+  device_id: number;
+  /** Human label the backend resolves; frontend falls back to `type #id`. */
+  device_label?: string | null;
+  claimed_mac: string;
+  os_profile?: string | null;
+  menu_entry?: string | null;
+  enabled: boolean;
+  claimed_at?: string | null;
+  notes?: string | null;
+}
+
+/** One step of a provisioning run — the step-by-step workflow's record. */
+export interface NetbootRunStep {
+  name: string;
+  status: string;
+}
+
+/** One provisioning run (a `netboot_runs` row) plus its step status list. */
+export interface NetbootRun {
+  id: number;
+  config_id: number;
+  started_at?: string | null;
+  finished_at?: string | null;
+  /** claimed | installed | semaphore_ok | failed (ADR-003 §5). */
+  outcome: string;
+  log_excerpt?: string | null;
+  steps?: NetbootRunStep[];
+}
+
+/** Payload of POST /api/v1/provision/claim — bind a MAC to a device. */
+export interface ProvisionClaimPayload {
+  device_type: string;
+  device_id: number;
+  claimed_mac: string;
+  os_profile?: string | null;
+}
+
 // Issue #70 — PDF joins CSV/XLSX as an export format.
 export type ExportFormat = "csv" | "pdf" | "xlsx";
 
@@ -941,4 +994,20 @@ export const api = {
    */
   dryRunNamingRule: (id: number): Promise<NamingRuleDryRun> =>
     fetch(`${BASE}/naming-rules/${id}/dry-run`).then(handle),
+  // --- Issue #24 slice D — provisioning (ADR-003). These are slice B's
+  // endpoints; when the backend doesn't serve them yet they answer 404 and
+  // the Provisioning page says so instead of showing invented data.
+  /** All claims: the netboot_configs rows (one per claimed MAC). */
+  provisionConfigs: (): Promise<NetbootConfig[]> =>
+    fetch(`${BASE}/provision/configs`).then(handle),
+  /** Claim a MAC: bind a boot identity to a device record. */
+  provisionClaim: (payload: ProvisionClaimPayload): Promise<NetbootConfig> =>
+    fetch(`${BASE}/provision/claim`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then(handle),
+  /** One device's provisioning runs with their step status. */
+  provisionRuns: (configId: number): Promise<NetbootRun[]> =>
+    fetch(`${BASE}/provision/configs/${configId}/runs`).then(handle),
 };

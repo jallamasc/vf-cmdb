@@ -55,6 +55,8 @@ const Ports = lazy(() => import("./pages/Ports"));
 const EntityTypeBuilder = lazy(() => import("./pages/EntityTypeBuilder"));
 const GenericEntityView = lazy(() => import("./pages/GenericEntityView"));
 const Ansible = lazy(() => import("./pages/Ansible"));
+// Issue #24 slice D — the provisioning surface (claim a MAC, run history).
+const Provisioning = lazy(() => import("./pages/Provisioning"));
 const Changelog = lazy(() => import("./pages/Changelog"));
 const DeviceDashboard = lazy(() => import("./pages/DeviceDashboard"));
 const CablesViewer = lazy(() => import("./pages/CablesViewer"));
@@ -116,6 +118,9 @@ export default function App() {
           <Route path="entity-types" element={<EntityTypeBuilder />} />
           <Route path="entities/:typeSlug" element={<GenericEntityView />} />
           <Route path="ansible" element={<Ansible />} />
+          {/* Issue #24 — ADR-003 provisioning, next to the other deploy
+              surfaces (Ansible above; nav entry in Layout's Automation group). */}
+          <Route path="provisioning" element={<Provisioning />} />
           <Route path="changelog" element={<Changelog />} />
           <Route path="import" element={<ImportWizard />} />
           <Route path="alert-rules" element={<SimpleGridPage kind="alert-rules" />} />

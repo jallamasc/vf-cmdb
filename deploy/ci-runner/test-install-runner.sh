@@ -15,6 +15,7 @@ INSTALLER="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/install-runner.sh}
 [ -r "$INSTALLER" ] || { echo "FAIL cannot read $INSTALLER"; exit 1; }
 
 # Everything up to the main flow is definitions + a no-argument option loop.
+# shellcheck disable=SC2016  # the pattern is deliberately literal: we grep for the exact source text
 CUT=$(grep -n 'if \[ -n "\$PINNED_VERSION" \]' "$INSTALLER" | head -1 | cut -d: -f1)
 [ -n "$CUT" ] || { echo "FAIL could not locate the main flow in $INSTALLER"; exit 1; }
 TMP=$(mktemp)

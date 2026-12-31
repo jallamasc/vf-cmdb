@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Subnets from "./Subnets";
 import { api } from "../api";
 
+import { expectNoCriticalA11yViolations } from "../test/a11y";
 let capturedProps: any[] = [];
 
 vi.mock("../components/EntityGrid", () => ({
@@ -125,5 +126,19 @@ describe("Subnets — grid config (Req 3)", () => {
 
     await waitFor(() => expect(screen.getByText("10.0.0.5")).toBeTruthy());
     expect(api.nextIp).toHaveBeenCalledWith(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Issue #84 — axe a11y gate: assert ZERO critical WCAG 2.2 AA violations.
+// Serious findings are reported (console.warn) without failing, so the
+// gate stays a signal rather than noise.
+// ---------------------------------------------------------------------------
+describe("Subnets a11y gate (issue #84)", () => {
+  it("renders with zero critical axe violations", async () => {
+    const { container } = wrap(<Subnets />);
+    await waitFor(() => expect(capturedProps.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 10));
+    await expectNoCriticalA11yViolations(container, "Subnets");
   });
 });

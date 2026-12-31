@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Vlans from "./Vlans";
 import { api } from "../api";
 
+import { expectNoCriticalA11yViolations } from "../test/a11y";
 let capturedProps: any[] = [];
 
 vi.mock("../components/EntityGrid", () => ({
@@ -84,5 +85,21 @@ describe("Vlans — site visibility (Req 1.1/1.2)", () => {
     await waitFor(() => expect(capturedProps.length).toBeGreaterThan(0));
     const props = capturedProps[capturedProps.length - 1];
     expect(props.externalFilter).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Issue #84 — axe a11y gate: assert ZERO critical WCAG 2.2 AA violations.
+// Serious findings are reported (console.warn) without failing, so the
+// gate stays a signal rather than noise.
+// ---------------------------------------------------------------------------
+describe("Vlans a11y gate (issue #84)", () => {
+  it("renders with zero critical axe violations", async () => {
+    const { container } = wrap(<Vlans />);
+    await waitFor(() =>
+      expect((api.list as any).mock.calls.some((c: any[]) => c[0] === "sites")).toBe(true)
+    );
+    await new Promise((r) => setTimeout(r, 10));
+    await expectNoCriticalA11yViolations(container, "Vlans");
   });
 });

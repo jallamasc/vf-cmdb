@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CablesViewer from "./CablesViewer";
 import { api } from "../api";
 
+import { expectNoCriticalA11yViolations } from "../test/a11y";
 // Capture what EntityGrid receives, and expose the resolved dataSource rows.
 let lastRows: any[] = [];
 vi.mock("../components/EntityGrid", () => ({
@@ -73,5 +74,21 @@ describe("CablesViewer", () => {
       // Only cable 2 has an end (dev 5 / srv 6) in rack 2.
       expect(lastRows.map((r) => r.id)).toEqual([2]);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Issue #84 — axe a11y gate: assert ZERO critical WCAG 2.2 AA violations.
+// Serious findings are reported (console.warn) without failing, so the
+// gate stays a signal rather than noise.
+// ---------------------------------------------------------------------------
+describe("CablesViewer a11y gate (issue #84)", () => {
+  it("renders with zero critical axe violations", async () => {
+    const { container } = wrap();
+    await waitFor(() =>
+      expect((api.list as any).mock.calls.some((c: any[]) => c[0] === "cables")).toBe(true)
+    );
+    await new Promise((r) => setTimeout(r, 10));
+    await expectNoCriticalA11yViolations(container, "CablesViewer");
   });
 });

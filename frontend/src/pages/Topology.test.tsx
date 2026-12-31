@@ -7,6 +7,7 @@ import { api } from "../api";
 
 
 
+import { expectNoCriticalA11yViolations } from "../test/a11y";
 // Mock lucide-react icons we use, preserve other exports
 vi.mock("lucide-react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("lucide-react")>();
@@ -155,5 +156,23 @@ describe("Topology page", () => {
     mockNavigate.mockClear();
     fireEvent.keyDown(nodeGroup, { key: " " });
     expect(mockNavigate).toHaveBeenCalledWith("/devices/network_devices/456");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Issue #84 — axe a11y gate: assert ZERO critical WCAG 2.2 AA violations.
+// Serious findings are reported (console.warn) without failing, so the
+// gate stays a signal rather than noise.
+// ---------------------------------------------------------------------------
+describe("Topology a11y gate (issue #84)", () => {
+  it("renders with zero critical axe violations", async () => {
+    (api.topology as any).mockResolvedValue({ nodes: [], edges: [] });
+    const { container } = render(
+      <MemoryRouter>
+        <Topology />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.queryByTestId("loader-icon")).toBeNull());
+    await expectNoCriticalA11yViolations(container, "Topology");
   });
 });

@@ -9,13 +9,21 @@ of the router so it stays directly unit-testable.
 **Where the MAC lives (owner decision, ADR-003 open question (a), issue #24
 slice B):** as a GENERIC-ENTITY ATTRIBUTE — an ``entity_field_defs`` text
 field — NOT a new kernel column. ADR-002 §2's freeze on the typed asset
-tables stays intact and ``DeviceInterface`` gains nothing. The boot-time
-lookup therefore expects to find the MAC in
-``GenericEntity.attributes["mac_address"]``: the attribute key is
-``mac_address``, conventionally surfaced as an Entity_Field_Def named
-"MAC Address" with storage kind ``text``. The claim UI (slice D) reads and
-writes that attribute; ``netboot_configs.claimed_mac`` is the denormalized
-snapshot taken at claim time and the UNIQUE boot identity (ADR-003 §5).
+tables stays intact and ``DeviceInterface`` gains nothing. The attribute
+key is ``mac_address``, conventionally surfaced as an Entity_Field_Def
+named "MAC Address" with storage kind ``text``; the claim UI (slice D)
+reads and writes that attribute.
+
+**Boot resolution order (issue #24 slice B3, ADR-003 §3):** the MAC is the
+boot identity and an explicit operator claim binds a MAC to a CMDB device,
+so ``netboot_configs.claimed_mac`` — the row ``POST /provision/claim``
+creates, for typed assets (physical servers / VMs) and generic entities
+alike — is the AUTHORITATIVE path, checked FIRST. The
+``GenericEntity.attributes["mac_address"]`` lookup is the SECONDARY
+fallback for hosts that were never explicitly claimed; it is kept, not
+replaced, so the stock-netboot behaviour for an unknown MAC is unchanged.
+An ENABLED claim always beats a matching attribute (the operator's
+explicit decision beats an inferred one); a DISABLED claim stays unknown.
 
 **Boot URL ports (owner decision on open question (b)):** proxyDHCP is the
 accepted fallback if a firmware rejects a port in the boot URL, so nothing
@@ -23,10 +31,11 @@ here hardcodes or appends a port — the base URL is passed in whole (see
 ``boot_base_for``), and its form is entirely the operator's choice.
 
 **known vs unknown:** a MAC is known only when an ENABLED
-``netboot_configs`` row claims it (matched through the generic attribute
-above). Anything else — unparseable MAC, no attribute, unclaimed, or a
-disabled claim — is unknown and gets the stock netboot.xyz fallback. An
-unknown MAC is NEVER served a hosted installer (ADR-003 §3).
+``netboot_configs`` row claims it — found via the claim path (step 1) or,
+for a never-claimed host, via the generic attribute (step 2). Anything
+else — unparseable MAC, no attribute, unclaimed, or a disabled claim — is
+unknown and gets the stock netboot.xyz fallback. An unknown MAC is NEVER
+served a hosted installer (ADR-003 §3).
 """
 from __future__ import annotations
 
@@ -177,6 +186,10 @@ class BootHost:
     mac: str | None  # normalized, or None when the query carried no usable MAC
     entity: models.GenericEntity | None
     config: models.NetbootConfig | None
+    # Server-side human label of the owning device (resolve_device_label).
+    # Typed assets have no ``attributes`` dict for ``label`` to read, so the
+    # claim path resolves their inventory label eagerly (slice B2 helper).
+    resolved_label: str | None = None
 
     @property
     def known(self) -> bool:
@@ -204,10 +217,14 @@ class BootHost:
     def label(self) -> str:
         """Human-facing host label rendered into the script (ADR-003 §4).
 
-        Identity comes from existing inventory fields only:
+        Identity comes from existing inventory fields only: the claim
+        path's server-side ``resolve_device_label`` (which covers typed
+        assets — theme/short/alias names), then the generic attribute
         ``attributes["vf_short_name"]`` (the ADR's hostname field), falling
         back to ``attributes["hostname"]``, then the polymorphic owner ref.
         """
+        if self.resolved_label:
+            return self.resolved_label
         attrs = getattr(self.entity, "attributes", None) or {}
         for key in ("vf_short_name", "hostname"):
             value = attrs.get(key)
@@ -221,24 +238,78 @@ class BootHost:
 async def resolve_booting_host(session: AsyncSession, raw_mac: Any) -> BootHost:
     """Resolve a booting MAC to its claimed device — or an unknown host.
 
-    The lookup reads the MAC from the device's GENERIC ATTRIBUTE
-    (``attributes["mac_address"]``, module docstring): the SQL normalizes
-    both sides (lowercased, separators stripped) inside the comparison so a
-    claim stored as ``AA-BB-CC-DD-EE-FF`` still matches a booting
-    ``aa:bb:cc:dd:ee:ff``. The estate is small and the ``attributes`` GIN
-    index exists for containment queries; this scalar comparison is
-    deliberately simple rather than index-shaped.
+    Resolution order (issue #24 slice B3, ADR-003 §3 — an explicit
+    operator claim binds a MAC to a CMDB device, so the claim row is
+    authoritative and typed assets resolve without a generic attribute):
 
-    Known requires an enabled ``netboot_configs`` row bound to that record
-    via the polymorphic owner columns. A host with NO ``mac_address``
-    attribute can never match a booting MAC — it resolves as unknown
-    instead of crashing (required behaviour, issue #24 slice B).
+    1. ``netboot_configs.claimed_mac`` — the row ``POST /provision/claim``
+       creates, bound to a physical server, VM or generic entity via the
+       polymorphic owner columns. The SQL normalizes both sides (lowercased,
+       separators stripped) inside the comparison, exactly as the attribute
+       path does, so a claim stored as ``AA-BB-CC-DD-EE-FF`` still matches a
+       booting ``aa:bb:cc:dd:ee:ff`` (and bare-hex spellings).
+    2. The GENERIC-ENTITY ATTRIBUTE fallback
+       (``attributes["mac_address"]``) for hosts that were never explicitly
+       claimed — kept so the static-fallback behaviour for an unknown MAC
+       is unchanged.
+
+    Step 1 short-circuits step 2: when a MAC is BOTH claimed and present as
+    a generic attribute, the claim wins — the operator's explicit decision
+    beats an inferred one. A DISABLED claim also returns here and stays
+    unknown (``BootHost.known`` checks ``config.enabled``), so it keeps the
+    claim's audit trail but boots the stock netboot.xyz fallback.
+
+    A host with NO ``mac_address`` attribute can never match via step 2 —
+    it resolves as unknown instead of crashing (required behaviour, issue
+    #24 slice B).
     """
     mac = normalize_mac(raw_mac)
     if mac is None:
         return BootHost(mac=None, entity=None, config=None)
 
     digits = mac.replace(":", "")
+
+    # --- Step 1: the operator's explicit claim (typed assets included) -----
+    config = (
+        await session.execute(
+            select(models.NetbootConfig).where(
+                func.replace(
+                    func.replace(
+                        func.lower(
+                            func.coalesce(models.NetbootConfig.claimed_mac, "")
+                        ),
+                        ":",
+                        "",
+                    ),
+                    "-",
+                    "",
+                )
+                == digits
+            )
+            .order_by(models.NetbootConfig.id)
+        )
+    ).scalars().first()
+
+    if config is not None:
+        # Claim wins over a conflicting generic attribute: resolve the
+        # claimed device directly and never consult the attribute path.
+        entity = None
+        if config.device_type == GENERIC_ENTITY_DEVICE_TYPE:
+            entity = (
+                await session.execute(
+                    select(models.GenericEntity).where(
+                        models.GenericEntity.id == config.device_id
+                    )
+                )
+            ).scalars().first()
+        label = await resolve_device_label(
+            session, config.device_type, config.device_id
+        )
+        return BootHost(
+            mac=mac, entity=entity, config=config, resolved_label=label
+        )
+
+    # --- Step 2: fallback for hosts that were never explicitly claimed -----
     entity = (
         await session.execute(
             select(models.GenericEntity).where(

@@ -71,6 +71,149 @@ async def test_mac_normalization_matches_claim_spelling(session):
     assert host.known is True
 
 
+async def _make_typed_claim(session, mac=MAC, enabled=True, **server_kwargs):
+    """A claim row exactly as POST /provision/claim creates it for a TYPED
+    asset (physical server) — the case slice B3 fixes: no generic entity,
+    no ``mac_address`` attribute anywhere."""
+    server = models.PhysicalServer(
+        theme_name=server_kwargs.pop("theme_name", "heimdall"),
+        **server_kwargs,
+    )
+    session.add(server)
+    await session.flush()
+    config = models.NetbootConfig(
+        device_type="physical_servers",
+        device_id=server.id,
+        claimed_mac=provision.normalize_mac(mac),
+        os_profile="ubuntu-24.04",
+        menu_entry="Ubuntu 24.04 autoinstall",
+        enabled=enabled,
+    )
+    session.add(config)
+    await session.commit()
+    return server, config
+
+
+@pytest.mark.asyncio
+async def test_claimed_typed_asset_resolves_and_renders_chain(session):
+    """THE defect slice B3 fixes: an operator claims a MAC for a physical
+    server in the UI; the claim row exists, yet the old attribute-only
+    lookup found nothing (typed assets have no generic-entity attribute)
+    and the host fell through to the stock menu. The claim path must
+    resolve it and render its chain."""
+    server, _config = await _make_typed_claim(session)
+    host = await provision.resolve_booting_host(session, MAC)
+    assert host.known is True
+    assert host.config.device_type == "physical_servers"
+    assert host.config.device_id == server.id
+    assert host.os_profile == "ubuntu-24.04"
+    assert host.entity is None  # no generic entity behind this MAC at all
+    script = provision.render_boot_script(host, base_url="http://cmdb.home.lan")
+    assert "set vf-os ubuntu-24.04" in script
+    assert f"# device     : physical_servers#{server.id} (heimdall)" in script
+    assert "unclaimed MAC" not in script
+
+
+@pytest.mark.asyncio
+async def test_claimed_generic_entity_resolves_without_mac_attribute(session):
+    """A claim bound to a generic entity resolves through the claim path
+    alone — even when that entity carries NO ``mac_address`` attribute the
+    old lookup depended on."""
+    et = await crud.create_item(
+        session, models.EntityTypeDef, {"slug": "nuc", "label": "NUC"}
+    )
+    entity = await crud.create_item(
+        session, models.GenericEntity, {"entity_type_id": et.id, "attributes": {}}
+    )
+    config = models.NetbootConfig(
+        device_type=provision.GENERIC_ENTITY_DEVICE_TYPE,
+        device_id=entity.id,
+        claimed_mac=MAC_LOWER,
+        os_profile="debian-12",
+        enabled=True,
+    )
+    session.add(config)
+    await session.commit()
+    host = await provision.resolve_booting_host(session, MAC)
+    assert host.known is True
+    assert host.entity is not None and host.entity.id == entity.id
+    assert host.config.device_id == entity.id
+    assert host.os_profile == "debian-12"
+
+
+@pytest.mark.asyncio
+async def test_disabled_typed_claim_falls_through_to_stock(session):
+    """A DISABLED claim keeps its audit trail but must not boot the host as
+    if claimed — stock netboot.xyz fallback, no hosted installer."""
+    _server, _config = await _make_typed_claim(session, enabled=False)
+    host = await provision.resolve_booting_host(session, MAC)
+    assert host.known is False
+    script = provision.render_boot_script(host, base_url="http://x")
+    assert "unclaimed MAC" in script
+    assert "kernel" not in script
+
+
+@pytest.mark.asyncio
+async def test_unclaimed_mac_with_generic_attribute_still_resolves_entity(session):
+    """The attribute fallback is intact: a MAC present only as a generic
+    attribute (no claim row at all) still resolves its entity — while the
+    boot decision stays stock, because known requires an ENABLED claim."""
+    et = await crud.create_item(
+        session, models.EntityTypeDef, {"slug": "bare", "label": "Bare"}
+    )
+    entity = await crud.create_item(
+        session,
+        models.GenericEntity,
+        {"entity_type_id": et.id, "attributes": {"mac_address": MAC}},
+    )
+    host = await provision.resolve_booting_host(session, MAC)
+    assert host.entity is not None and host.entity.id == entity.id
+    assert host.config is None
+    assert host.known is False  # attribute alone never enables an installer
+    assert "unclaimed MAC" in provision.render_boot_script(host, base_url="http://x")
+
+
+@pytest.mark.asyncio
+async def test_claim_wins_over_conflicting_attribute(session):
+    """When a MAC is both claimed (physical server) and present as another
+    device's generic attribute, the claim wins: the operator's explicit
+    decision beats the inferred one."""
+    _server, _config = await _make_typed_claim(session)
+    et = await crud.create_item(
+        session, models.EntityTypeDef, {"slug": "stale", "label": "Stale"}
+    )
+    stale = await crud.create_item(
+        session,
+        models.GenericEntity,
+        {"entity_type_id": et.id, "attributes": {"mac_address": MAC}},
+    )
+    host = await provision.resolve_booting_host(session, MAC)
+    assert host.known is True
+    assert host.config.device_type == "physical_servers"
+    assert host.config.device_type != provision.GENERIC_ENTITY_DEVICE_TYPE
+    assert host.entity is None or host.entity.id != stale.id
+    assert host.resolved_label == "heimdall"
+
+
+@pytest.mark.asyncio
+async def test_claim_mac_spelling_variants_all_resolve(session):
+    """Case, ``-`` vs ``:`` and bare-hex spellings of a booting MAC all
+    resolve to the SAME claim (the DB stores the claim normalized; the
+    boot-time comparison normalizes the query side)."""
+    _server, config = await _make_typed_claim(session, mac="AA-BB-CC-DD-EE-FF")
+    for variant in (
+        "AA:BB:CC:DD:EE:FF",
+        "aa-bb-cc-dd-ee-ff",
+        "aabbccddeeff",
+        "AABB.CCDD.EEFF",
+        " aA:Bb:cC:dD:eE:fF ",
+    ):
+        host = await provision.resolve_booting_host(session, variant)
+        assert host.known is True, variant
+        assert host.mac == MAC_LOWER
+        assert host.config.id == config.id
+
+
 @pytest.mark.asyncio
 async def test_unknown_mac_gets_stock_fallback(session):
     _et, _entity, _config = await _make_claimed_host(session)

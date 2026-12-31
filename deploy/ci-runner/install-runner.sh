@@ -314,7 +314,7 @@ fi
 if [ "$SYSTEMD_ACTIVE" -eq 1 ]; then
   log "systemd detected — installing as a system service (sudo: writes /etc/systemd/system)"
   run_cmd bash -c "cd '$RUNNER_DIR' && sudo ./svc.sh install '$(id -un)' && sudo ./svc.sh start"
-  log "service installed and started: systemd unit github-actions-runner-$(id -un).service"
+  log "service installed and started: the systemd unit is named by svc.sh (actions.runner.<owner>-<repo>.<name>.service) - 'systemctl status actions.runner.*' shows it"
 else
   warn "systemd is NOT running — common under default WSL2. Not pretending it is a service."
   cat <<'WSLEOF'

@@ -98,20 +98,6 @@ jobs:
               tests/test_stencil_library_vendor_routes.py
               tests/test_stencil_upload_persists_url.py
               tests/test_suggest_abbreviation.py
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: vfcmdb
-          POSTGRES_PASSWORD: vfcmdb
-          POSTGRES_DB: vfcmdb_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U vfcmdb -d vfcmdb_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 15
     env:
       POSTGRES_HOST: 127.0.0.1
       POSTGRES_PORT: "5432"
@@ -120,6 +106,44 @@ jobs:
       POSTGRES_DB: vfcmdb_test
     steps:
       - uses: actions/checkout@v4
+
+      # The project is Podman-only by design (quadlets, Containerfiles, deploy scripts),
+      # so CI does not get to be the exception: a GitHub service container would require
+      # a Docker daemon on the self-hosted runner. The database is started with Podman
+      # and waited on with pg_isready — the same readiness condition the service
+      # container's health check provided — so no step downstream changes.
+      - name: Start Postgres with Podman (the project runs Podman, not Docker)
+        run: |
+          set -euo pipefail
+          if podman info >/dev/null 2>&1; then
+            PODMAN="podman"
+          elif sudo -n podman info >/dev/null 2>&1; then
+            PODMAN="sudo podman"
+          else
+            # Our own runners have Podman; GitHub-hosted ones do not.
+            echo "podman not found - installing it (this runner is GitHub-hosted)"
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq podman
+            PODMAN="sudo podman"
+          fi
+          echo "PODMAN_CMD=${PODMAN}" >> "$GITHUB_ENV"
+          ${PODMAN} --version
+          ${PODMAN} rm -f vfcmdb-ci-pg >/dev/null 2>&1 || true
+          ${PODMAN} run -d --name vfcmdb-ci-pg \
+            -e POSTGRES_USER=vfcmdb \
+            -e POSTGRES_PASSWORD=vfcmdb \
+            -e POSTGRES_DB=vfcmdb_test \
+            -p 5432:5432 postgres:16
+          for i in $(seq 1 60); do
+            if ${PODMAN} exec vfcmdb-ci-pg pg_isready -U vfcmdb -d vfcmdb_test >/dev/null 2>&1; then
+              echo "postgres is ready after ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::postgres did not become ready within 60s"
+          ${PODMAN} logs vfcmdb-ci-pg | tail -20
+          exit 1
 
       - uses: actions/setup-python@v5
         with:
@@ -164,6 +188,13 @@ jobs:
         run: |
           line="$(grep -E '^.* (passed|failed|error)' pytest-shard${{ matrix.shard }}.log | tail -1 || true)"
           echo "backend-tests (shard ${{ matrix.shard }}/3): ${line:-no summary line}" >> "$GITHUB_STEP_SUMMARY"
+
+      # A service container was removed by GitHub for us; a Podman container is ours to
+      # clean up. Leaving it behind would collide with the next job binding port 5432.
+      - name: Stop Postgres (Podman)
+        if: always()
+        run: |
+          ${PODMAN_CMD:-podman} rm -f vfcmdb-ci-pg >/dev/null 2>&1 || true
 
   # Aggregate gate: same check name the suites had before sharding, so branch
   # protection requires nothing new. It carries no work of its own — it fails

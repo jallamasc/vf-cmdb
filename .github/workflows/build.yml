@@ -17,24 +17,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      # Podman, not Docker. The project ships quadlets and Containerfiles and runs Podman
+      # on the hosts, so the images are built and pushed by the same engine that runs
+      # them — no Docker daemon anywhere in the pipeline. Rootful invocation on purpose:
+      # a GitHub-hosted runner's user has no subuid/subgid ranges, and rootless Podman
+      # would need them configured first.
+      - name: Install Podman
+        run: |
+          set -euo pipefail
+          command -v podman >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq podman; }
+          sudo podman --version
 
       - id: vars
         run: echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/build-push-action@v6
-        with:
-          context: ./${{ matrix.component }}
-          file: ./${{ matrix.component }}/Containerfile
-          push: true
-          tags: |
-            ghcr.io/jallamasc/vf-cmdb-${{ matrix.component }}:edge
-            ghcr.io/jallamasc/vf-cmdb-${{ matrix.component }}:sha-${{ steps.vars.outputs.sha }}
-          build-args: |
-            VF_VERSION=0.0.0-edge
-            VF_GIT_SHA=${{ steps.vars.outputs.sha }}
-            VF_BUILT_AT=${{ github.event.head_commit.timestamp }}
+      - name: Log in to ghcr.io
+        run: |
+          set -euo pipefail
+          echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io \
+            -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push ${{ matrix.component }} with Podman
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/jallamasc/vf-cmdb-${{ matrix.component }}"
+          sudo podman build \
+            -f "./${{ matrix.component }}/Containerfile" \
+            --build-arg VF_VERSION=0.0.0-edge \
+            --build-arg VF_GIT_SHA="${{ steps.vars.outputs.sha }}" \
+            --build-arg VF_BUILT_AT="${{ github.event.head_commit.timestamp }}" \
+            -t "${IMAGE}:edge" \
+            -t "${IMAGE}:sha-${{ steps.vars.outputs.sha }}" \
+            "./${{ matrix.component }}"
+          sudo podman push "${IMAGE}:edge"
+          sudo podman push "${IMAGE}:sha-${{ steps.vars.outputs.sha }}"
+          sudo podman images --format '{{.Repository}}:{{.Tag}} {{.Size}}'

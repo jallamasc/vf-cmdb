@@ -93,11 +93,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Podman
+        run: |
+          set -euo pipefail
+          command -v podman >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq podman; }
+
       - name: Build backend image
-        run: docker build -f backend/Containerfile -t vf_cmdb_backend:ci ./backend
+        run: sudo podman build -f backend/Containerfile -t vf_cmdb_backend:ci ./backend
 
       - name: Build frontend image
-        run: docker build -f frontend/Containerfile -t vf_cmdb_frontend:ci ./frontend
+        run: sudo podman build -f frontend/Containerfile -t vf_cmdb_frontend:ci ./frontend
 
   # -------------------------------------------------------------------------
   shellcheck:

@@ -29,37 +29,46 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      # Podman, not Docker — same reasoning as build.yml: the hosts run Podman, so the
+      # images are built and pushed by the engine that runs them. Rootful on a
+      # GitHub-hosted runner, which has no subuid/subgid ranges configured for its user.
+      - name: Install Podman
+        run: |
+          set -euo pipefail
+          command -v podman >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq podman; }
+          sudo podman --version
 
-      - uses: docker/build-push-action@v6
-        with:
-          context: ./backend
-          file: ./backend/Containerfile
-          push: true
-          tags: |
-            ghcr.io/jallamasc/vf-cmdb-backend:latest
-            ghcr.io/jallamasc/vf-cmdb-backend:v${{ steps.ver.outputs.version }}
-          build-args: |
-            VF_VERSION=${{ steps.ver.outputs.version }}
-            VF_GIT_SHA=${{ steps.ver.outputs.sha }}
-            VF_BUILT_AT=${{ github.event.repository.updated_at }}
+      - name: Log in to ghcr.io
+        run: |
+          set -euo pipefail
+          echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io \
+            -u "${{ github.actor }}" --password-stdin
 
-      - uses: docker/build-push-action@v6
-        with:
-          context: ./frontend
-          file: ./frontend/Containerfile
-          push: true
-          tags: |
-            ghcr.io/jallamasc/vf-cmdb-frontend:latest
-            ghcr.io/jallamasc/vf-cmdb-frontend:v${{ steps.ver.outputs.version }}
-          build-args: |
-            VF_VERSION=${{ steps.ver.outputs.version }}
-            VF_GIT_SHA=${{ steps.ver.outputs.sha }}
-            VF_BUILT_AT=${{ github.event.repository.updated_at }}
+      - name: Build and push the backend image with Podman
+        run: |
+          set -euo pipefail
+          IMAGE=ghcr.io/jallamasc/vf-cmdb-backend
+          sudo podman build -f ./backend/Containerfile \
+            --build-arg VF_VERSION="${{ steps.ver.outputs.version }}" \
+            --build-arg VF_GIT_SHA="${{ steps.ver.outputs.sha }}" \
+            --build-arg VF_BUILT_AT="${{ github.event.repository.updated_at }}" \
+            -t "${IMAGE}:latest" -t "${IMAGE}:v${{ steps.ver.outputs.version }}" \
+            ./backend
+          sudo podman push "${IMAGE}:latest"
+          sudo podman push "${IMAGE}:v${{ steps.ver.outputs.version }}"
+
+      - name: Build and push the frontend image with Podman
+        run: |
+          set -euo pipefail
+          IMAGE=ghcr.io/jallamasc/vf-cmdb-frontend
+          sudo podman build -f ./frontend/Containerfile \
+            --build-arg VF_VERSION="${{ steps.ver.outputs.version }}" \
+            --build-arg VF_GIT_SHA="${{ steps.ver.outputs.sha }}" \
+            --build-arg VF_BUILT_AT="${{ github.event.repository.updated_at }}" \
+            -t "${IMAGE}:latest" -t "${IMAGE}:v${{ steps.ver.outputs.version }}" \
+            ./frontend
+          sudo podman push "${IMAGE}:latest"
+          sudo podman push "${IMAGE}:v${{ steps.ver.outputs.version }}"
 
       # Runs on BOTH trigger paths (no event_name guard). On a tag push the tag
       # v<version> already exists at github.sha; on workflow_dispatch the action

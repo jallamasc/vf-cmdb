@@ -57,7 +57,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-log()  { printf '[install-runner] %s\n' "$*"; }
+# Diagnostics go to STDERR, never stdout: several callers capture a function's stdout
+# (`out="$(resolve_release)"`, `token="$(fetch_registration_token)"`), and a log line
+# printed to stdout lands *inside* the captured value — which silently corrupts a
+# checksum or a token instead of failing loudly. stdout is for data only.
+log()  { printf '[install-runner] %s\n' "$*" >&2; }
 warn() { printf '[install-runner] WARNING: %s\n' "$*" >&2; }
 die()  { printf '[install-runner] ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -208,22 +212,28 @@ api_get() {
 }
 
 # ---------------------------------------------------------------------------
-# Resolve the latest release + published SHA-256 digest for linux x64
+# Resolve the latest release + published SHA-256 digest for linux x64.
+# Sets TAG and DIGEST as globals ON PURPOSE and prints nothing: the caller used to do
+# `out="$(resolve_release)"` and then split two lines out of it with
+# `IFS=$'\n' read -r tag digest <<<"$out"` — but `read` stops at the first newline, so
+# `digest` was always empty and any log line on stdout became the "version". A function
+# whose caller must not capture its stdout cannot be corrupted by logging at all.
 # ---------------------------------------------------------------------------
 resolve_release() {
+  local rel_json tag ver asset
   rel_json="$(api_get https://api.github.com/repos/actions/runner/releases/latest)"
   tag="$(printf '%s' "$rel_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])' 2>/dev/null || true)"
   [ -n "$tag" ] || die "could not resolve the latest actions/runner release (API said: $(printf '%s' "$rel_json" | head -c 200))"
   ver="${tag#v}"
   asset="actions-runner-linux-x64-${ver}.tar.gz"
   if [ -n "${RUNNER_SHA256:-}" ]; then
-    digest="$RUNNER_SHA256"
+    DIGEST="$RUNNER_SHA256"
     log "using the sha256 supplied via RUNNER_SHA256 (still verified, just resolved elsewhere)"
   else
-    digest="$(asset_digest "$rel_json" "$asset")"
-    [ -n "$digest" ] || die "no published digest found for $asset. The release API returns one normally; an empty answer usually means the unauthenticated rate limit (60/hour) was hit. Supply RUNNER_SHA256=<sha256 from the release asset> or set GITHUB_TOKEN and re-run — this script will not download unverified."
+    DIGEST="$(asset_digest "$rel_json" "$asset")"
+    [ -n "$DIGEST" ] || die "no published digest found for $asset. The release API returns one normally; an empty answer usually means the unauthenticated rate limit (60/hour) was hit. Supply RUNNER_SHA256=<sha256 from the release asset> or set GITHUB_TOKEN and re-run — this script will not download unverified."
   fi
-  printf '%s\n%s\n' "$tag" "$digest"
+  TAG="$tag"
 }
 
 if [ -n "$PINNED_VERSION" ]; then
@@ -244,12 +254,16 @@ else
     log "DRY-RUN would GET https://api.github.com/repos/actions/runner/releases/latest"
     tag="<latest-tag>"; asset="actions-runner-linux-x64-<version>.tar.gz"; digest="<published-sha256>"
   else
-    out="$(resolve_release)"
-    IFS=$'\n' read -r tag digest <<<"$out"
+    resolve_release          # sets TAG/DIGEST; nothing on stdout to capture or corrupt
+    tag="$TAG"
+    digest="$DIGEST"
     ver="${tag#v}"
     asset="actions-runner-linux-x64-${ver}.tar.gz"
   fi
 fi
+
+[ -n "${digest:-}" ] || die "internal error: no sha256 was resolved (tag='${tag:-}', digest='${digest:-}') — refusing to download unverified"
+[ -n "${tag:-}" ] || die "internal error: no runner tag was resolved"
 
 download_url="https://github.com/actions/runner/releases/download/${tag}/${asset}"
 log "runner version: $tag  asset: $asset"
@@ -300,7 +314,7 @@ fi
 if [ "$SYSTEMD_ACTIVE" -eq 1 ]; then
   log "systemd detected — installing as a system service (sudo: writes /etc/systemd/system)"
   run_cmd bash -c "cd '$RUNNER_DIR' && sudo ./svc.sh install '$(id -un)' && sudo ./svc.sh start"
-  log "service installed and started: systemd unit github-actions-runner-$(id -un).service"
+  log "service installed and started: the systemd unit is named by svc.sh (actions.runner.<owner>-<repo>.<name>.service) - 'systemctl status actions.runner.*' shows it"
 else
   warn "systemd is NOT running — common under default WSL2. Not pretending it is a service."
   cat <<'WSLEOF'
